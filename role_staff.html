@@ -1,0 +1,63 @@
+<!-- ==========================================================================
+     MODUL KHUSUS ROLE: STAFF (SURAT PERINTAH LEMBUR / SPL)
+     File: role_staff.html
+     ========================================================================== -->
+
+<!-- MODAL: PENGAJUAN SURAT PERINTAH LEMBUR (SPL) -->
+<div class="modal-overlay" id="staffLemburModal">
+  <div class="modal-sheet" style="max-width: 540px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Surat Lembur (SPL)</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pengajuan lembur kerja operasional Staff</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('staffLemburModal')">✕</button>
+    </div>
+
+    <!-- Tab Pilihan: Form Pengajuan vs Riwayat SPL -->
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnLemburForm" onclick="switchStaffLemburTab('form')">Ajukan Lembur</button>
+      <button type="button" class="tab-item" id="tabBtnLemburList" onclick="switchStaffLemburTab('list')">Riwayat Pengajuan</button>
+    </div>
+
+    <!-- FORM PENGAJUAN LEMBUR -->
+    <div id="staffLemburFormContainer">
+      <form id="staffLemburForm" onsubmit="event.preventDefault(); handleStaffLemburSubmit();">
+        <div class="form-group">
+          <label>Tanggal Pelaksanaan Lembur</label>
+          <input type="date" id="lemburTanggal" class="form-control" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jam Mulai</label>
+            <input type="time" id="lemburJamMulai" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Jam Selesai</label>
+            <input type="time" id="lemburJamSelesai" class="form-control" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Estimasi Durasi (Jam)</label>
+          <input type="number" id="lemburEstimasi" class="form-control" placeholder="Contoh: 3" min="0.5" step="0.5" required>
+        </div>
+
+        <div class="form-group">
+          <label>Uraian Tugas / Target Output Lembur</label>
+          <textarea id="lemburUraian" class="form-control" rows="3" placeholder="Jelaskan pekerjaan mendesak yang diselesaikan..." required></textarea>
+        </div>
+
+        <button type="submit" id="btnSubmitLembur" class="btn-submit" style="margin-top: 10px; background: linear-gradient(135deg, #0d9488, #0f766e);">
+          <span>Kirim Pengajuan SPL</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- LIST RIWAYAT SPL STAFF -->
+    <div id="staffLemburListContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data riwayat lembur...</p>
+    </div>
+  </div>
+</div>
