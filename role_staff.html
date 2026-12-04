@@ -61,3 +61,92 @@
     </div>
   </div>
 </div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA KHUSUS ROLE: STAFF (SURAT PERINTAH LEMBUR / SPL)
+     ========================================================================== */
+  function openStaffLemburModal() {
+    document.getElementById('staffLemburModal').classList.add('active');
+    switchStaffLemburTab('form');
+  }
+
+  function switchStaffLemburTab(tab) {
+    var formCont = document.getElementById('staffLemburFormContainer');
+    var listCont = document.getElementById('staffLemburListContainer');
+    var btnForm = document.getElementById('tabBtnLemburForm');
+    var btnList = document.getElementById('tabBtnLemburList');
+
+    if (tab === 'form') {
+      formCont.style.display = 'block';
+      listCont.style.display = 'none';
+      btnForm.classList.add('active');
+      btnList.classList.remove('active');
+    } else {
+      formCont.style.display = 'none';
+      listCont.style.display = 'block';
+      btnForm.classList.remove('active');
+      btnList.classList.add('active');
+      loadStaffLemburList();
+    }
+  }
+
+  function handleStaffLemburSubmit() {
+    var btn = document.getElementById('btnSubmitLembur');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengajukan SPL...</span>';
+
+    var payload = {
+      userId: AppState.user.id,
+      nama: AppState.user.nama,
+      tanggal: document.getElementById('lemburTanggal').value,
+      jamMulai: document.getElementById('lemburJamMulai').value,
+      jamSelesai: document.getElementById('lemburJamSelesai').value,
+      estimasiJam: document.getElementById('lemburEstimasi').value,
+      uraianTugas: document.getElementById('lemburUraian').value.trim()
+    };
+
+    callServer('submitLembur', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Kirim Pengajuan SPL</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('staffLemburForm').reset();
+        switchStaffLemburTab('list');
+      } else {
+        showToast(res ? res.message : 'Gagal mengajukan lembur', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Kirim Pengajuan SPL</span>';
+    });
+  }
+
+  function loadStaffLemburList() {
+    var cont = document.getElementById('staffLemburListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data lembur...</p>';
+
+    callServer('getLemburList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Belum ada riwayat pengajuan lembur.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var pClass = (it.statusApproval === 'Disetujui' || it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>Tgl: ' + it.tanggal + ' (' + it.estimasiJam + ' Jam)</strong>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">Pukul: ' + it.jamMulai + ' s/d ' + it.jamSelesai + '</div>';
+        html += '  <div style="font-size: 12px; margin-top: 4px;">Uraian: ' + it.uraianTugas + '</div>';
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+</script>
