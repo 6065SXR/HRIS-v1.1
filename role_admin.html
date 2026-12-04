@@ -1,9 +1,101 @@
 <!-- ==========================================================================
-     MODUL KHUSUS ROLE: SUPER ADMIN (SHIFT DINAMIS, PENGUMUMAN & APPROVAL)
+     MODUL KHUSUS ROLE: SUPER ADMIN (LOKASI GEOFENCING, SHIFT & APPROVAL)
      File: role_admin.html
      ========================================================================== -->
 
-<!-- MODAL 1: PENGATURAN SHIFT KERJA DINAMIS (PRIORITAS 1) -->
+<!-- MODAL 1: KELOLA TITIK LOKASI KANTOR / GEOFENCING GPS (REVISI 2) -->
+<div class="modal-overlay" id="adminLokasiModal">
+  <div class="modal-sheet" style="max-width: 600px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Kelola Titik Lokasi Kantor</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tambah, ubah & atur radius geofencing GPS multi-cabang</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('adminLokasiModal')">✕</button>
+    </div>
+
+    <!-- FORM TAMBAH / EDIT TITIK LOKASI -->
+    <div class="list-item-card" style="background: #f0fdfa; border-color: #99f6e4; margin-bottom: 16px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <strong id="lokasiFormModeTitle" style="font-size: 13px; color: #0f766e;">+ Tambah Titik Lokasi Baru</strong>
+        <button type="button" id="btnCancelEditLokasi" onclick="resetOfficeLocationForm()" style="display: none; background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Batal Edit
+        </button>
+      </div>
+
+      <form id="adminLokasiForm" onsubmit="event.preventDefault(); handleSaveOfficeLocation();">
+        <input type="hidden" id="lokasiEditId" value="">
+
+        <div class="form-group">
+          <label>Nama Lokasi Kantor / Gudang / Proyek</label>
+          <input type="text" id="lokasiNama" class="form-control" placeholder="Contoh: Gudang Logistik Bekasi" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+          <button type="button" id="btnGetCurrentGpsLokasi" onclick="captureCurrentGPSForOffice()" style="width: 100%; padding: 10px 10px; border-radius: 10px; border: 1px dashed #0d9488; background: #ffffff; color: #0f766e; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
+            <span>📍 Gunakan GPS Saya</span>
+          </button>
+          <button type="button" id="btnToggleMapPickerLokasi" onclick="toggleOfficeMapPicker()" style="width: 100%; padding: 10px 10px; border-radius: 10px; border: 1px solid #0d6b88; background: #eff6ff; color: #0d6b88; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
+            <span>🗺️ Pilih Titik di Peta</span>
+          </button>
+        </div>
+
+        <!-- PETA INTERAKTIF PILIH TITIK (KLIK PETA -> LAT & LONG TERISI OTOMATIS) -->
+        <div id="officeMapPickerWrapper" style="display: none; background: #ffffff; border: 1px solid #bae6fd; border-radius: 12px; padding: 10px; margin-bottom: 12px;">
+          <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+            <input type="text" id="officeMapSearchInput" class="form-control" style="padding: 8px 10px; font-size: 12px;" placeholder="Cari nama kota / jalan / area..." onkeydown="if(event.key==='Enter'){event.preventDefault();searchOfficeLocationOnMap();}">
+            <button type="button" onclick="searchOfficeLocationOnMap()" style="padding: 8px 12px; border-radius: 10px; border: none; background: #0d6b88; color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+              🔍 Cari
+            </button>
+          </div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px;">
+            <span style="font-size: 11px; font-weight: 600; color: #0369a1;">Ketuk titik di peta / geser pin merah:</span>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" id="btnMapLayerStreet" onclick="switchOfficeMapLayer('street')" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #0d6b88; background: #0d6b88; color: #ffffff; font-size: 10px; font-weight: 700; cursor: pointer;">Peta</button>
+              <button type="button" id="btnMapLayerSat" onclick="switchOfficeMapLayer('sat')" style="padding: 3px 8px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 10px; font-weight: 700; cursor: pointer;">Satelit</button>
+            </div>
+          </div>
+
+          <div id="officeLeafletMap" style="width: 100%; height: 240px; border-radius: 10px; border: 1px solid #cbd5e1; z-index: 1;"></div>
+
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 11px; color: var(--text-muted);">
+            <span id="officeMapStatusText">Klik lokasi mana saja untuk mengisi Latitude & Longitude</span>
+            <a href="javascript:void(0)" onclick="openExternalGoogleMapsTab()" style="color: #0d6b88; font-weight: 700; text-decoration: underline; white-space: nowrap;">Google Maps ↗</a>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Latitude</label>
+            <input type="text" id="lokasiLat" class="form-control" placeholder="Contoh: -6.2088" oninput="syncMapFromManualInputs()" required>
+          </div>
+          <div class="form-group">
+            <label>Longitude</label>
+            <input type="text" id="lokasiLong" class="form-control" placeholder="Contoh: 106.8456" oninput="syncMapFromManualInputs()" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Radius Toleransi Absen (Meter)</label>
+          <input type="number" id="lokasiRadius" class="form-control" min="10" max="50000" value="150" placeholder="Contoh: 150" oninput="updateOfficeMapRadiusCircle()" required>
+        </div>
+
+        <button type="submit" id="btnSaveLokasi" class="btn-submit" style="margin-top: 6px;">
+          <span>💾 Simpan Titik Lokasi</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- DAFTAR TITIK LOKASI AKTIF -->
+    <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 8px;">Daftar Titik Lokasi Aktif</div>
+    <div id="adminLokasiListContainer" style="min-height: 120px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar titik lokasi...</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: PENGATURAN SHIFT KERJA DINAMIS (PRIORITAS 1) -->
 <div class="modal-overlay" id="adminShiftModal">
   <div class="modal-sheet" style="max-width: 580px;">
     <div class="modal-header">
@@ -17,35 +109,6 @@
     <div id="adminShiftListContainer" style="padding-top: 4px; min-height: 200px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat konfigurasi shift...</p>
     </div>
-  </div>
-</div>
-
-<!-- MODAL 2: BROADCAST PENGUMUMAN PERUSAHAAN (PRIORITAS 3) -->
-<div class="modal-overlay" id="adminAnnouncementModal">
-  <div class="modal-sheet" style="max-width: 540px;">
-    <div class="modal-header">
-      <div>
-        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Siaran Pengumuman Resmi</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kirim pesan pengumuman ke seluruh dashboard karyawan</p>
-      </div>
-      <button class="close-modal-btn" onclick="closeModal('adminAnnouncementModal')">✕</button>
-    </div>
-
-    <form id="announcementForm" onsubmit="event.preventDefault(); handleAnnouncementSubmit();">
-      <div class="form-group">
-        <label>Judul Pengumuman</label>
-        <input type="text" id="announcementInputJudul" class="form-control" placeholder="Contoh: Jadwal Briefing & SOP Baru" required>
-      </div>
-
-      <div class="form-group">
-        <label>Isi Pesan Pengumuman</label>
-        <textarea id="announcementInputPesan" class="form-control" rows="4" placeholder="Tuliskan isi pengumuman yang akan ditampilkan di beranda..." required></textarea>
-      </div>
-
-      <button type="submit" id="btnSubmitAnnouncement" class="btn-submit" style="margin-top: 10px;">
-        <span>Publikasikan Pengumuman</span>
-      </button>
-    </form>
   </div>
 </div>
 
@@ -84,11 +147,356 @@
 <script>
   /* ==========================================================================
      LOGIKA KHUSUS ROLE: SUPER ADMIN
-     1. Shift Kerja Dinamis, Pengumuman & Approval Klaim/SPL
-     2. Master Karyawan, Monitoring Presensi, Approval Cuti & SPJ
+     1. Kelola Titik Lokasi Kantor (Geofencing GPS + Peta Interaktif)
+     2. Shift Kerja Dinamis & Approval Klaim/SPL (dengan Rekap Total per SPJ)
+     3. Master Karyawan, Monitoring Presensi, Approval Cuti, SPJ, Checkpoint & Koreksi Absen
      ========================================================================== */
 
-  // 1. SHIFT KERJA DINAMIS
+  var _cachedAdminLocations = [];
+  var _pendingDeleteLocationId = null;
+  var _officeMapInstance = null;
+  var _officeMapMarker = null;
+  var _officeMapCircle = null;
+  var _officeStreetLayer = null;
+  var _officeSatLayer = null;
+
+  // 1. KELOLA TITIK LOKASI KANTOR (GEOFENCING GPS + PETA INTERAKTIF)
+  function openAdminLokasiModal() {
+    document.getElementById('adminLokasiModal').classList.add('active');
+    resetOfficeLocationForm();
+    loadAdminOfficeLocations();
+  }
+
+  function resetOfficeLocationForm() {
+    document.getElementById('lokasiEditId').value = '';
+    document.getElementById('adminLokasiForm').reset();
+    document.getElementById('lokasiRadius').value = '150';
+    document.getElementById('lokasiFormModeTitle').innerText = '+ Tambah Titik Lokasi Baru';
+    document.getElementById('btnSaveLokasi').innerHTML = '<span>💾 Simpan Titik Lokasi</span>';
+    document.getElementById('btnCancelEditLokasi').style.display = 'none';
+    _pendingDeleteLocationId = null;
+  }
+
+  function toggleOfficeMapPicker(forceOpen) {
+    var wrapper = document.getElementById('officeMapPickerWrapper');
+    var btn = document.getElementById('btnToggleMapPickerLokasi');
+    if (!wrapper) return;
+
+    var shouldShow = (typeof forceOpen === 'boolean') ? forceOpen : (wrapper.style.display === 'none');
+    if (shouldShow) {
+      wrapper.style.display = 'block';
+      if (btn) btn.innerHTML = '<span>🗺️ Sembunyikan Peta</span>';
+      initOfficeLeafletMap();
+      setTimeout(function() {
+        if (_officeMapInstance) {
+          _officeMapInstance.invalidateSize();
+          syncMapFromManualInputs();
+        }
+      }, 150);
+    } else {
+      wrapper.style.display = 'none';
+      if (btn) btn.innerHTML = '<span>🗺️ Pilih Titik di Peta</span>';
+    }
+  }
+
+  function initOfficeLeafletMap() {
+    if (typeof L === 'undefined') {
+      showToast('Library peta sedang dimuat, coba sesaat lagi.', 'error');
+      return;
+    }
+
+    var initLat = parseFloat(document.getElementById('lokasiLat').value);
+    var initLon = parseFloat(document.getElementById('lokasiLong').value);
+    var initRad = parseInt(document.getElementById('lokasiRadius').value, 10) || 150;
+
+    if (isNaN(initLat) || isNaN(initLon) || (initLat === 0 && initLon === 0)) {
+      initLat = AppState.currentLat || -6.2088;
+      initLon = AppState.currentLong || 106.8456;
+    }
+
+    if (!_officeMapInstance) {
+      _officeStreetLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+        attribution: 'Google Maps'
+      });
+
+      _officeSatLayer = L.tileLayer('https://{s}.google.com/vt/lyrs=s,h&x={x}&y={y}&z={z}', {
+        maxZoom: 20,
+        subdomains: ['mt0', 'mt1', 'mt2', 'mt3'],
+        attribution: 'Google Satellite'
+      });
+
+      _officeMapInstance = L.map('officeLeafletMap', {
+        center: [initLat, initLon],
+        zoom: 16,
+        layers: [_officeStreetLayer]
+      });
+
+      _officeMapMarker = L.marker([initLat, initLon], { draggable: true }).addTo(_officeMapInstance);
+      _officeMapCircle = L.circle([initLat, initLon], {
+        radius: initRad,
+        color: '#0d6b88',
+        fillColor: '#0d9488',
+        fillOpacity: 0.2
+      }).addTo(_officeMapInstance);
+
+      // Klik titik mana saja pada peta -> Latitude & Longitude terisi otomatis
+      _officeMapInstance.on('click', function(e) {
+        setOfficeMapCoordinates(e.latlng.lat, e.latlng.lng, false);
+      });
+
+      // Geser pin marker -> Latitude & Longitude terisi otomatis
+      _officeMapMarker.on('dragend', function(e) {
+        var pos = e.target.getLatLng();
+        setOfficeMapCoordinates(pos.lat, pos.lng, false);
+      });
+    } else {
+      _officeMapInstance.setView([initLat, initLon], 16);
+      if (_officeMapMarker) _officeMapMarker.setLatLng([initLat, initLon]);
+      if (_officeMapCircle) {
+        _officeMapCircle.setLatLng([initLat, initLon]);
+        _officeMapCircle.setRadius(initRad);
+      }
+    }
+  }
+
+  function setOfficeMapCoordinates(lat, lng, shouldPan) {
+    var fixedLat = parseFloat(lat).toFixed(6);
+    var fixedLng = parseFloat(lng).toFixed(6);
+    var rad = parseInt(document.getElementById('lokasiRadius').value, 10) || 150;
+
+    document.getElementById('lokasiLat').value = fixedLat;
+    document.getElementById('lokasiLong').value = fixedLng;
+
+    var statusEl = document.getElementById('officeMapStatusText');
+    if (statusEl) {
+      statusEl.innerText = '✅ Titik terpilih: ' + fixedLat + ', ' + fixedLng;
+    }
+
+    if (_officeMapMarker) _officeMapMarker.setLatLng([parseFloat(fixedLat), parseFloat(fixedLng)]);
+    if (_officeMapCircle) {
+      _officeMapCircle.setLatLng([parseFloat(fixedLat), parseFloat(fixedLng)]);
+      _officeMapCircle.setRadius(rad);
+    }
+    if (shouldPan && _officeMapInstance) {
+      _officeMapInstance.setView([parseFloat(fixedLat), parseFloat(fixedLng)], 16);
+    }
+  }
+
+  function syncMapFromManualInputs() {
+    var lat = parseFloat(document.getElementById('lokasiLat').value);
+    var lng = parseFloat(document.getElementById('lokasiLong').value);
+    var rad = parseInt(document.getElementById('lokasiRadius').value, 10) || 150;
+    if (!isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) {
+      if (_officeMapMarker) _officeMapMarker.setLatLng([lat, lng]);
+      if (_officeMapCircle) {
+        _officeMapCircle.setLatLng([lat, lng]);
+        _officeMapCircle.setRadius(rad);
+      }
+      if (_officeMapInstance) {
+        _officeMapInstance.setView([lat, lng], _officeMapInstance.getZoom() || 16);
+      }
+    }
+  }
+
+  function updateOfficeMapRadiusCircle() {
+    var rad = parseInt(document.getElementById('lokasiRadius').value, 10) || 150;
+    if (_officeMapCircle) {
+      _officeMapCircle.setRadius(Math.max(10, rad));
+    }
+  }
+
+  function switchOfficeMapLayer(mode) {
+    if (!_officeMapInstance || !_officeStreetLayer || !_officeSatLayer) return;
+    var btnStreet = document.getElementById('btnMapLayerStreet');
+    var btnSat = document.getElementById('btnMapLayerSat');
+
+    if (mode === 'sat') {
+      if (_officeMapInstance.hasLayer(_officeStreetLayer)) _officeMapInstance.removeLayer(_officeStreetLayer);
+      if (!_officeMapInstance.hasLayer(_officeSatLayer)) _officeMapInstance.addLayer(_officeSatLayer);
+      if (btnSat) { btnSat.style.background = '#0d6b88'; btnSat.style.color = '#ffffff'; btnSat.style.borderColor = '#0d6b88'; }
+      if (btnStreet) { btnStreet.style.background = '#f8fafc'; btnStreet.style.color = '#334155'; btnStreet.style.borderColor = '#cbd5e1'; }
+    } else {
+      if (_officeMapInstance.hasLayer(_officeSatLayer)) _officeMapInstance.removeLayer(_officeSatLayer);
+      if (!_officeMapInstance.hasLayer(_officeStreetLayer)) _officeMapInstance.addLayer(_officeStreetLayer);
+      if (btnStreet) { btnStreet.style.background = '#0d6b88'; btnStreet.style.color = '#ffffff'; btnStreet.style.borderColor = '#0d6b88'; }
+      if (btnSat) { btnSat.style.background = '#f8fafc'; btnSat.style.color = '#334155'; btnSat.style.borderColor = '#cbd5e1'; }
+    }
+  }
+
+  function searchOfficeLocationOnMap() {
+    var q = document.getElementById('officeMapSearchInput').value.trim();
+    if (!q) {
+      showToast('Masukkan nama lokasi atau kota yang ingin dicari.', 'error');
+      return;
+    }
+
+    var statusEl = document.getElementById('officeMapStatusText');
+    if (statusEl) statusEl.innerText = '🔍 Mencari lokasi "' + q + '"...';
+
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(q))
+      .then(function(r) { return r.json(); })
+      .then(function(results) {
+        if (results && results.length > 0) {
+          var hit = results[0];
+          setOfficeMapCoordinates(parseFloat(hit.lat), parseFloat(hit.lon), true);
+          showToast('Lokasi ditemukan: ' + hit.display_name.split(',').slice(0, 2).join(','), 'success');
+        } else {
+          if (statusEl) statusEl.innerText = 'Lokasi tidak ditemukan, silakan geser peta manual.';
+          showToast('Lokasi tidak ditemukan di peta.', 'error');
+        }
+      })
+      .catch(function() {
+        if (statusEl) statusEl.innerText = 'Gagal mencari, silakan klik langsung pada peta.';
+      });
+  }
+
+  function openExternalGoogleMapsTab() {
+    var lat = parseFloat(document.getElementById('lokasiLat').value) || -6.2088;
+    var lng = parseFloat(document.getElementById('lokasiLong').value) || 106.8456;
+    window.open('https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng, '_blank');
+  }
+
+  function captureCurrentGPSForOffice() {
+    var btn = document.getElementById('btnGetCurrentGpsLokasi');
+    if (!navigator.geolocation) {
+      showToast('Browser perangkat Anda tidak mendukung GPS.', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳ Mengunci GPS...</span>';
+
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📍 Gunakan GPS Saya</span>';
+        var latVal = pos.coords.latitude.toFixed(6);
+        var lonVal = pos.coords.longitude.toFixed(6);
+        document.getElementById('lokasiLat').value = latVal;
+        document.getElementById('lokasiLong').value = lonVal;
+        setOfficeMapCoordinates(pos.coords.latitude, pos.coords.longitude, true);
+        showToast('Koordinat GPS terkunci: ' + latVal + ', ' + lonVal + ' (±' + Math.round(pos.coords.accuracy) + 'm)', 'success');
+      },
+      function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📍 Gunakan GPS Saya</span>';
+        showToast('Gagal mengambil GPS (' + err.message + '). Silakan gunakan Pilih Titik di Peta.', 'error');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  function loadAdminOfficeLocations() {
+    var cont = document.getElementById('adminLokasiListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar titik lokasi...</p>';
+
+    callServer('getOfficeLocations', null, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      _cachedAdminLocations = items;
+      AppState.officeLocations = items;
+
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Belum ada titik lokasi kantor yang terdaftar.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var loc = items[i];
+        var isConfirmDel = (_pendingDeleteLocationId === loc.idLokasi);
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>🏢 ' + loc.namaLokasi + '</strong>';
+        html += '    <span class="pill pill-approved">Radius ' + loc.radius + 'm</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">ID: ' + loc.idLokasi + ' | GPS: ' + loc.latitude + ', ' + loc.longitude + '</div>';
+        html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
+        html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;" onclick="editOfficeLocationItem(' + i + ')">✏️ Edit</button>';
+        if (isConfirmDel) {
+          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #dc2626; color: #ffffff; border-color: #dc2626;" onclick="confirmDeleteOfficeLocation(\'' + loc.idLokasi + '\')">⚠️ Yakin Hapus?</button>';
+        } else {
+          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #fef2f2; color: #b91c1c; border-color: #fecaca;" onclick="requestDeleteOfficeLocation(\'' + loc.idLokasi + '\')">🗑️ Hapus</button>';
+        }
+        html += '  </div>';
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function editOfficeLocationItem(index) {
+    var loc = _cachedAdminLocations[index];
+    if (!loc) return;
+    document.getElementById('lokasiEditId').value = loc.idLokasi;
+    document.getElementById('lokasiNama').value = loc.namaLokasi;
+    document.getElementById('lokasiLat').value = loc.latitude;
+    document.getElementById('lokasiLong').value = loc.longitude;
+    document.getElementById('lokasiRadius').value = loc.radius;
+    document.getElementById('lokasiFormModeTitle').innerText = '✏️ Edit Lokasi (' + loc.idLokasi + ')';
+    document.getElementById('btnSaveLokasi').innerHTML = '<span>💾 Perbarui Titik Lokasi</span>';
+    document.getElementById('btnCancelEditLokasi').style.display = 'inline-block';
+    toggleOfficeMapPicker(true);
+    setOfficeMapCoordinates(loc.latitude, loc.longitude, true);
+    document.getElementById('lokasiNama').focus();
+  }
+
+  function handleSaveOfficeLocation() {
+    var btn = document.getElementById('btnSaveLokasi');
+    var payload = {
+      idLokasi: document.getElementById('lokasiEditId').value.trim(),
+      namaLokasi: document.getElementById('lokasiNama').value.trim(),
+      latitude: document.getElementById('lokasiLat').value.trim(),
+      longitude: document.getElementById('lokasiLong').value.trim(),
+      radius: document.getElementById('lokasiRadius').value
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Lokasi...</span>';
+
+    callServer('saveOfficeLocation', payload, function(res) {
+      btn.disabled = false;
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        resetOfficeLocationForm();
+        loadAdminOfficeLocations();
+        fetchOffices();
+      } else {
+        btn.innerHTML = '<span>💾 Simpan Titik Lokasi</span>';
+        showToast(res ? res.message : 'Gagal menyimpan lokasi', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Titik Lokasi</span>';
+    });
+  }
+
+  function requestDeleteOfficeLocation(idLokasi) {
+    _pendingDeleteLocationId = idLokasi;
+    loadAdminOfficeLocations();
+    setTimeout(function() {
+      if (_pendingDeleteLocationId === idLokasi) {
+        _pendingDeleteLocationId = null;
+        loadAdminOfficeLocations();
+      }
+    }, 4500);
+  }
+
+  function confirmDeleteOfficeLocation(idLokasi) {
+    _pendingDeleteLocationId = null;
+    callServer('deleteOfficeLocation', idLokasi, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAdminOfficeLocations();
+        fetchOffices();
+      } else {
+        showToast(res ? res.message : 'Gagal menghapus lokasi', 'error');
+      }
+    });
+  }
+
+  // 2. SHIFT KERJA DINAMIS
   function openAdminShiftModal() {
     document.getElementById('adminShiftModal').classList.add('active');
     loadAdminShifts();
@@ -118,38 +526,6 @@
         html += '</div>';
       }
       cont.innerHTML = html;
-    });
-  }
-
-  // 2. BROADCAST PENGUMUMAN PERUSAHAAN
-  function openAdminAnnouncementModal() {
-    document.getElementById('adminAnnouncementModal').classList.add('active');
-  }
-
-  function handleAnnouncementSubmit() {
-    var btn = document.getElementById('btnSubmitAnnouncement');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> <span>Memposting...</span>';
-
-    var payload = {
-      judul: document.getElementById('announcementInputJudul').value.trim(),
-      isiPesan: document.getElementById('announcementInputPesan').value.trim()
-    };
-
-    callServer('submitPengumuman', payload, function(res) {
-      btn.disabled = false;
-      btn.innerHTML = '<span>Publikasikan Pengumuman</span>';
-      if (res && res.success) {
-        showToast(res.message, 'success');
-        document.getElementById('announcementForm').reset();
-        closeModal('adminAnnouncementModal');
-        loadCompanyAnnouncement();
-      } else {
-        showToast(res ? res.message : 'Gagal memposting', 'error');
-      }
-    }, function() {
-      btn.disabled = false;
-      btn.innerHTML = '<span>Publikasikan Pengumuman</span>';
     });
   }
 
@@ -184,7 +560,7 @@
     var cont = document.getElementById('adminClaimsSPJContainer');
     cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat klaim SPJ...</p>';
 
-    callServer('getKlaimSPJList', null, function(res) {
+    callServer('getKlaimSPJList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
       var items = res.data || [];
       if (items.length === 0) {
         cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Tidak ada pengajuan klaim SPJ.</p>';
@@ -194,13 +570,14 @@
       var html = '';
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
         html += '<div class="list-item-card">';
         html += '  <div class="list-item-header">';
         html += '    <strong>' + it.nama + ' - ' + it.kategori + '</strong>';
-        html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
         html += '  </div>';
-        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d9488;">Rp ' + Number(it.nominal).toLocaleString('id-ID') + '</div>';
-        html += '  <div style="font-size: 11px; color: var(--text-muted);">SPJ: ' + it.idSPJ + ' | Ket: ' + it.keterangan + '</div>';
+        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d9488;">Item: Rp ' + Number(it.nominal).toLocaleString('id-ID') + ' | Total SPJ (' + it.idSPJ + '): Rp ' + Number(it.totalNominalSPJ || it.nominal).toLocaleString('id-ID') + '</div>';
+        html += '  <div style="font-size: 11px; color: var(--text-muted);">Ket: ' + it.keterangan + '</div>';
         if (it.fotoStruk && it.fotoStruk !== '-') {
           html += '  <div style="margin: 4px 0;"><a href="' + it.fotoStruk + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Bukti Struk</a></div>';
         }
@@ -217,21 +594,28 @@
   }
 
   function approveKlaimItem(idKlaim, status) {
-    callServer('updateKlaimSPJStatus', idKlaim, function(res) {
-      if (res && res.success) {
-        showToast(res.message, 'success');
-        loadAdminClaimsList();
-      } else {
-        showToast(res ? res.message : 'Gagal memproses klaim', 'error');
-      }
-    });
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminClaimsList();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses klaim', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateKlaimSPJStatus(idKlaim, status);
+    }
   }
 
   function loadAdminLemburList() {
     var cont = document.getElementById('adminClaimsSPLContainer');
     cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPL...</p>';
 
-    callServer('getLemburList', null, function(res) {
+    callServer('getLemburList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
       var items = res.data || [];
       if (items.length === 0) {
         cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Tidak ada pengajuan lembur SPL.</p>';
@@ -241,10 +625,11 @@
       var html = '';
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
         html += '<div class="list-item-card">';
         html += '  <div class="list-item-header">';
         html += '    <strong>' + it.nama + ' (' + it.estimasiJam + ' Jam)</strong>';
-        html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
         html += '  </div>';
         html += '  <div style="font-size: 12px; color: var(--text-muted);">Tgl: ' + it.tanggal + ' (' + it.jamMulai + ' - ' + it.jamSelesai + ')</div>';
         html += '  <div style="font-size: 12px; margin: 4px 0;">Tugas: ' + it.uraianTugas + '</div>';
@@ -261,24 +646,31 @@
   }
 
   function approveLemburItem(idLembur, status) {
-    callServer('updateLemburStatus', idLembur, function(res) {
-      if (res && res.success) {
-        showToast(res.message, 'success');
-        loadAdminLemburList();
-      } else {
-        showToast(res ? res.message : 'Gagal memproses SPL', 'error');
-      }
-    });
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminLemburList();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses SPL', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateLemburStatus(idLembur, status);
+    }
   }
 
-  // 4. PANEL SUPER ADMIN: MASTER KARYAWAN, MONITORING, APPROVAL CUTI & SPJ
+  // 4. PANEL SUPER ADMIN: MASTER KARYAWAN, MONITORING, CUTI, SPJ, CHECKPOINT & KOREKSI ABSENSI
   function openAdminModal() { 
     document.getElementById('adminModal').classList.add('active'); 
-    loadAdminUsers();
+    switchAdminTab('users');
   }
 
   function switchAdminTab(tab) {
-    var tabs = ['users', 'monitoring', 'approvalIzin', 'approvalSPJ'];
+    var tabs = ['users', 'monitoring', 'approvalIzin', 'approvalSPJ', 'checkpoint', 'koreksi'];
     tabs.forEach(function(t) {
       var el = document.getElementById('tabAdmin' + t.charAt(0).toUpperCase() + t.slice(1));
       if (el) el.style.display = (t === tab) ? 'block' : 'none';
@@ -289,11 +681,15 @@
     items[1].classList.toggle('active', tab === 'monitoring');
     items[2].classList.toggle('active', tab === 'approvalIzin');
     items[3].classList.toggle('active', tab === 'approvalSPJ');
+    if (items[4]) items[4].classList.toggle('active', tab === 'checkpoint');
+    if (items[5]) items[5].classList.toggle('active', tab === 'koreksi');
 
     if (tab === 'users') loadAdminUsers();
     if (tab === 'monitoring') loadAdminAttendance();
     if (tab === 'approvalIzin') loadAdminIzinApproval();
     if (tab === 'approvalSPJ') loadAdminSPJApproval();
+    if (tab === 'checkpoint') loadAdminCheckpointMonitoring();
+    if (tab === 'koreksi') loadAdminKoreksiApproval();
   }
 
   function loadAdminUsers() {
@@ -314,7 +710,7 @@
           html += '    <strong>' + u.nama + ' (' + u.role + ')</strong>';
           html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + u.statusAkun + '</span>';
           html += '  </div>';
-          html += '  <div style="font-size:12px;color:var(--text-muted);">' + u.jabatan + ' | User: ' + u.username + '</div>';
+          html += '  <div style="font-size:12px;color:var(--text-muted);">' + u.jabatan + ' | Sisa Cuti: ' + u.sisaCuti + ' Hari</div>';
           html += '  <div style="margin-top:8px;display:flex;gap:8px;">';
           html += '    <button class="form-control" style="padding:6px;font-size:11px;" onclick="toggleStatusUser(\'' + u.idUser + '\')">' + (isAktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
           html += '  </div>';
@@ -355,7 +751,7 @@
           html += '    <span class="pill ' + (isLuar ? 'pill-rejected' : 'pill-approved') + '">' + a.statusRadius + '</span>';
           html += '  </div>';
           html += '  <div style="font-size:12px;">Masuk: ' + (a.waktuMasuk || '-') + ' | Keluar: ' + (a.waktuKeluar || '-') + '</div>';
-          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Status: ' + a.statusHadir + '</div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Wilayah: ' + (a.lokasiWilayah || '-') + ' | Status: ' + a.statusHadir + '</div>';
           html += '</div>';
         }
         c.innerHTML = html;
@@ -375,10 +771,11 @@
         var html = '';
         for (var i = 0; i < res.data.length; i++) {
           var it = res.data[i];
+          var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
           html += '<div class="list-item-card">';
           html += '  <div class="list-item-header">';
           html += '    <strong>' + it.nama + ' - ' + it.tipeIzin + '</strong>';
-          html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+          html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
           html += '  </div>';
           html += '  <div style="font-size:12px;">Tgl: ' + it.tanggalMulai + ' s/d ' + it.tanggalSelesai + '</div>';
           html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + it.alasan + '</div>';
@@ -398,8 +795,13 @@
   function approveIzin(idIzin, status) {
     if (typeof google !== 'undefined' && google.script && google.script.run) {
       google.script.run.withSuccessHandler(function(res) {
-        showToast(res.message, 'success');
-        loadAdminIzinApproval();
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          loadAdminIzinApproval();
+          loadDashboardData();
+        } else {
+          showToast(res ? res.message : 'Gagal memperbarui status izin', 'error');
+        }
       }).updatePerizinanStatus(idIzin, status);
     }
   }
@@ -416,11 +818,13 @@
         var html = '';
         for (var i = 0; i < res.data.length; i++) {
           var s = res.data[i];
+          var pClass = (s.statusApproval === 'Approved') ? 'pill-approved' : (s.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
           html += '<div class="list-item-card">';
           html += '  <div class="list-item-header">';
           html += '    <strong>' + s.nama + ' (' + s.jarakKM + ' KM)</strong>';
-          html += '    <span class="pill pill-pending">' + s.statusApproval + '</span>';
+          html += '    <span class="pill ' + pClass + '">' + s.statusApproval + '</span>';
           html += '  </div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);">ID: ' + s.idSPJ + ' | Tgl: ' + s.tanggalJalan + '</div>';
           html += '  <div style="font-size:12px;">Rute: ' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</div>';
           html += '  <div style="font-size:12px;margin:4px 0;">Keperluan: ' + s.keperluan + '</div>';
           if (s.statusApproval === 'Pending') {
@@ -442,6 +846,104 @@
         showToast(res.message, 'success');
         loadAdminSPJApproval();
       }).updateSPJStatus(idSPJ, status);
+    }
+  }
+
+  function loadAdminCheckpointMonitoring() {
+    var c = document.getElementById('adminCheckpointContainer');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat log checkpoint...</p>';
+
+    callServer('getCheckpointList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      if (items.length === 0) {
+        c.innerHTML = '<p style="text-align:center;font-size:12px;padding:12px;">Belum ada catatan titik checkpoint lapangan.</p>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.nama + ' (' + it.role + ')</strong>';
+        html += '    <span class="pill pill-approved">' + it.lokasiWilayah + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:11px;color:var(--text-muted);">Waktu: ' + it.waktuCheck + '</div>';
+        html += '  <div style="font-size:12px;margin:4px 0;">Catatan: ' + it.catatan + '</div>';
+        if (it.fotoBukti && it.fotoBukti !== '-') {
+          html += '  <a href="' + it.fotoBukti + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Foto Bukti</a>';
+        }
+        html += '</div>';
+      }
+      c.innerHTML = html;
+    });
+  }
+
+  // 5. APPROVAL KOREKSI PRESENSI (LUPA CHECKOUT / KENDALA LAPANGAN + INFO BATAS KUOTA ROLE)
+  function loadAdminKoreksiApproval() {
+    var c = document.getElementById('adminKoreksiContainer');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat antrean koreksi presensi...</p>';
+
+    callServer('getKoreksiAbsensiList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      if (items.length === 0) {
+        c.innerHTML = '<p style="text-align:center;font-size:12px;padding:12px;">Tidak ada pengajuan koreksi presensi.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var maxLim = it.maxLimit || ((it.role === 'Driver' || it.role === 'Security') ? 3 : (it.role === 'Staff' ? 7 : 99));
+        var usedCnt = it.usedCount || 0;
+        var quotaBadgeText = (it.role === 'Super Admin')
+          ? 'Tanpa Batas'
+          : ('Kuota Bulan Ini: ' + usedCnt + ' / ' + maxLim + ' Kali');
+        var quotaBadgeStyle = (it.role !== 'Super Admin' && usedCnt >= maxLim)
+          ? 'background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;'
+          : 'background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;';
+
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.nama + ' (' + it.role + ')</strong>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="margin-bottom:6px;">';
+        html += '    <span style="display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;' + quotaBadgeStyle + '">📊 ' + quotaBadgeText + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:12px;font-weight:700;color:#0d6b88;">Koreksi ' + it.jenisKoreksi + ' • Tgl: ' + it.tanggalAbsen + ' • Jam: ' + it.jamBaru + ' WIB</div>';
+        html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + it.alasan + '</div>';
+        if (it.fotoBukti && it.fotoBukti !== '-') {
+          html += '  <div style="margin:4px 0;"><a href="' + it.fotoBukti + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Foto Bukti</a></div>';
+        }
+        if (it.statusApproval === 'Pending') {
+          html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;" onclick="approveKoreksiItem(\'' + it.idKoreksi + '\', \'Approved\')">Setujui & Sinkronkan</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;background:#ef4444;" onclick="approveKoreksiItem(\'' + it.idKoreksi + '\', \'Rejected\')">Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      c.innerHTML = html;
+    });
+  }
+
+  function approveKoreksiItem(idKoreksi, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminKoreksiApproval();
+            loadDashboardData();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses koreksi presensi', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateKoreksiAbsensiStatus(idKoreksi, status);
     }
   }
 </script>
