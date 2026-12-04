@@ -2,7 +2,7 @@
  * ============================================================================
  * SISTEM OPERASIONAL & PRESENSI KARYAWAN PT. PETIR
  * File: code.gs
- * Fungsi: Backend API, Evaluasi Shift Dinamis, Haversine GPS & CRUD Modul
+ * Fungsi: Backend API, Evaluasi Shift Dinamis, Validasi 9 Jam, Haversine GPS & CRUD
  * ============================================================================
  */
 
@@ -157,7 +157,28 @@ function findMatchingShift(userRole, checkInDate) {
 }
 
 /**
- * 4. Presensi Selfie Kamera & Watermark GPS Multi-Cabang
+ * Helper Parsing Waktu Format 'dd/MM/yyyy HH:mm:ss' menjadi Date
+ */
+function parseIndoDateTimeServer(dateTimeStr) {
+  if (!dateTimeStr) return null;
+  var parts = dateTimeStr.toString().trim().split(' ');
+  if (parts.length < 2) return null;
+  var dParts = parts[0].split('/');
+  var tParts = parts[1].split(':');
+  if (dParts.length < 3 || tParts.length < 2) return null;
+
+  var day = parseInt(dParts[0], 10);
+  var month = parseInt(dParts[1], 10) - 1;
+  var year = parseInt(dParts[2], 10);
+  var hour = parseInt(tParts[0], 10);
+  var minute = parseInt(tParts[1], 10);
+  var second = tParts.length >= 3 ? parseInt(tParts[2], 10) : 0;
+
+  return new Date(year, month, day, hour, minute, second);
+}
+
+/**
+ * 4. Presensi Selfie Kamera & Watermark GPS Multi-Cabang + Validasi Kerja 9 Jam
  */
 function submitPresensi(payload) {
   try {
@@ -169,6 +190,79 @@ function submitPresensi(payload) {
     var todayStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy');
     var fullTimeStr = Utilities.formatDate(now, 'Asia/Jakarta', 'dd/MM/yyyy HH:mm:ss');
     var dateCompact = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd');
+    var isSuperAdmin = (payload.role === 'Super Admin');
+    var minWorkMs = 9 * 60 * 60 * 1000; // 9 Jam Kerja Wajib (Non-Super Admin)
+
+    var dataAbsensi = sheetAbsensi.getDataRange().getDisplayValues();
+
+    // Pengecekan awal aturan 9 jam sebelum upload foto ke Drive agar hemat kuota
+    if (payload.type === 'IN' && !isSuperAdmin) {
+      for (var cIn = dataAbsensi.length - 1; cIn >= 1; cIn--) {
+        if (dataAbsensi[cIn][1] === payload.userId && dataAbsensi[cIn][4].indexOf(todayStr) !== -1) {
+          return {
+            success: false,
+            message: 'Anda sudah melakukan Absen Masuk hari ini pada ' + dataAbsensi[cIn][4] + '.'
+          };
+        }
+      }
+    }
+
+    var foundRow = -1;
+    if (payload.type === 'OUT') {
+      for (var r = dataAbsensi.length - 1; r >= 1; r--) {
+        if (dataAbsensi[r][1] === payload.userId && dataAbsensi[r][4]) {
+          var isSameDate = (dataAbsensi[r][4].indexOf(todayStr) !== -1);
+          var isOpenOvernight = false;
+          if (!isSameDate && !dataAbsensi[r][5]) {
+            var parsedIn = parseIndoDateTimeServer(dataAbsensi[r][4]);
+            if (parsedIn) {
+              var elapsedMs = now.getTime() - parsedIn.getTime();
+              if (elapsedMs >= 0 && elapsedMs <= (18 * 60 * 60 * 1000)) {
+                isOpenOvernight = true;
+              }
+            }
+          }
+          if (isSameDate || isOpenOvernight) {
+            foundRow = r + 1;
+            break;
+          }
+        }
+      }
+
+      // Validasi Wajib 9 Jam Kerja untuk Semua Role kecuali Super Admin
+      if (!isSuperAdmin) {
+        if (foundRow === -1) {
+          return {
+            success: false,
+            message: 'Anda belum melakukan Absen Masuk hari ini. Silakan Absen Masuk terlebih dahulu.'
+          };
+        }
+        if (dataAbsensi[foundRow - 1][5] && dataAbsensi[foundRow - 1][5].trim() !== '') {
+          return {
+            success: false,
+            message: 'Anda sudah melakukan Absen Pulang hari ini pada ' + dataAbsensi[foundRow - 1][5] + '.'
+          };
+        }
+
+        var checkInDate = parseIndoDateTimeServer(dataAbsensi[foundRow - 1][4]);
+        if (checkInDate) {
+          var minCheckoutDate = new Date(checkInDate.getTime() + minWorkMs);
+          if (now.getTime() < minCheckoutDate.getTime()) {
+            var remMs = minCheckoutDate.getTime() - now.getTime();
+            var remTotalMinutes = Math.ceil(remMs / 60000);
+            var remHours = Math.floor(remTotalMinutes / 60);
+            var remMins = remTotalMinutes % 60;
+            var minOutFormatted = Utilities.formatDate(minCheckoutDate, 'Asia/Jakarta', 'HH:mm');
+            var sisaText = (remHours > 0 ? remHours + ' jam ' : '') + remMins + ' menit';
+
+            return {
+              success: false,
+              message: 'Terikat kerja 9 jam! Anda baru dapat Absen Pulang mulai pukul ' + minOutFormatted + ' WIB (sisa ' + sisaText + ').'
+            };
+          }
+        }
+      }
+    }
 
     // Validasi Geofencing Kantor Terdekat
     var nearestOffice = null;
@@ -208,8 +302,6 @@ function submitPresensi(payload) {
       photoUrl = file.getUrl();
     }
 
-    var dataAbsensi = sheetAbsensi.getDataRange().getDisplayValues();
-
     if (payload.type === 'IN') {
       var shiftEval = findMatchingShift(payload.role, now);
       var statusHadir = shiftEval.isLate 
@@ -225,14 +317,6 @@ function submitPresensi(payload) {
       SpreadsheetApp.flush();
       return { success: true, message: 'Absen Masuk berhasil dicatat [' + shiftEval.namaShift + ']!' };
     } else {
-      var foundRow = -1;
-      for (var r = dataAbsensi.length - 1; r >= 1; r--) {
-        if (dataAbsensi[r][1] === payload.userId && dataAbsensi[r][4].indexOf(todayStr) !== -1) {
-          foundRow = r + 1;
-          break;
-        }
-      }
-
       if (foundRow !== -1) {
         sheetAbsensi.getRange(foundRow, 6).setValue(fullTimeStr);
         sheetAbsensi.getRange(foundRow, 8).setValue(photoUrl);
@@ -270,7 +354,9 @@ function getDashboardStats(userId, userRole) {
       keluar: '--:--',
       terlambat: '0 Kali',
       totalKehadiran: '0 Hari',
-      sisaCuti: 12
+      sisaCuti: 12,
+      waktuMasukFull: '',
+      waktuKeluarFull: ''
     };
 
     if (sheetUsers) {
@@ -299,13 +385,29 @@ function getDashboardStats(userId, userRole) {
           if (rStatus && rStatus.indexOf('Terlambat') !== -1) {
             lateCount++;
           }
-          if (rIn && rIn.indexOf(todayStr) !== -1) {
+
+          var isTodayIn = (rIn && rIn.indexOf(todayStr) !== -1);
+          var isOvernightOpen = false;
+          if (!isTodayIn && rIn && !rOut) {
+            var parsedIn = parseIndoDateTimeServer(rIn);
+            if (parsedIn) {
+              var diffMs = now.getTime() - parsedIn.getTime();
+              if (diffMs >= 0 && diffMs <= (18 * 60 * 60 * 1000)) {
+                isOvernightOpen = true;
+              }
+            }
+          }
+
+          if (isTodayIn || isOvernightOpen) {
             var inParts = rIn.split(' ');
             stats.masuk = (inParts.length > 1) ? inParts[1].substring(0, 5) : rIn;
+            stats.waktuMasukFull = rIn;
+            stats.waktuKeluarFull = rOut || '';
           }
           if (rOut && rOut.indexOf(todayStr) !== -1) {
             var outParts = rOut.split(' ');
             stats.keluar = (outParts.length > 1) ? outParts[1].substring(0, 5) : rOut;
+            stats.waktuKeluarFull = rOut;
           }
         }
       }
@@ -332,7 +434,6 @@ function getAttendanceMonitoring(payload) {
     var requestingRole = (payload && payload.requestingRole) ? payload.requestingRole : 'Super Admin';
     var filterRole = (payload && payload.filterRole) ? payload.filterRole : 'All';
 
-    // Jika bukan Super Admin, filter role dikunci otomatis ke role pengguna
     if (requestingRole !== 'Super Admin') {
       filterRole = requestingRole;
     }
