@@ -63,3 +63,119 @@
     </div>
   </div>
 </div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL)
+     ========================================================================== */
+  function openSecurityVisitorModal() {
+    document.getElementById('securityVisitorModal').classList.add('active');
+    switchSecurityVisitorTab('form');
+  }
+
+  function switchSecurityVisitorTab(tab) {
+    var formCont = document.getElementById('securityVisitorFormContainer');
+    var listCont = document.getElementById('securityVisitorListContainer');
+    var btnForm = document.getElementById('tabBtnVisitorForm');
+    var btnList = document.getElementById('tabBtnVisitorList');
+
+    if (tab === 'form') {
+      formCont.style.display = 'block';
+      listCont.style.display = 'none';
+      btnForm.classList.add('active');
+      btnList.classList.remove('active');
+    } else {
+      formCont.style.display = 'none';
+      listCont.style.display = 'block';
+      btnForm.classList.remove('active');
+      btnList.classList.add('active');
+      loadSecurityVisitorList();
+    }
+  }
+
+  function handleSecurityVisitorSubmit() {
+    var btn = document.getElementById('btnSubmitVisitor');
+    var fileInp = document.getElementById('visitorFotoFile');
+    var file = fileInp.files && fileInp.files[0];
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mencatat Tamu...</span>';
+
+    var sendData = function(b64) {
+      var payload = {
+        namaTamu: document.getElementById('visitorNama').value.trim(),
+        instansi: document.getElementById('visitorInstansi').value.trim(),
+        noPolisi: document.getElementById('visitorNopol').value.trim(),
+        bertemuDengan: document.getElementById('visitorTujuan').value.trim(),
+        fotoBase64: b64 || ''
+      };
+
+      callServer('submitBukuTamu', payload, function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Catat Tamu Masuk</span>';
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          document.getElementById('securityVisitorForm').reset();
+          switchSecurityVisitorTab('list');
+        } else {
+          showToast(res ? res.message : 'Gagal mencatat tamu', 'error');
+        }
+      }, function() {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Catat Tamu Masuk</span>';
+      });
+    };
+
+    if (file) {
+      var reader = new FileReader();
+      reader.onload = function(e) { sendData(e.target.result); };
+      reader.readAsDataURL(file);
+    } else {
+      sendData('');
+    }
+  }
+
+  function loadSecurityVisitorList() {
+    var cont = document.getElementById('securityVisitorListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data tamu aktif...</p>';
+
+    callServer('getActiveBukuTamuList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Tidak ada tamu yang aktif di lokasi saat ini.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var isAktif = (it.statusKunjungan === 'Aktif');
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.namaTamu + ' (' + it.instansi + ')</strong>';
+        html += '    <span class="pill ' + (isAktif ? 'pill-pending' : 'pill-approved') + '">' + it.statusKunjungan + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">Tujuan: ' + it.bertemuDengan + ' | Nopol: ' + it.noPolisi + '</div>';
+        html += '  <div style="font-size: 11px; margin-top: 2px;">Masuk: ' + it.jamMasuk + (it.jamKeluar ? ' | Keluar: ' + it.jamKeluar : '') + '</div>';
+        if (isAktif) {
+          html += '  <div style="margin-top: 8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px; width: auto; background: #0d9488;" onclick="checkoutVisitorEntry(\'' + it.idTamu + '\')">Checkout Tamu</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function checkoutVisitorEntry(idTamu) {
+    callServer('checkoutBukuTamu', idTamu, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadSecurityVisitorList();
+      } else {
+        showToast(res ? res.message : 'Gagal checkout tamu', 'error');
+      }
+    });
+  }
+</script>
