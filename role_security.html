@@ -1,0 +1,65 @@
+<!-- ==========================================================================
+     MODUL KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL & VISITOR LOG)
+     File: role_security.html
+     ========================================================================== -->
+
+<!-- MODAL: BUKU TAMU DIGITAL (VISITOR MANAGEMENT) -->
+<div class="modal-overlay" id="securityVisitorModal">
+  <div class="modal-sheet" style="max-width: 560px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Buku Tamu Digital</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pencatatan & pengawasan tamu pos security real-time</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('securityVisitorModal')">✕</button>
+    </div>
+
+    <!-- Tab Pilihan: Catat Tamu Baru vs Tamu Sedang Berada di Lokasi -->
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnVisitorForm" onclick="switchSecurityVisitorTab('form')">Catat Tamu Masuk</button>
+      <button type="button" class="tab-item" id="tabBtnVisitorList" onclick="switchSecurityVisitorTab('list')">Tamu Aktif di Lokasi</button>
+    </div>
+
+    <!-- FORM REGISTRASI TAMU MASUK -->
+    <div id="securityVisitorFormContainer">
+      <form id="securityVisitorForm" onsubmit="event.preventDefault(); handleSecurityVisitorSubmit();">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Nama Lengkap Tamu</label>
+            <input type="text" id="visitorNama" class="form-control" placeholder="Nama pengunjung" required>
+          </div>
+          <div class="form-group">
+            <label>Asal Instansi / Perusahaan</label>
+            <input type="text" id="visitorInstansi" class="form-control" placeholder="Contoh: PT Mitra Abadi / Pribadi" required>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Nomor Polisi Kendaraan</label>
+            <input type="text" id="visitorNopol" class="form-control" placeholder="Contoh: B 1234 XYZ">
+          </div>
+          <div class="form-group">
+            <label>Karyawan / Divisi Dituju</label>
+            <input type="text" id="visitorTujuan" class="form-control" placeholder="Contoh: Ibu Rina (Finance)" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Foto Wajah Tamu / KTP</label>
+          <input type="file" id="visitorFotoFile" class="form-control" accept="image/*" capture="environment">
+          <small style="font-size: 11px; color: var(--text-muted);">Foto dokumentasi tamu pos gerbang</small>
+        </div>
+
+        <button type="submit" id="btnSubmitVisitor" class="btn-submit" style="margin-top: 10px; background: linear-gradient(135deg, #0d9488, #0f766e);">
+          <span>Catat Tamu Masuk</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- LIST TAMU AKTIF (SEDANG DI AREA KANTOR) -->
+    <div id="securityVisitorListContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data tamu...</p>
+    </div>
+  </div>
+</div>
