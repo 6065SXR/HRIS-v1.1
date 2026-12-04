@@ -69,3 +69,107 @@
     </div>
   </div>
 </div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA KHUSUS ROLE: DRIVER (KLAIM BIAYA PERJALANAN DINAS SPJ)
+     ========================================================================== */
+  function openDriverKlaimModal() {
+    document.getElementById('driverKlaimModal').classList.add('active');
+    switchDriverKlaimTab('form');
+  }
+
+  function switchDriverKlaimTab(tab) {
+    var formCont = document.getElementById('driverKlaimFormContainer');
+    var listCont = document.getElementById('driverKlaimListContainer');
+    var btnForm = document.getElementById('tabBtnKlaimForm');
+    var btnList = document.getElementById('tabBtnKlaimList');
+
+    if (tab === 'form') {
+      formCont.style.display = 'block';
+      listCont.style.display = 'none';
+      btnForm.classList.add('active');
+      btnList.classList.remove('active');
+    } else {
+      formCont.style.display = 'none';
+      listCont.style.display = 'block';
+      btnForm.classList.remove('active');
+      btnList.classList.add('active');
+      loadDriverKlaimList();
+    }
+  }
+
+  function handleDriverKlaimSubmit() {
+    var btn = document.getElementById('btnSubmitKlaim');
+    var fileInp = document.getElementById('klaimStrukFile');
+    var file = fileInp.files && fileInp.files[0];
+
+    if (!file) {
+      showToast('Wajib mengunggah foto bukti struk pembayaran!', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengirim Klaim...</span>';
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var payload = {
+        spjId: document.getElementById('klaimSpjId').value.trim(),
+        userId: AppState.user.id,
+        nama: AppState.user.nama,
+        kategori: document.getElementById('klaimKategori').value,
+        nominal: document.getElementById('klaimNominal').value,
+        strukBase64: e.target.result,
+        keterangan: document.getElementById('klaimKeterangan').value.trim()
+      };
+
+      callServer('submitKlaimSPJ', payload, function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Kirim Pengajuan Klaim</span>';
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          document.getElementById('driverKlaimForm').reset();
+          switchDriverKlaimTab('list');
+        } else {
+          showToast(res ? res.message : 'Gagal mengirim klaim', 'error');
+        }
+      }, function() {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Kirim Pengajuan Klaim</span>';
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function loadDriverKlaimList() {
+    var cont = document.getElementById('driverKlaimListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data klaim...</p>';
+
+    callServer('getKlaimSPJList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Belum ada riwayat pengajuan klaim.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var pClass = (it.statusApproval === 'Disetujui' || it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.kategori + ' (Rp ' + Number(it.nominal).toLocaleString('id-ID') + ')</strong>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 11px; color: var(--text-muted);">SPJ ID: ' + it.idSPJ + ' | No: ' + it.idKlaim + '</div>';
+        html += '  <div style="font-size: 12px; margin: 4px 0;">' + it.keterangan + '</div>';
+        if (it.fotoStruk && it.fotoStruk !== '-') {
+          html += '  <a href="' + it.fotoStruk + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Bukti Struk</a>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+</script>
