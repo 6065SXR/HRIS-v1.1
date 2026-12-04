@@ -10,7 +10,7 @@
 function setupDatabase() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // Definisi struktur skema 10 tabel (Headers)
+  // Definisi struktur skema 12 tabel (Headers)
   var schemas = {
     'USERS': [
       'ID_User', 'Username', 'Password', 'Nama', 'Role', 'Jabatan', 'Sisa_Cuti', 'Status_Akun'
@@ -49,6 +49,15 @@ function setupDatabase() {
     // BROADCAST PENGUMUMAN PERUSAHAAN ADMIN
     'PENGUMUMAN': [
       'ID_Pengumuman', 'Judul', 'Isi_Pesan', 'Tanggal_Posting', 'Status_Aktif'
+    ],
+    // TITIK CHECKPOINT PATROLI SECURITY & RUTE PERJALANAN DRIVER
+    'CHECKPOINT': [
+      'ID_Checkpoint', 'ID_User', 'Nama', 'Role', 'Waktu_Check', 'Lat', 'Long', 'Lokasi_Wilayah', 'Foto_Bukti', 'Catatan'
+    ],
+    // PENGAJUAN KOREKSI PRESENSI (LUPA CHECKOUT / KENDALA SINYAL LAPANGAN)
+    'KOREKSI_ABSENSI': [
+      'ID_Koreksi', 'ID_Absensi', 'ID_User', 'Nama', 'Role', 'Tanggal_Absen',
+      'Jenis_Koreksi', 'Jam_Baru', 'Alasan', 'Foto_Bukti', 'Status_Approval'
     ]
   };
 
@@ -155,7 +164,6 @@ function setupDatabase() {
         sheetAbsensi.getRange(rowNum, 10).setValue("'" + normLon.toString());
       }
 
-      // Jika kolom K berisi Status_Radius karena versi deploy sebelumnya, geser ke L dan M
       if (colK && (colK.indexOf('Luar Area') === 0 || colK.indexOf('Dalam Radius') === 0)) {
         if (!colM || colM.trim() === '') {
           sheetAbsensi.getRange(rowNum, 13).setValue(colL);
@@ -163,13 +171,11 @@ function setupDatabase() {
         colK = '-';
       }
 
-      // Deteksi wilayah Google Maps dari Kolom I & J jika Kolom K masih kosong / '-' / tidak terdeteksi
       if (!colK || colK === '-' || colK === 'Lokasi Tidak Terdeteksi') {
         var detectedWilayah = lookupWilayahMapsSetup(normLat, normLon);
         sheetAbsensi.getRange(rowNum, 11).setValue(detectedWilayah);
       }
 
-      // Hitung ulang Status_Radius di Kolom L menggunakan koordinat yang sudah dinormalisasi
       if (normLat !== 0 && normLon !== 0 && officeList.length > 0) {
         var minD = 99999999;
         var nearOff = null;
@@ -206,16 +212,6 @@ function setupDatabase() {
       ['SHF-006', 'Management Office', 'Super Admin', '08:30', '17:00', '30']
     ];
     sheetShifts.getRange(2, 1, dummyShifts.length, 6).setValues(dummyShifts);
-  }
-
-  // Seed Data 4: Broadcast Pengumuman Awal
-  var sheetPengumuman = ss.getSheetByName('PENGUMUMAN');
-  if (sheetPengumuman.getLastRow() <= 1) {
-    var todayStr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'dd/MM/yyyy');
-    var dummyPengumuman = [
-      ['PGM-001', 'SOP Operasional & Presensi PT. Petir', 'Seluruh personil diwajibkan melakukan absen selfie di titik cabang yang telah ditentukan. Gunakan modul Klaim SPJ, Buku Tamu, dan SPL sesuai SOP.', todayStr, 'Aktif']
-    ];
-    sheetPengumuman.getRange(2, 1, dummyPengumuman.length, 5).setValues(dummyPengumuman);
   }
 
   SpreadsheetApp.flush();
