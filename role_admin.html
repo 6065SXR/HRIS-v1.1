@@ -80,3 +80,368 @@
     </div>
   </div>
 </div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA KHUSUS ROLE: SUPER ADMIN
+     1. Shift Kerja Dinamis, Pengumuman & Approval Klaim/SPL
+     2. Master Karyawan, Monitoring Presensi, Approval Cuti & SPJ
+     ========================================================================== */
+
+  // 1. SHIFT KERJA DINAMIS
+  function openAdminShiftModal() {
+    document.getElementById('adminShiftModal').classList.add('active');
+    loadAdminShifts();
+  }
+
+  function loadAdminShifts() {
+    var cont = document.getElementById('adminShiftListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat master shift...</p>';
+
+    callServer('getShiftsList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Belum ada konfigurasi shift.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var s = items[i];
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + s.namaShift + '</strong>';
+        html += '    <span class="pill pill-approved">' + s.roleTarget + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">Jam Kerja: ' + s.jamMasuk + ' s/d ' + s.jamKeluar + ' WIB</div>';
+        html += '  <div style="font-size: 11px; color: #0d9488; margin-top: 2px;">Toleransi: ' + s.toleransiMenit + ' Menit</div>';
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  // 2. BROADCAST PENGUMUMAN PERUSAHAAN
+  function openAdminAnnouncementModal() {
+    document.getElementById('adminAnnouncementModal').classList.add('active');
+  }
+
+  function handleAnnouncementSubmit() {
+    var btn = document.getElementById('btnSubmitAnnouncement');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Memposting...</span>';
+
+    var payload = {
+      judul: document.getElementById('announcementInputJudul').value.trim(),
+      isiPesan: document.getElementById('announcementInputPesan').value.trim()
+    };
+
+    callServer('submitPengumuman', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Publikasikan Pengumuman</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('announcementForm').reset();
+        closeModal('adminAnnouncementModal');
+        loadCompanyAnnouncement();
+      } else {
+        showToast(res ? res.message : 'Gagal memposting', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Publikasikan Pengumuman</span>';
+    });
+  }
+
+  // 3. PUSAT PERSETUJUAN KLAIM SPJ & SURAT LEMBUR (SPL)
+  function openAdminClaimsModal() {
+    document.getElementById('adminClaimsModal').classList.add('active');
+    switchAdminClaimsTab('klaim');
+  }
+
+  function switchAdminClaimsTab(tab) {
+    var tabKlaim = document.getElementById('tabAdminClaimsSPJ');
+    var tabSPL = document.getElementById('tabAdminClaimsSPL');
+    var btnKlaim = document.getElementById('tabBtnAdminClaimSPJ');
+    var btnSPL = document.getElementById('tabBtnAdminClaimSPL');
+
+    if (tab === 'klaim') {
+      tabKlaim.style.display = 'block';
+      tabSPL.style.display = 'none';
+      btnKlaim.classList.add('active');
+      btnSPL.classList.remove('active');
+      loadAdminClaimsList();
+    } else {
+      tabKlaim.style.display = 'none';
+      tabSPL.style.display = 'block';
+      btnKlaim.classList.remove('active');
+      btnSPL.classList.add('active');
+      loadAdminLemburList();
+    }
+  }
+
+  function loadAdminClaimsList() {
+    var cont = document.getElementById('adminClaimsSPJContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat klaim SPJ...</p>';
+
+    callServer('getKlaimSPJList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Tidak ada pengajuan klaim SPJ.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.nama + ' - ' + it.kategori + '</strong>';
+        html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d9488;">Rp ' + Number(it.nominal).toLocaleString('id-ID') + '</div>';
+        html += '  <div style="font-size: 11px; color: var(--text-muted);">SPJ: ' + it.idSPJ + ' | Ket: ' + it.keterangan + '</div>';
+        if (it.fotoStruk && it.fotoStruk !== '-') {
+          html += '  <div style="margin: 4px 0;"><a href="' + it.fotoStruk + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Bukti Struk</a></div>';
+        }
+        if (it.statusApproval === 'Pending') {
+          html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px;" onclick="approveKlaimItem(\'' + it.idKlaim + '\', \'Approved\')">Setujui</button>';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px; background: #ef4444;" onclick="approveKlaimItem(\'' + it.idKlaim + '\', \'Rejected\')">Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function approveKlaimItem(idKlaim, status) {
+    callServer('updateKlaimSPJStatus', idKlaim, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAdminClaimsList();
+      } else {
+        showToast(res ? res.message : 'Gagal memproses klaim', 'error');
+      }
+    });
+  }
+
+  function loadAdminLemburList() {
+    var cont = document.getElementById('adminClaimsSPLContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPL...</p>';
+
+    callServer('getLemburList', null, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Tidak ada pengajuan lembur SPL.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.nama + ' (' + it.estimasiJam + ' Jam)</strong>';
+        html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">Tgl: ' + it.tanggal + ' (' + it.jamMulai + ' - ' + it.jamSelesai + ')</div>';
+        html += '  <div style="font-size: 12px; margin: 4px 0;">Tugas: ' + it.uraianTugas + '</div>';
+        if (it.statusApproval === 'Pending') {
+          html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px;" onclick="approveLemburItem(\'' + it.idLembur + '\', \'Approved\')">Setujui</button>';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px; background: #ef4444;" onclick="approveLemburItem(\'' + it.idLembur + '\', \'Rejected\')">Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function approveLemburItem(idLembur, status) {
+    callServer('updateLemburStatus', idLembur, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAdminLemburList();
+      } else {
+        showToast(res ? res.message : 'Gagal memproses SPL', 'error');
+      }
+    });
+  }
+
+  // 4. PANEL SUPER ADMIN: MASTER KARYAWAN, MONITORING, APPROVAL CUTI & SPJ
+  function openAdminModal() { 
+    document.getElementById('adminModal').classList.add('active'); 
+    loadAdminUsers();
+  }
+
+  function switchAdminTab(tab) {
+    var tabs = ['users', 'monitoring', 'approvalIzin', 'approvalSPJ'];
+    tabs.forEach(function(t) {
+      var el = document.getElementById('tabAdmin' + t.charAt(0).toUpperCase() + t.slice(1));
+      if (el) el.style.display = (t === tab) ? 'block' : 'none';
+    });
+
+    var items = document.querySelectorAll('#adminModal .tab-item');
+    items[0].classList.toggle('active', tab === 'users');
+    items[1].classList.toggle('active', tab === 'monitoring');
+    items[2].classList.toggle('active', tab === 'approvalIzin');
+    items[3].classList.toggle('active', tab === 'approvalSPJ');
+
+    if (tab === 'users') loadAdminUsers();
+    if (tab === 'monitoring') loadAdminAttendance();
+    if (tab === 'approvalIzin') loadAdminIzinApproval();
+    if (tab === 'approvalSPJ') loadAdminSPJApproval();
+  }
+
+  function loadAdminUsers() {
+    var c = document.getElementById('adminUserListContainer');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat...</p>';
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res.data || res.data.length === 0) {
+          c.innerHTML = '<p style="text-align:center;font-size:12px;">Tidak ada pengguna.</p>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < res.data.length; i++) {
+          var u = res.data[i];
+          var isAktif = (u.statusAkun === 'Aktif');
+          html += '<div class="list-item-card">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>' + u.nama + ' (' + u.role + ')</strong>';
+          html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + u.statusAkun + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;color:var(--text-muted);">' + u.jabatan + ' | User: ' + u.username + '</div>';
+          html += '  <div style="margin-top:8px;display:flex;gap:8px;">';
+          html += '    <button class="form-control" style="padding:6px;font-size:11px;" onclick="toggleStatusUser(\'' + u.idUser + '\')">' + (isAktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
+          html += '  </div>';
+          html += '</div>';
+        }
+        c.innerHTML = html;
+      }).getUsersList(1, 20, '');
+    }
+  }
+
+  function toggleStatusUser(idUser) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        showToast(res.message, 'success');
+        loadAdminUsers();
+      }).toggleUserStatus(idUser);
+    }
+  }
+
+  function loadAdminAttendance() {
+    var c = document.getElementById('adminMonitoringListContainer');
+    var dateInput = document.getElementById('adminMonitorDate').value;
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat data presensi...</p>';
+    
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res.data || res.data.length === 0) {
+          c.innerHTML = '<p style="text-align:center;font-size:12px;padding:12px;">Tidak ada log presensi untuk tanggal ini.</p>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < res.data.length; i++) {
+          var a = res.data[i];
+          var isLuar = (a.statusRadius.indexOf('Luar Area') !== -1);
+          html += '<div class="list-item-card">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>' + a.nama + ' (' + a.role + ')</strong>';
+          html += '    <span class="pill ' + (isLuar ? 'pill-rejected' : 'pill-approved') + '">' + a.statusRadius + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;">Masuk: ' + (a.waktuMasuk || '-') + ' | Keluar: ' + (a.waktuKeluar || '-') + '</div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Status: ' + a.statusHadir + '</div>';
+          html += '</div>';
+        }
+        c.innerHTML = html;
+      }).getAttendanceMonitoring({ page: 1, limit: 25, filterRole: 'All', requestingRole: 'Super Admin', filterDate: dateInput });
+    }
+  }
+
+  function loadAdminIzinApproval() {
+    var c = document.getElementById('adminIzinApprovalContainer');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px;">Memuat...</p>';
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res.data || res.data.length === 0) {
+          c.innerHTML = '<p style="text-align:center;font-size:12px;padding:12px;">Tidak ada antrean perizinan.</p>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < res.data.length; i++) {
+          var it = res.data[i];
+          html += '<div class="list-item-card">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>' + it.nama + ' - ' + it.tipeIzin + '</strong>';
+          html += '    <span class="pill pill-pending">' + it.statusApproval + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;">Tgl: ' + it.tanggalMulai + ' s/d ' + it.tanggalSelesai + '</div>';
+          html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + it.alasan + '</div>';
+          if (it.statusApproval === 'Pending') {
+            html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+            html += '    <button class="btn-submit" style="padding:6px;font-size:12px;" onclick="approveIzin(\'' + it.idIzin + '\', \'Approved\')">Setujui</button>';
+            html += '    <button class="btn-submit" style="padding:6px;font-size:12px;background:#ef4444;" onclick="approveIzin(\'' + it.idIzin + '\', \'Rejected\')">Tolak</button>';
+            html += '  </div>';
+          }
+          html += '</div>';
+        }
+        c.innerHTML = html;
+      }).getPerizinanList('', 'Super Admin', 1, 25, 'All');
+    }
+  }
+
+  function approveIzin(idIzin, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        showToast(res.message, 'success');
+        loadAdminIzinApproval();
+      }).updatePerizinanStatus(idIzin, status);
+    }
+  }
+
+  function loadAdminSPJApproval() {
+    var c = document.getElementById('adminSPJApprovalContainer');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px;">Memuat...</p>';
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res.data || res.data.length === 0) {
+          c.innerHTML = '<p style="text-align:center;font-size:12px;padding:12px;">Tidak ada pengajuan SPJ.</p>';
+          return;
+        }
+        var html = '';
+        for (var i = 0; i < res.data.length; i++) {
+          var s = res.data[i];
+          html += '<div class="list-item-card">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>' + s.nama + ' (' + s.jarakKM + ' KM)</strong>';
+          html += '    <span class="pill pill-pending">' + s.statusApproval + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;">Rute: ' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</div>';
+          html += '  <div style="font-size:12px;margin:4px 0;">Keperluan: ' + s.keperluan + '</div>';
+          if (s.statusApproval === 'Pending') {
+            html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+            html += '    <button class="btn-submit" style="padding:6px;font-size:12px;" onclick="approveSPJ(\'' + s.idSPJ + '\', \'Approved\')">Setujui</button>';
+            html += '    <button class="btn-submit" style="padding:6px;font-size:12px;background:#ef4444;" onclick="approveSPJ(\'' + s.idSPJ + '\', \'Rejected\')">Tolak</button>';
+            html += '  </div>';
+          }
+          html += '</div>';
+        }
+        c.innerHTML = html;
+      }).getSPJList('', 'Super Admin', 1, 25, 'All');
+    }
+  }
+
+  function approveSPJ(idSPJ, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withSuccessHandler(function(res) {
+        showToast(res.message, 'success');
+        loadAdminSPJApproval();
+      }).updateSPJStatus(idSPJ, status);
+    }
+  }
+</script>
