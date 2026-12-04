@@ -4,13 +4,14 @@
      1. State Management & Core Server Caller
      2. Autentikasi (Auto Focus, Enter Key, Show/Hide Password & Remember Me 7 Hari)
      3. Live Clock & Dashboard Helpers
-     4. Kamera Smart Fallback, BlazeFace AI & OCR Digital Watermark di Kotak Capture
-     5. Multi-Office Geofencing GPS
+     4. Kamera Langsung Siap Capture, BlazeFace AI & OCR Digital Watermark
+     5. Multi-Office Geofencing GPS (Background Silent) & Aturan 9 Jam Kerja
      6. Riwayat Presensi Kalender & Ekspor Dokumen PT. Petir
      7. Controller Modul Per-Role (Driver, Security, Staff, Admin)
      ========================================================================== */
 
   var REMEMBER_STORAGE_KEY = 'PETIR_SESSION_AUTH_V1';
+  var MIN_WORK_HOURS_MS = 9 * 60 * 60 * 1000; // Ketentuan kerja minimal 9 jam (540 menit)
 
   /* --------------------------------------------------------------------------
      1. STATE MANAGEMENT & CORE SERVER CALLER
@@ -29,7 +30,9 @@
     faceModel: null,
     isFaceDetected: false,
     faceDetectionInterval: null,
-    cameraTimeoutTimer: null
+    cameraTimeoutTimer: null,
+    todayCheckInFull: null,
+    todayCheckOutFull: null
   };
 
   /**
@@ -74,7 +77,7 @@
         } else if (fnName === 'getDashboardStats') {
           onSuccess({
             success: true,
-            stats: { masuk: '08:59', keluar: '--:--', terlambat: '1 Kali', totalKehadiran: '21 Hari', sisaCuti: 12, adminSummary: { totalUsers: 4, pendingCuti: 1, pendingSPJ: 1 } }
+            stats: { masuk: '08:59', keluar: '--:--', terlambat: '1 Kali', totalKehadiran: '21 Hari', sisaCuti: 12, waktuMasukFull: '', waktuKeluarFull: '', adminSummary: { totalUsers: 4, pendingCuti: 1, pendingSPJ: 1 } }
           });
         } else if (fnName === 'getAttendanceMonitoring') {
           var mockList = [
@@ -145,14 +148,12 @@
   }
 
   function initAuthEventListeners() {
-    // 1. Periksa sesi aktif (Remember Me) terlebih dahulu
     var isAutoLogged = checkRememberedSession();
     if (isAutoLogged) return;
 
     var uInput = document.getElementById('loginUsername');
     var pInput = document.getElementById('loginPassword');
 
-    // Auto Focus pada kolom username saat halaman siap
     if (uInput) {
       setTimeout(function() {
         uInput.focus();
@@ -170,7 +171,6 @@
       });
     }
 
-    // Enter Key Handler pada kolom password
     if (pInput) {
       pInput.addEventListener('keydown', function(e) {
         if (e.key === 'Enter') {
@@ -253,7 +253,7 @@
     try {
       var sessionPayload = {
         user: user,
-        expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000) // Berlaku 7 hari penuh
+        expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000)
       };
       localStorage.setItem(REMEMBER_STORAGE_KEY, JSON.stringify(sessionPayload));
     } catch (e) {
@@ -270,7 +270,6 @@
     document.getElementById('userRoleBadge').innerText = user.role;
     document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + user.sisaCuti;
 
-    // Sidebar Desktop Bindings
     var sbName = document.getElementById('sidebarUserName');
     var sbRole = document.getElementById('sidebarUserRole');
     if (sbName) sbName.innerText = user.nama;
@@ -350,18 +349,30 @@
           document.getElementById('statTerlambat').innerText = s.terlambat || '0 Kali';
           document.getElementById('statKehadiran').innerText = s.totalKehadiran || '0 Hari';
           document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + s.sisaCuti;
+
+          AppState.todayCheckInFull = s.waktuMasukFull || null;
+          AppState.todayCheckOutFull = s.waktuKeluarFull || null;
+
+          if (AppState.todayCheckInFull && !AppState.todayCheckOutFull) {
+            document.getElementById('presenceStatusBadge').innerText = 'Sudah Masuk';
+          } else if (AppState.todayCheckInFull && AppState.todayCheckOutFull) {
+            document.getElementById('presenceStatusBadge').innerText = 'Sudah Pulang';
+          }
+
+          updateAttendanceButtonsState();
         }
       }).getDashboardStats(AppState.user.id, AppState.user.role);
     }
   }
 
   /* --------------------------------------------------------------------------
-     4. KAMERA SMART FALLBACK, BLAZEFACE AI & OCR DIGITAL DI DALAM KOTAK CAPTURE
+     4. KAMERA LANGSUNG SIAP CAPTURE, BLAZEFACE AI & OCR DIGITAL WATERMARK
      -------------------------------------------------------------------------- */
   function openPresenceModal() {
     document.getElementById('presenceModal').classList.add('active');
     fetchGPSLocation();
     startLiveCamera();
+    loadDashboardData();
   }
 
   function closePresenceModal() {
@@ -375,14 +386,21 @@
 
   function handleCameraBoxClick() {
     var preview = document.getElementById('capturedPhotoPreview');
-    // Jika foto preview sudah tampil, pengguna dapat mengetuk untuk ambil ulang
+    // Jika foto hasil capture sudah tampil, ketuk untuk ambil ulang
     if (preview && preview.style.display === 'block') {
       retakePhoto();
       return;
     }
+    // Jika kamera live terhalang iFrame, ketuk untuk membuka kamera perangkat
     var fallback = document.getElementById('cameraDarkFallback');
     if (fallback && fallback.classList.contains('active')) {
       triggerNativeFallback();
+      return;
+    }
+    // Jika kamera live aktif dan siap, ketuk langsung kotak kamera untuk capture foto
+    var video = document.getElementById('webcamVideo');
+    if (video && video.style.display !== 'none' && video.videoWidth > 0) {
+      takeSnapshot();
     }
   }
 
@@ -402,19 +420,13 @@
     var hud = document.getElementById('faceScannerHUD');
     var status = document.getElementById('faceStatusIndicator');
     var fallback = document.getElementById('cameraDarkFallback');
-    var snapBtn = document.getElementById('snapBtn');
 
     if (video) video.style.display = 'none';
     if (hud) hud.style.display = 'none';
     if (fallback) fallback.classList.add('active');
     if (status) {
       status.style.display = 'block';
-      status.innerHTML = '📷 Mode Kamera Bawaan HP Siap';
-    }
-    if (snapBtn) {
-      snapBtn.disabled = false;
-      snapBtn.innerHTML = '📸 Buka Kamera HP';
-      snapBtn.onclick = triggerNativeFallback;
+      status.innerHTML = '📷 Ketuk Kotak untuk Buka Kamera HP';
     }
   }
 
@@ -425,10 +437,6 @@
     var hud = document.getElementById('faceScannerHUD');
     var status = document.getElementById('faceStatusIndicator');
     var fallback = document.getElementById('cameraDarkFallback');
-    var snapBtn = document.getElementById('snapBtn');
-    var retakeBtn = document.getElementById('retakeBtn');
-    var btnIn = document.getElementById('btnAbsenMasuk');
-    var btnOut = document.getElementById('btnAbsenKeluar');
 
     preview.style.display = 'none';
     if (fallback) fallback.classList.remove('active');
@@ -437,13 +445,8 @@
     status.style.display = 'block';
     status.innerHTML = '📷 Menyiapkan Kamera Depan...';
 
-    snapBtn.disabled = true;
-    snapBtn.innerHTML = '📸 Jepret Foto';
-    snapBtn.onclick = takeSnapshot;
-    retakeBtn.disabled = true;
-    btnIn.disabled = true;
-    btnOut.disabled = true;
     AppState.capturedBase64 = null;
+    updateAttendanceButtonsState();
 
     // Guardrail Timeout: Jika dalam 3.5 detik iFrame browser memblokir kamera, aktifkan fallback interaktif
     if (AppState.cameraTimeoutTimer) clearTimeout(AppState.cameraTimeoutTimer);
@@ -475,8 +478,7 @@
       
       video.onloadedmetadata = function() {
         video.play().then(function() {
-          status.innerHTML = '✅ Kamera Aktif - Posisikan Wajah';
-          snapBtn.disabled = false;
+          status.innerHTML = '✅ Kamera Siap - Ketuk Layar untuk Jepret';
           startFaceDetectionLoop();
         }).catch(function(err) {
           console.warn('Autoplay terhalang kebijakan iFrame:', err);
@@ -528,11 +530,11 @@
           AppState.isFaceDetected = true;
           hud.classList.add('face-detected');
           var prob = Math.round((faces[0].probability ? faces[0].probability[0] : 0.95) * 100);
-          status.innerHTML = '✅ Wajah Terdeteksi (' + prob + '%)';
+          status.innerHTML = '✅ Wajah Terdeteksi (' + prob + '%) - Ketuk Jepret';
         } else {
           AppState.isFaceDetected = false;
           hud.classList.remove('face-detected');
-          status.innerHTML = '🔍 Arahkan Wajah ke Dalam Frame';
+          status.innerHTML = '🔍 Arahkan Wajah & Ketuk untuk Jepret';
         }
       }).catch(function() {});
     }, 1200);
@@ -545,10 +547,6 @@
     var hud = document.getElementById('faceScannerHUD');
     var fallback = document.getElementById('cameraDarkFallback');
     var status = document.getElementById('faceStatusIndicator');
-    var snapBtn = document.getElementById('snapBtn');
-    var retakeBtn = document.getElementById('retakeBtn');
-    var btnIn = document.getElementById('btnAbsenMasuk');
-    var btnOut = document.getElementById('btnAbsenKeluar');
 
     if (!video.videoWidth || !video.videoHeight) {
       triggerNativeFallback();
@@ -579,40 +577,30 @@
       stopCameraStream();
 
       hud.classList.add('face-detected');
-      status.innerHTML = '✅ OCR Digital Terverifikasi';
+      status.innerHTML = '✅ OCR Terverifikasi (Ketuk Foto untuk Ulang)';
 
-      snapBtn.disabled = true;
-      retakeBtn.disabled = false;
-      btnIn.disabled = false;
-      btnOut.disabled = false;
-
-      showToast('Foto & OCR Digital berhasil dicapture di kotak!', 'success');
+      updateAttendanceButtonsState();
+      showToast('Foto & OCR Digital berhasil dicapture!', 'success');
     });
   }
 
   function retakePhoto() {
-    var snapBtn = document.getElementById('snapBtn');
-    snapBtn.innerHTML = '📸 Jepret Foto';
-    snapBtn.onclick = takeSnapshot;
     startLiveCamera();
   }
 
   /**
    * Stempel OCR Digital Presensi PT. Petir
-   * Merender metadata korporasi, stempel waktu, geofencing & token verifikasi langsung ke foto
    */
   function burnWatermark(canvas, ctx, width, height) {
     var bannerHeight = Math.max(104, Math.round(height * 0.26));
     var startY = height - bannerHeight;
 
-    // Latar Belakang OCR Glassmorphism
     var gradient = ctx.createLinearGradient(0, startY, 0, height);
     gradient.addColorStop(0, "rgba(7, 78, 100, 0.90)");
     gradient.addColorStop(1, "rgba(4, 30, 40, 0.98)");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, startY, width, bannerHeight);
 
-    // Garis Aksen Neon OCR Scanner
     ctx.fillStyle = "#00ffaa";
     ctx.fillRect(0, startY, width, 3);
 
@@ -621,13 +609,11 @@
     var paddingX = 14;
     var lineGap = Math.round(bannerHeight / 4.5);
 
-    // 1. Header Identitas OCR PT. Petir
     var userTitle = (AppState.user ? AppState.user.nama + " [" + AppState.user.role + " - " + (AppState.user.jabatan || 'PT. Petir') + "]" : "Karyawan PT. Petir");
     ctx.fillStyle = "#00ffaa";
     ctx.font = "bold " + fontSize + "px 'Plus Jakarta Sans', Arial, sans-serif";
     ctx.fillText("⚡ [OCR-SCAN] " + userTitle, paddingX, startY + 18);
 
-    // 2. Stempel Waktu Presisi
     var now = new Date();
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
     var dateStr = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
@@ -636,13 +622,11 @@
     ctx.font = "normal " + smallFontSize + "px 'Plus Jakarta Sans', Arial, sans-serif";
     ctx.fillText("🕒 WAKTU: " + dateStr + " WIB", paddingX, startY + 18 + lineGap);
 
-    // 3. Geofencing GPS Coordinates
     var latStr = AppState.currentLat ? AppState.currentLat.toFixed(6) : "0.000000";
     var lonStr = AppState.currentLong ? AppState.currentLong.toFixed(6) : "0.000000";
     var accStr = AppState.currentAccuracy ? " (±" + Math.round(AppState.currentAccuracy) + "m)" : "";
     ctx.fillText("📍 GPS: " + latStr + ", " + lonStr + accStr, paddingX, startY + 18 + (lineGap * 2));
 
-    // 4. Cabang & Hash Verifikasi Keamanan
     var locText = AppState.nearestOfficeText || "Lokasi Kantor Terdekat";
     var verifyToken = "VER-" + pad(now.getHours()) + pad(now.getMinutes()) + "-" + Math.floor(1000 + Math.random() * 9000);
     ctx.fillStyle = "#38bdf8";
@@ -715,11 +699,8 @@
           if (fallback) fallback.classList.remove('active');
 
           stopCameraStream();
-          document.getElementById('snapBtn').disabled = true;
-          document.getElementById('retakeBtn').disabled = false;
-          document.getElementById('btnAbsenMasuk').disabled = false;
-          document.getElementById('btnAbsenKeluar').disabled = false;
-          document.getElementById('faceStatusIndicator').innerHTML = '✅ Foto & OCR Digital Siap';
+          document.getElementById('faceStatusIndicator').innerHTML = '✅ OCR Terverifikasi (Ketuk Foto untuk Ulang)';
+          updateAttendanceButtonsState();
           showToast('Foto perangkat berhasil di-scan & diberi watermark OCR PT. Petir!', 'success');
         });
       };
@@ -729,24 +710,23 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. MULTI-OFFICE GEOFENCING GPS
+     5. MULTI-OFFICE GEOFENCING GPS (SILENT) & ATURAN 9 JAM KERJA
      -------------------------------------------------------------------------- */
   function fetchGPSLocation() {
-    var box = document.getElementById('gpsInfoBox');
     if (!navigator.geolocation) {
-      box.innerHTML = '⚠️ Browser Anda tidak mendukung Geolocation.';
+      AppState.currentLat = 0;
+      AppState.currentLong = 0;
+      AppState.nearestOfficeText = 'Browser Tidak Mendukung GPS';
       return;
     }
-    box.innerHTML = '🔄 Mengunci koordinat GPS & mendeteksi kantor terdekat...';
     navigator.geolocation.getCurrentPosition(
       function(pos) {
         AppState.currentLat = pos.coords.latitude;
         AppState.currentLong = pos.coords.longitude;
         AppState.currentAccuracy = pos.coords.accuracy;
-        renderNearestOfficeDisplay(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
+        computeNearestOfficeSilently(pos.coords.latitude, pos.coords.longitude);
       },
       function(err) {
-        box.innerHTML = '⚠️ GPS Gagal: ' + err.message + '. Presensi akan ditandai Luar Area.';
         AppState.currentLat = 0;
         AppState.currentLong = 0;
         AppState.currentAccuracy = null;
@@ -756,12 +736,9 @@
     );
   }
 
-  function renderNearestOfficeDisplay(lat, lon, accuracy) {
-    var box = document.getElementById('gpsInfoBox');
+  function computeNearestOfficeSilently(lat, lon) {
     var list = AppState.officeLocations;
-
     if (!list || list.length === 0) {
-      box.innerHTML = '📍 <strong>GPS Terkunci:</strong> ' + lat.toFixed(5) + ', ' + lon.toFixed(5) + ' (Akurasi: ±' + Math.round(accuracy) + 'm)';
       AppState.nearestOfficeText = 'GPS: ' + lat.toFixed(5) + ', ' + lon.toFixed(5);
       return;
     }
@@ -778,14 +755,6 @@
     }
 
     var isInside = (minDistance <= nearest.radius);
-    var badgeStatus = isInside 
-      ? '<span style="color:#059669;font-weight:700;">✅ Masuk Radius (' + minDistance + 'm / max ' + nearest.radius + 'm)</span>'
-      : '<span style="color:#dc2626;font-weight:700;">❌ Di Luar Radius (' + minDistance + 'm / max ' + nearest.radius + 'm)</span>';
-
-    box.innerHTML = '🏢 <strong>Kantor Terdekat:</strong> ' + nearest.namaLokasi + '<br>' +
-                    '📍 Koordinat: ' + lat.toFixed(5) + ', ' + lon.toFixed(5) + '<br>' +
-                    '🎯 Status: ' + badgeStatus;
-
     AppState.nearestOfficeText = nearest.namaLokasi + (isInside ? " [Dalam Radius " + minDistance + "m]" : " [Luar Radius " + minDistance + "m]");
   }
 
@@ -800,25 +769,118 @@
     return Math.round(R * c);
   }
 
+  /**
+   * Parser timestamp format 'dd/MM/yyyy HH:mm:ss' menjadi objek Date
+   */
+  function parseClientIndoDateTime(dateTimeStr) {
+    if (!dateTimeStr) return null;
+    var parts = dateTimeStr.trim().split(' ');
+    if (parts.length < 2) return null;
+    var dParts = parts[0].split('/');
+    var tParts = parts[1].split(':');
+    if (dParts.length < 3 || tParts.length < 2) return null;
+
+    var day = parseInt(dParts[0], 10);
+    var month = parseInt(dParts[1], 10) - 1;
+    var year = parseInt(dParts[2], 10);
+    var hour = parseInt(tParts[0], 10);
+    var minute = parseInt(tParts[1], 10);
+    var second = tParts.length >= 3 ? parseInt(tParts[2], 10) : 0;
+
+    return new Date(year, month, day, hour, minute, second);
+  }
+
+  /**
+   * Evaluasi status tombol Absen Masuk & Absen Pulang berdasarkan role & durasi 9 jam
+   */
+  function updateAttendanceButtonsState() {
+    var btnIn = document.getElementById('btnAbsenMasuk');
+    var btnOut = document.getElementById('btnAbsenKeluar');
+    if (!btnIn || !btnOut) return;
+
+    if (!AppState.capturedBase64) {
+      btnIn.disabled = true;
+      btnOut.disabled = true;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    var isSuperAdmin = (AppState.user && AppState.user.role === 'Super Admin');
+    if (isSuperAdmin) {
+      btnIn.disabled = false;
+      btnOut.disabled = false;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    // Aturan Non-Super Admin (Driver, Security, Staff): wajib 9 jam kerja dari Absen Masuk
+    if (!AppState.todayCheckInFull) {
+      btnIn.disabled = false;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.disabled = true;
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    if (AppState.todayCheckInFull && !AppState.todayCheckOutFull) {
+      btnIn.disabled = true;
+      btnIn.innerHTML = '<span>Sudah Masuk</span>';
+
+      var checkInDt = parseClientIndoDateTime(AppState.todayCheckInFull);
+      if (checkInDt && !isNaN(checkInDt.getTime())) {
+        var minOutDt = new Date(checkInDt.getTime() + MIN_WORK_HOURS_MS);
+        if (Date.now() < minOutDt.getTime()) {
+          var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+          var minTimeStr = pad(minOutDt.getHours()) + ':' + pad(minOutDt.getMinutes());
+          btnOut.disabled = true;
+          btnOut.innerHTML = '<span>Pulang Min. ' + minTimeStr + '</span>';
+          return;
+        }
+      }
+
+      btnOut.disabled = false;
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    // Sudah Absen Masuk dan sudah Absen Pulang
+    btnIn.disabled = true;
+    btnIn.innerHTML = '<span>Sudah Masuk</span>';
+    btnOut.disabled = true;
+    btnOut.innerHTML = '<span>Sudah Pulang</span>';
+  }
+
   function submitAttendanceProcess(type) {
     if (!AppState.capturedBase64) {
       showToast('Wajib mengambil foto selfie terlebih dahulu!', 'error');
       return;
     }
 
+    var isSuperAdmin = (AppState.user && AppState.user.role === 'Super Admin');
+    if (!isSuperAdmin && type === 'OUT') {
+      if (!AppState.todayCheckInFull) {
+        showToast('Anda belum melakukan Absen Masuk hari ini.', 'error');
+        return;
+      }
+      var checkInDt = parseClientIndoDateTime(AppState.todayCheckInFull);
+      if (checkInDt && !isNaN(checkInDt.getTime())) {
+        var minOutDt = new Date(checkInDt.getTime() + MIN_WORK_HOURS_MS);
+        if (Date.now() < minOutDt.getTime()) {
+          var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+          var minTimeStr = pad(minOutDt.getHours()) + ':' + pad(minOutDt.getMinutes());
+          showToast('Terikat kerja 9 jam! Anda baru bisa Absen Pulang mulai pukul ' + minTimeStr + ' WIB.', 'error');
+          updateAttendanceButtonsState();
+          return;
+        }
+      }
+    }
+
     var btnIn = document.getElementById('btnAbsenMasuk');
     var btnOut = document.getElementById('btnAbsenKeluar');
     btnIn.disabled = true;
     btnOut.disabled = true;
-
-    var nowTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    if (type === 'IN') {
-      document.getElementById('statMasuk').innerText = nowTime;
-      document.getElementById('presenceStatusBadge').innerText = 'Sudah Masuk';
-    } else {
-      document.getElementById('statKeluar').innerText = nowTime;
-      document.getElementById('presenceStatusBadge').innerText = 'Sudah Pulang';
-    }
 
     showToast('Mengirim presensi & foto ber-watermark...', 'success');
 
@@ -833,18 +895,32 @@
     };
 
     callServer('submitPresensi', payload, function(res) {
-      btnIn.disabled = false;
-      btnOut.disabled = false;
       if (res && res.success) {
+        var now = new Date();
+        var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+        var nowTime = pad(now.getHours()) + ':' + pad(now.getMinutes());
+        var fullNowStr = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                         pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+        if (type === 'IN') {
+          document.getElementById('statMasuk').innerText = nowTime;
+          document.getElementById('presenceStatusBadge').innerText = 'Sudah Masuk';
+          AppState.todayCheckInFull = fullNowStr;
+        } else {
+          document.getElementById('statKeluar').innerText = nowTime;
+          document.getElementById('presenceStatusBadge').innerText = 'Sudah Pulang';
+          AppState.todayCheckOutFull = fullNowStr;
+        }
+
         showToast(res.message, 'success');
         closePresenceModal();
         loadDashboardData();
       } else {
+        updateAttendanceButtonsState();
         showToast((res ? res.message : 'Gagal presensi'), 'error');
       }
     }, function() {
-      btnIn.disabled = false;
-      btnOut.disabled = false;
+      updateAttendanceButtonsState();
     });
   }
 
@@ -928,7 +1004,7 @@
     if (isNaN(h) || isNaN(m)) return null;
 
     var actualMinutes = h * 60 + m;
-    var targetMinutes = 8 * 60 + 30; // 08:30 WIB
+    var targetMinutes = 8 * 60 + 30;
     var diff = actualMinutes - targetMinutes;
 
     if (diff > 0) {
@@ -953,7 +1029,7 @@
     if (isNaN(h) || isNaN(m)) return null;
 
     var actualMinutes = h * 60 + m;
-    var targetMinutes = 17 * 60; // 17:00 WIB
+    var targetMinutes = 17 * 60;
     var diff = targetMinutes - actualMinutes;
 
     if (diff > 0) {
@@ -1299,6 +1375,8 @@
   function handleLogout() {
     stopCameraStream();
     AppState.user = null;
+    AppState.todayCheckInFull = null;
+    AppState.todayCheckOutFull = null;
     try {
       localStorage.removeItem(REMEMBER_STORAGE_KEY);
     } catch (e) {
