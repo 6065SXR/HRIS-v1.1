@@ -1,0 +1,82 @@
+<!-- ==========================================================================
+     MODUL KHUSUS ROLE: SUPER ADMIN (SHIFT DINAMIS, PENGUMUMAN & APPROVAL)
+     File: role_admin.html
+     ========================================================================== -->
+
+<!-- MODAL 1: PENGATURAN SHIFT KERJA DINAMIS (PRIORITAS 1) -->
+<div class="modal-overlay" id="adminShiftModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Shift Kerja Dinamis</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Daftar jam shift operasional Security, Driver & Staff</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('adminShiftModal')">✕</button>
+    </div>
+
+    <div id="adminShiftListContainer" style="padding-top: 4px; min-height: 200px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat konfigurasi shift...</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: BROADCAST PENGUMUMAN PERUSAHAAN (PRIORITAS 3) -->
+<div class="modal-overlay" id="adminAnnouncementModal">
+  <div class="modal-sheet" style="max-width: 540px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Siaran Pengumuman Resmi</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kirim pesan pengumuman ke seluruh dashboard karyawan</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('adminAnnouncementModal')">✕</button>
+    </div>
+
+    <form id="announcementForm" onsubmit="event.preventDefault(); handleAnnouncementSubmit();">
+      <div class="form-group">
+        <label>Judul Pengumuman</label>
+        <input type="text" id="announcementInputJudul" class="form-control" placeholder="Contoh: Jadwal Briefing & SOP Baru" required>
+      </div>
+
+      <div class="form-group">
+        <label>Isi Pesan Pengumuman</label>
+        <textarea id="announcementInputPesan" class="form-control" rows="4" placeholder="Tuliskan isi pengumuman yang akan ditampilkan di beranda..." required></textarea>
+      </div>
+
+      <button type="submit" id="btnSubmitAnnouncement" class="btn-submit" style="margin-top: 10px;">
+        <span>Publikasikan Pengumuman</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ & LEMBUR SPL (PRIORITAS 2) -->
+<div class="modal-overlay" id="adminClaimsModal">
+  <div class="modal-sheet" style="max-width: 600px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Pusat Persetujuan Operasional</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Approval Klaim Biaya SPJ Driver & Surat Lembur Staff</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('adminClaimsModal')">✕</button>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnAdminClaimSPJ" onclick="switchAdminClaimsTab('klaim')">Klaim BBM & Tol</button>
+      <button type="button" class="tab-item" id="tabBtnAdminClaimSPL" onclick="switchAdminClaimsTab('spl')">Surat Lembur (SPL)</button>
+    </div>
+
+    <!-- TAB 1: KLAIM BBM/TOL SPJ DRIVER -->
+    <div id="tabAdminClaimsSPJ">
+      <div id="adminClaimsSPJContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean klaim SPJ...</p>
+      </div>
+    </div>
+
+    <!-- TAB 2: SURAT LEMBUR STAFF -->
+    <div id="tabAdminClaimsSPL" style="display: none;">
+      <div id="adminClaimsSPLContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean SPL...</p>
+      </div>
+    </div>
+  </div>
+</div>
