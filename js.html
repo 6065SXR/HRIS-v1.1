@@ -2,7 +2,7 @@
   /* ==========================================================================
      MODUL JAVASCRIPT INTI (CORE ENGINE): ARSITEKTUR MODULAR PT. PETIR
      File: js.html
-     Fungsi: State Management, Server Caller, Autentikasi & Dashboard Utama
+     Fungsi: State Management, Server Caller, Autentikasi, Dashboard & Backdrop Close
      ========================================================================== */
 
   var REMEMBER_STORAGE_KEY = 'PETIR_SESSION_AUTH_V1';
@@ -74,19 +74,24 @@
             success: true,
             stats: { masuk: '08:59', keluar: '--:--', terlambat: '1 Kali', totalKehadiran: '21 Hari', sisaCuti: 12, waktuMasukFull: '', waktuKeluarFull: '', adminSummary: { totalUsers: 4, pendingCuti: 1, pendingSPJ: 1 } }
           });
+        } else if (fnName === 'getApprovedSPJForDriver') {
+          onSuccess({
+            success: true,
+            data: [
+              { idSPJ: 'SPJ-20261204-0001', kotaAsal: 'Jakarta', kotaTujuan: 'Bandung', jarakKM: '165', tanggalJalan: '2026-12-04', keperluan: 'Pengiriman Logistik' }
+            ]
+          });
         } else if (fnName === 'getAttendanceMonitoring') {
           var mockList = [
-            { idAbsensi: 'ABS-001', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '30/10/2026 08:59:00', waktuKeluar: '', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
-            { idAbsensi: 'ABS-002', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '29/10/2026 09:23:00', waktuKeluar: '29/10/2026 19:06:00', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
-            { idAbsensi: 'ABS-003', nama: 'Agus Salim', role: 'Security', waktuMasuk: '28/10/2026 08:25:00', waktuKeluar: '28/10/2026 18:03:00', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' },
-            { idAbsensi: 'ABS-004', nama: 'Rina Permata', role: 'Staff', waktuMasuk: '27/10/2026 08:15:00', waktuKeluar: '27/10/2026 15:29:00', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' },
-            { idAbsensi: 'ABS-005', nama: 'Budi Santoso', role: 'Super Admin', waktuMasuk: '26/10/2026 08:28:00', waktuKeluar: '26/10/2026 17:05:00', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' }
+            { idAbsensi: 'ABS-001', idUser: 'USR-0002', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '04/12/2026 13:36:00', waktuKeluar: '', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Roxy - Jakarta Barat)', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
+            { idAbsensi: 'ABS-002', idUser: 'USR-0002', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '30/10/2026 14:03:00', waktuKeluar: '30/10/2026 15:29:00', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Margadana - Tegal)', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
+            { idAbsensi: 'ABS-003', idUser: 'USR-0003', nama: 'Agus Salim', role: 'Security', waktuMasuk: '28/10/2026 08:25:00', waktuKeluar: '28/10/2026 18:03:00', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Cakung - Jakarta Timur)', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' }
           ];
           var reqRole = (args && args.filterRole) ? args.filterRole : 'All';
           var filteredMock = (reqRole === 'All') ? mockList : mockList.filter(function(m) { return m.role === reqRole; });
           onSuccess({ success: true, data: filteredMock });
         } else {
-          onSuccess({ success: true, message: 'Operasi berhasil dieksekusi.' });
+          if (onSuccess) onSuccess({ success: true, message: 'Operasi berhasil dieksekusi.', data: [] });
         }
       }, 350);
     }
@@ -103,7 +108,35 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. AUTENTIKASI: REMEMBER ME 7 HARI, SHOW/HIDE PASSWORD, AUTO FOCUS & ENTER
+     2. BACKDROP CLICK / TAP OUTSIDE UNTUK MENUTUP SEMUA POPUP (ALL USERS)
+     -------------------------------------------------------------------------- */
+  var _backdropDownTarget = null;
+
+  document.addEventListener('mousedown', function(e) {
+    _backdropDownTarget = e.target;
+  });
+
+  document.addEventListener('touchstart', function(e) {
+    _backdropDownTarget = e.target;
+  }, { passive: true });
+
+  document.addEventListener('click', function(e) {
+    if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
+      if (_backdropDownTarget === e.target) {
+        if (e.target.id === 'presenceModal' && typeof closePresenceModal === 'function') {
+          closePresenceModal();
+        } else if (e.target.id) {
+          closeModal(e.target.id);
+        } else {
+          e.target.classList.remove('active');
+        }
+      }
+    }
+    _backdropDownTarget = null;
+  });
+
+  /* --------------------------------------------------------------------------
+     3. AUTENTIKASI: REMEMBER ME 7 HARI, SHOW/HIDE PASSWORD, AUTO FOCUS & ENTER
      -------------------------------------------------------------------------- */
   function togglePasswordVisibility() {
     var pwdInput = document.getElementById('loginPassword');
@@ -275,7 +308,6 @@
     fetchOffices();
     initFaceDetector();
     startDesktopClock();
-    loadCompanyAnnouncement();
   }
 
   function setupRoleSpecificMenus(role) {
@@ -283,6 +315,7 @@
     var isDriver = (role === 'Driver' || isSuperAdmin);
     var isSecurity = (role === 'Security' || isSuperAdmin);
     var isStaff = (role === 'Staff' || isSuperAdmin);
+    var canCheckpoint = (role === 'Driver' || role === 'Security' || isSuperAdmin);
 
     setElementDisplay('menuSPJ', isDriver || isStaff);
     setElementDisplay('sidebarMenuSPJ', isDriver || isStaff);
@@ -292,13 +325,16 @@
     setElementDisplay('menuSecurityVisitor', isSecurity);
     setElementDisplay('sidebarMenuVisitor', isSecurity);
 
+    setElementDisplay('menuCheckpoint', canCheckpoint);
+    setElementDisplay('sidebarMenuCheckpoint', canCheckpoint);
+
     setElementDisplay('menuStaffLembur', isStaff);
     setElementDisplay('sidebarMenuLembur', isStaff);
 
+    setElementDisplay('menuAdminLokasi', isSuperAdmin);
+    setElementDisplay('sidebarMenuLokasi', isSuperAdmin);
     setElementDisplay('menuAdminShift', isSuperAdmin);
     setElementDisplay('sidebarMenuShift', isSuperAdmin);
-    setElementDisplay('menuAdminPengumuman', isSuperAdmin);
-    setElementDisplay('sidebarMenuPengumuman', isSuperAdmin);
     setElementDisplay('menuAdminClaims', isSuperAdmin);
     setElementDisplay('sidebarMenuApprovalClaims', isSuperAdmin);
     setElementDisplay('menuAdmin', isSuperAdmin);
@@ -330,7 +366,7 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. LIVE CLOCK, DASHBOARD HELPERS & NAVIGASI UMUM
+     4. LIVE CLOCK, DASHBOARD HELPERS & NAVIGASI UMUM
      -------------------------------------------------------------------------- */
   function startDesktopClock() {
     setInterval(function() {
@@ -363,6 +399,7 @@
           document.getElementById('statTerlambat').innerText = s.terlambat || '0 Kali';
           document.getElementById('statKehadiran').innerText = s.totalKehadiran || '0 Hari';
           document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + s.sisaCuti;
+          AppState.user.sisaCuti = s.sisaCuti;
 
           AppState.todayCheckInFull = s.waktuMasukFull || null;
           AppState.todayCheckOutFull = s.waktuKeluarFull || null;
@@ -377,21 +414,6 @@
         }
       }).getDashboardStats(AppState.user.id, AppState.user.role);
     }
-  }
-
-  function loadCompanyAnnouncement() {
-    callServer('getActivePengumuman', null, function(res) {
-      if (res && res.success && res.data) {
-        var banner = document.getElementById('companyAnnouncementBanner');
-        var title = document.getElementById('announcementTitle');
-        var body = document.getElementById('announcementBody');
-        if (banner && title && body) {
-          title.innerText = res.data.judul + ' (' + res.data.tanggalPosting + ')';
-          body.innerText = res.data.isiPesan;
-          banner.style.display = 'flex';
-        }
-      }
-    });
   }
 
   function closeModal(id) {
