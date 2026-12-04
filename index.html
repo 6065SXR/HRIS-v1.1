@@ -12,6 +12,10 @@
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.21.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js"></script>
 
+  <!-- Library Peta Interaktif Leaflet untuk Pilih Titik Lokasi Kantor -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
   <!-- Modular Component: CSS Styling Responsif Desktop & Mobile -->
   <?!= include('css'); ?>
 </head>
@@ -101,6 +105,10 @@
           <svg fill="currentColor" viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
           <span>Riwayat Presensi</span>
         </button>
+        <button class="sidebar-nav-btn" onclick="openKoreksiAbsensiModal()">
+          <svg fill="currentColor" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34a.9959.9959 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          <span>Koreksi Absensi</span>
+        </button>
         <button class="sidebar-nav-btn" onclick="openIzinModal()">
           <svg fill="currentColor" viewBox="0 0 24 24"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
           <span>Pengajuan Cuti & Izin</span>
@@ -122,6 +130,12 @@
           <span>Buku Tamu Digital</span>
         </button>
 
+        <!-- Role Driver & Security: Titik Checkpoint -->
+        <button class="sidebar-nav-btn" id="sidebarMenuCheckpoint" onclick="openCheckpointModal()" style="display: none;">
+          <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <span>Titik Checkpoint</span>
+        </button>
+
         <!-- Role Staff: Navigasi Khusus -->
         <button class="sidebar-nav-btn" id="sidebarMenuLembur" onclick="openStaffLemburModal()" style="display: none;">
           <svg fill="currentColor" viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
@@ -129,13 +143,13 @@
         </button>
 
         <!-- Role Super Admin: Navigasi Khusus -->
+        <button class="sidebar-nav-btn" id="sidebarMenuLokasi" onclick="openAdminLokasiModal()" style="display: none;">
+          <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          <span>Titik Lokasi Kantor</span>
+        </button>
         <button class="sidebar-nav-btn" id="sidebarMenuShift" onclick="openAdminShiftModal()" style="display: none;">
           <svg fill="currentColor" viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
           <span>Shift Kerja Dinamis</span>
-        </button>
-        <button class="sidebar-nav-btn" id="sidebarMenuPengumuman" onclick="openAdminAnnouncementModal()" style="display: none;">
-          <svg fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 9h-2V5h2v6zm0 4h-2v-2h2v2z"/></svg>
-          <span>Broadcast Pengumuman</span>
         </button>
         <button class="sidebar-nav-btn" id="sidebarMenuApprovalClaims" onclick="openAdminClaimsModal()" style="display: none;">
           <svg fill="currentColor" viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
@@ -184,15 +198,6 @@
       </header>
 
       <main class="main-content">
-        <!-- PRIORITAS 3: BANNER PENGUMUMAN PERUSAHAAN DINAMIS -->
-        <div id="companyAnnouncementBanner" class="announcement-banner" style="display: none;">
-          <div class="announcement-icon">📢</div>
-          <div style="flex: 1;">
-            <div class="announcement-title" id="announcementTitle">Pengumuman Perusahaan</div>
-            <div class="announcement-body" id="announcementBody">Pesan pengumuman dari manajemen PT. Petir...</div>
-          </div>
-        </div>
-
         <!-- 2x2 STATS SUMMARY GRID (4 Kolom di Desktop) -->
         <section class="stat-grid">
           <div class="stat-card">
@@ -241,6 +246,12 @@
               <div class="feature-label">Cuti & Izin</div>
             </div>
 
+            <!-- Semua Role: Koreksi Presensi (Lupa Checkout / Kendala Lapangan) -->
+            <div class="feature-item" id="menuKoreksiAbsen" onclick="openKoreksiAbsensiModal()">
+              <div class="feature-icon-box bg-soft-purple">🕒</div>
+              <div class="feature-label">Koreksi Absen</div>
+            </div>
+
             <div class="feature-item" id="menuSPJ" onclick="openSPJModal()" style="display: none;">
               <div class="feature-icon-box bg-soft-blue">🚗</div>
               <div class="feature-label">SPJ Dinas</div>
@@ -258,21 +269,27 @@
               <div class="feature-label">Buku Tamu</div>
             </div>
 
+            <!-- Role Driver & Security: Tombol Menu Cepat Titik Checkpoint -->
+            <div class="feature-item" id="menuCheckpoint" onclick="openCheckpointModal()" style="display: none;">
+              <div class="feature-icon-box bg-soft-blue">📍</div>
+              <div class="feature-label">Checkpoint</div>
+            </div>
+
             <!-- Role Staff: Tombol Menu Cepat Lembur SPL -->
             <div class="feature-item" id="menuStaffLembur" onclick="openStaffLemburModal()" style="display: none;">
               <div class="feature-icon-box bg-soft-teal">⏱️</div>
               <div class="feature-label">Surat Lembur</div>
             </div>
 
-            <!-- Role Super Admin: Tombol Shift & Pengumuman -->
+            <!-- Role Super Admin: Tombol Lokasi Kantor, Shift & Approval -->
+            <div class="feature-item" id="menuAdminLokasi" onclick="openAdminLokasiModal()" style="display: none;">
+              <div class="feature-icon-box bg-soft-teal">🏢</div>
+              <div class="feature-label">Lokasi Kantor</div>
+            </div>
+
             <div class="feature-item" id="menuAdminShift" onclick="openAdminShiftModal()" style="display: none;">
               <div class="feature-icon-box bg-soft-blue">⚙️</div>
               <div class="feature-label">Shift Kerja</div>
-            </div>
-
-            <div class="feature-item" id="menuAdminPengumuman" onclick="openAdminAnnouncementModal()" style="display: none;">
-              <div class="feature-icon-box bg-soft-red">📢</div>
-              <div class="feature-label">Pengumuman</div>
             </div>
 
             <div class="feature-item" id="menuAdminClaims" onclick="openAdminClaimsModal()" style="display: none;">
