@@ -1,0 +1,272 @@
+<!-- ==========================================================================
+     MODUL MODALS: SEMUA POPUP / DIALOG DALAM ARSITEKTUR COMPONENT-BASED
+     ========================================================================== -->
+
+<!-- MODAL 1: PRESENSI SELFIE LIVE, GEOFENCING & WATERMARK OTOMATIS -->
+<div class="modal-overlay" id="presenceModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Presensi Geofencing GPS</h3>
+      <button class="close-modal-btn" onclick="closePresenceModal()">✕</button>
+    </div>
+
+    <!-- Kamera Box: Viewfinder Live Stream & Smart OCR Preview di Dalam Kotak -->
+    <div class="camera-box" id="cameraBoxArea" onclick="handleCameraBoxClick()">
+      <video id="webcamVideo" autoplay playsinline webkit-playsinline muted></video>
+      <img id="capturedPhotoPreview" alt="Foto Presensi & OCR Watermark">
+      <canvas id="photoCanvas" style="display: none;"></canvas>
+
+      <div class="face-scanner-hud" id="faceScannerHUD">
+        <div class="face-scan-line"></div>
+      </div>
+
+      <!-- Fallback Visual jika Kamera Live Terblokir Sandbox iFrame Browser -->
+      <div class="camera-dark-fallback" id="cameraDarkFallback">
+        <div class="camera-dark-fallback-icon">📷</div>
+        <div class="camera-dark-fallback-title">Ketuk untuk Ambil Foto</div>
+        <div class="camera-dark-fallback-desc">Kamera live browser terhalang iFrame. Ketuk kotak ini untuk mengaktifkan kamera perangkat langsung.</div>
+      </div>
+
+      <div class="face-status-indicator" id="faceStatusIndicator">📷 Menyiapkan Kamera Depan...</div>
+    </div>
+
+    <!-- Fallback Input -->
+    <input type="file" id="nativeCameraFallback" accept="image/*" capture="user" style="display: none;" onchange="handleNativeCaptureFallback(event)">
+
+    <!-- Multiple Office Geofencing Indicator -->
+    <div class="gps-badge" id="gpsInfoBox">
+      📍 <strong>Mengunci Sinyal GPS...</strong><br>
+      Mencocokkan koordinat Anda dengan kantor cabang terdekat.
+    </div>
+
+    <!-- Action Buttons -->
+    <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+      <button type="button" class="form-control" style="font-weight: 700; text-align: center; background: #e0f2fe; color: #0369a1; border-color: #bae6fd;" onclick="takeSnapshot()" id="snapBtn">
+        📸 Jepret Foto
+      </button>
+      <button type="button" class="form-control" style="font-weight: 700; text-align: center;" onclick="retakePhoto()" id="retakeBtn" disabled>
+        🔄 Ambil Ulang
+      </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <button type="button" class="btn-submit" onclick="submitAttendanceProcess('IN')" id="btnAbsenMasuk" disabled>
+        <span>Absen Masuk</span>
+      </button>
+      <button type="button" class="btn-submit" style="background: linear-gradient(135deg, #ef4444, #b91c1c);" onclick="submitAttendanceProcess('OUT')" id="btnAbsenKeluar" disabled>
+        <span>Absen Pulang</span>
+      </button>
+    </div>
+
+    <div style="text-align: center; margin-top: 10px;">
+      <a href="javascript:void(0)" onclick="triggerNativeFallback()" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">
+        Kamera live tidak muncul? Gunakan Kamera Bawaan HP
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: CUTI & IZIN -->
+<div class="modal-overlay" id="izinModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Pengajuan Izin & Cuti</h3>
+      <button class="close-modal-btn" onclick="closeModal('izinModal')">✕</button>
+    </div>
+
+    <form id="izinForm" onsubmit="event.preventDefault(); handleIzinSubmit();">
+      <div class="form-group">
+        <label>Jenis Pengajuan</label>
+        <select id="izinTipe" class="form-control" required>
+          <option value="Sakit">Sakit (Wajib Surat Dokter)</option>
+          <option value="Cuti">Cuti Tahunan</option>
+          <option value="Izin Khusus">Izin Khusus</option>
+        </select>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Tanggal Mulai</label>
+          <input type="date" id="izinMulai" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Tanggal Selesai</label>
+          <input type="date" id="izinSelesai" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Alasan / Keterangan Lengkap</label>
+        <textarea id="izinAlasan" class="form-control" rows="3" placeholder="Tuliskan alasan permohonan izin..." required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Unggah Dokumen Pendukung (Foto/PDF)</label>
+        <input type="file" id="izinFile" class="form-control" accept="image/*,.pdf">
+      </div>
+
+      <button type="submit" id="btnSubmitIzin" class="btn-submit">
+        <span>Kirim Pengajuan</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: SPJ PERJALANAN DINAS (> 150 KM) -->
+<div class="modal-overlay" id="spjModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>SPJ Perjalanan Dinas (> 150 KM)</h3>
+      <button class="close-modal-btn" onclick="closeModal('spjModal')">✕</button>
+    </div>
+
+    <form id="spjForm" onsubmit="event.preventDefault(); handleSPJSubmit();">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Kota Asal</label>
+          <input type="text" id="spjAsal" class="form-control" placeholder="Contoh: Jakarta" required>
+        </div>
+        <div class="form-group">
+          <label>Kota Tujuan</label>
+          <input type="text" id="spjTujuan" class="form-control" placeholder="Contoh: Bandung" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Estimasi Jarak (KM)</label>
+          <input type="number" id="spjJarak" class="form-control" min="150" placeholder="Minimal 150" required>
+        </div>
+        <div class="form-group">
+          <label>Tanggal Berangkat</label>
+          <input type="date" id="spjTanggal" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Keperluan / Perintah Tugas</label>
+        <textarea id="spjKeperluan" class="form-control" rows="3" placeholder="Uraikan tujuan tugas operasional..." required></textarea>
+      </div>
+
+      <button type="submit" id="btnSubmitSPJ" class="btn-submit">
+        <span>Daftarkan SPJ Dinas</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 4: SUPER ADMIN PANEL -->
+<div class="modal-overlay" id="adminModal">
+  <div class="modal-sheet" style="max-height: 92vh;">
+    <div class="modal-header">
+      <h3>Panel Super Admin</h3>
+      <button class="close-modal-btn" onclick="closeModal('adminModal')">✕</button>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" onclick="switchAdminTab('users')">Karyawan</button>
+      <button type="button" class="tab-item" onclick="switchAdminTab('monitoring')">Presensi</button>
+      <button type="button" class="tab-item" onclick="switchAdminTab('approvalIzin')">Cuti</button>
+      <button type="button" class="tab-item" onclick="switchAdminTab('approvalSPJ')">SPJ</button>
+    </div>
+
+    <div id="tabAdminUsers">
+      <div id="adminUserListContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat daftar pengguna...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminMonitoring" style="display: none;">
+      <div class="form-group">
+        <label>Filter Tanggal</label>
+        <input type="date" id="adminMonitorDate" class="form-control" onchange="loadAdminAttendance()">
+      </div>
+      <div id="adminMonitoringListContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat riwayat presensi...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminApprovalIzin" style="display: none;">
+      <div id="adminIzinApprovalContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat antrean cuti...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminApprovalSPJ" style="display: none;">
+      <div id="adminSPJApprovalContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat antrean SPJ...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 5: RIWAYAT PRESENSI SEMUA KARYAWAN SESUAI GAMBAR 2 (DEDICATED ATTENDANCE FEED) -->
+<div class="modal-overlay" id="historyModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 19px; font-weight: 800; color: #0f172a;">Riwayat Presensi</h3>
+        <p id="historyModalSubtitle" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Log kehadiran seluruh role per tanggal</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="export-btn-group" id="attendanceExportButtons">
+          <button type="button" class="btn-export-excel" onclick="exportAttendanceToExcel()" title="Unduh Rekap Excel / CSV">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+            <span>Excel</span>
+          </button>
+          <button type="button" class="btn-export-pdf" onclick="exportAttendanceToPDF()" title="Cetak / Unduh Laporan PDF">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+            <span>PDF</span>
+          </button>
+        </div>
+        <button class="close-modal-btn" onclick="closeModal('historyModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Role Pill (Hanya Tampil untuk Super Admin) -->
+    <div id="historyRoleFilterContainer" style="display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 14px 0; border-bottom: 1px solid #eef2f6;">
+      <button type="button" class="filter-pill-btn active" onclick="filterHistoryByRole('All', this)">Semua Role</button>
+      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Driver', this)">Driver</button>
+      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Security', this)">Security</button>
+      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Staff', this)">Staff</button>
+      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Super Admin', this)">Admin</button>
+    </div>
+
+    <!-- Kontainer List Riwayat Presensi Persis Gambar 2 -->
+    <div id="historyListContainer" style="padding-top: 6px; min-height: 240px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat...</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 6: PROFIL PENGGUNA -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Profil Akun</h3>
+      <button class="close-modal-btn" onclick="closeModal('profileModal')">✕</button>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 20px;">
+      <div class="avatar-circle" style="width: 72px; height: 72px; font-size: 36px; margin: 0 auto 12px auto; background: #0d6b88; color: #fff;">
+        👤
+      </div>
+      <h4 id="profNama" style="font-size: 17px; font-weight: 700;">-</h4>
+      <p id="profJabatan" style="font-size: 12px; color: var(--text-muted);">-</p>
+    </div>
+
+    <div class="list-item-card">
+      <div style="font-size: 12px; color: var(--text-muted);">Role Pengguna</div>
+      <div style="font-weight: 700; font-size: 14px;" id="profRole">-</div>
+    </div>
+
+    <div class="list-item-card">
+      <div style="font-size: 12px; color: var(--text-muted);">Sisa Kuota Cuti</div>
+      <div style="font-weight: 700; font-size: 14px;" id="profCuti">-</div>
+    </div>
+
+    <button type="button" class="btn-submit" style="background: #ef4444; margin-top: 14px;" onclick="handleLogout()">
+      Keluar (Logout)
+    </button>
+  </div>
+</div>
