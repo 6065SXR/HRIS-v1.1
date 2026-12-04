@@ -1,0 +1,71 @@
+<!-- ==========================================================================
+     MODUL KHUSUS ROLE: DRIVER (KLAIM BIAYA PERJALANAN DINAS SPJ)
+     File: role_driver.html
+     ========================================================================== -->
+
+<!-- MODAL: KLAIM BIAYA PERJALANAN DINAS (BBM, TOL, PARKIR) -->
+<div class="modal-overlay" id="driverKlaimModal">
+  <div class="modal-sheet" style="max-width: 540px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Klaim Biaya Dinas SPJ</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Klaim pengeluaran BBM, tol & parkir operasional Driver</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('driverKlaimModal')">✕</button>
+    </div>
+
+    <!-- Tab Pilihan: Input Klaim vs Riwayat Klaim -->
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnKlaimForm" onclick="switchDriverKlaimTab('form')">Ajukan Klaim</button>
+      <button type="button" class="tab-item" id="tabBtnKlaimList" onclick="switchDriverKlaimTab('list')">Riwayat Pengajuan</button>
+    </div>
+
+    <!-- FORM PENGAJUAN KLAIM -->
+    <div id="driverKlaimFormContainer">
+      <form id="driverKlaimForm" onsubmit="event.preventDefault(); handleDriverKlaimSubmit();">
+        <div class="form-group">
+          <label>ID SPJ Perjalanan Dinas</label>
+          <input type="text" id="klaimSpjId" class="form-control" placeholder="Contoh: SPJ-20261030-0001" required>
+          <small style="font-size: 11px; color: var(--text-muted);">Masukkan nomor ID surat tugas SPJ Anda</small>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Kategori Biaya</label>
+            <select id="klaimKategori" class="form-control" required>
+              <option value="BBM / Solar / Pertalite">BBM Kendaraan</option>
+              <option value="E-Toll / Tiket Jalan Tol">E-Toll / Tol</option>
+              <option value="Parkir / Retribusi">Parkir / Retribusi</option>
+              <option value="Perbaikan Darurat">Perbaikan Darurat</option>
+              <option value="Lainnya">Biaya Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nominal Pengeluaran (Rp)</label>
+            <input type="number" id="klaimNominal" class="form-control" placeholder="Contoh: 250000" min="1000" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Foto Struk Fisik / Bukti Pembayaran</label>
+          <input type="file" id="klaimStrukFile" class="form-control" accept="image/*" capture="environment" required>
+          <small style="font-size: 11px; color: var(--text-muted);">Foto langsung struk SPBU/Tol menggunakan kamera HP</small>
+        </div>
+
+        <div class="form-group">
+          <label>Keterangan Tambahan / Catatan Rute</label>
+          <textarea id="klaimKeterangan" class="form-control" rows="2" placeholder="Contoh: Isi solar di Rest Area KM 57"></textarea>
+        </div>
+
+        <button type="submit" id="btnSubmitKlaim" class="btn-submit" style="margin-top: 10px;">
+          <span>Kirim Pengajuan Klaim</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- LIST RIWAYAT KLAIM DRIVER -->
+    <div id="driverKlaimListContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat klaim...</p>
+    </div>
+  </div>
+</div>
