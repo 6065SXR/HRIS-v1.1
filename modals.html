@@ -33,22 +33,6 @@
     <!-- Fallback Input -->
     <input type="file" id="nativeCameraFallback" accept="image/*" capture="user" style="display: none;" onchange="handleNativeCaptureFallback(event)">
 
-    <!-- Multiple Office Geofencing Indicator -->
-    <div class="gps-badge" id="gpsInfoBox">
-      📍 <strong>Mengunci Sinyal GPS...</strong><br>
-      Mencocokkan koordinat Anda dengan kantor cabang terdekat.
-    </div>
-
-    <!-- Action Buttons -->
-    <div style="display: flex; gap: 10px; margin-bottom: 12px;">
-      <button type="button" class="form-control" style="font-weight: 700; text-align: center; background: #e0f2fe; color: #0369a1; border-color: #bae6fd;" onclick="takeSnapshot()" id="snapBtn">
-        📸 Jepret Foto
-      </button>
-      <button type="button" class="form-control" style="font-weight: 700; text-align: center;" onclick="retakePhoto()" id="retakeBtn" disabled>
-        🔄 Ambil Ulang
-      </button>
-    </div>
-
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
       <button type="button" class="btn-submit" onclick="submitAttendanceProcess('IN')" id="btnAbsenMasuk" disabled>
         <span>Absen Masuk</span>
