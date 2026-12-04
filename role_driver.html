@@ -24,9 +24,11 @@
     <div id="driverKlaimFormContainer">
       <form id="driverKlaimForm" onsubmit="event.preventDefault(); handleDriverKlaimSubmit();">
         <div class="form-group">
-          <label>ID SPJ Perjalanan Dinas</label>
-          <input type="text" id="klaimSpjId" class="form-control" placeholder="Contoh: SPJ-20261030-0001" required>
-          <small style="font-size: 11px; color: var(--text-muted);">Masukkan nomor ID surat tugas SPJ Anda</small>
+          <label>Pilih ID SPJ Perjalanan Dinas (Status Approved)</label>
+          <select id="klaimSpjId" class="form-control" required>
+            <option value="">Memuat daftar SPJ Approved...</option>
+          </select>
+          <small id="klaimSpjHelper" style="font-size: 11px; color: var(--text-muted);">Hanya SPJ perjalanan dinas yang sudah disetujui Admin yang dapat diklaim</small>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -90,6 +92,7 @@
       listCont.style.display = 'none';
       btnForm.classList.add('active');
       btnList.classList.remove('active');
+      loadApprovedSPJDropdown();
     } else {
       formCont.style.display = 'none';
       listCont.style.display = 'block';
@@ -99,7 +102,50 @@
     }
   }
 
+  function loadApprovedSPJDropdown() {
+    var selectEl = document.getElementById('klaimSpjId');
+    var helperEl = document.getElementById('klaimSpjHelper');
+    var submitBtn = document.getElementById('btnSubmitKlaim');
+    if (!selectEl || !AppState.user) return;
+
+    selectEl.innerHTML = '<option value="">Memuat daftar SPJ Approved...</option>';
+    selectEl.disabled = true;
+
+    callServer('getApprovedSPJForDriver', AppState.user.id, function(res) {
+      var list = (res && res.data) ? res.data : [];
+      selectEl.disabled = false;
+
+      if (list.length === 0) {
+        selectEl.innerHTML = '<option value="">-- Belum ada SPJ berstatus Approved --</option>';
+        if (helperEl) {
+          helperEl.style.color = '#dc2626';
+          helperEl.innerText = 'Anda belum memiliki SPJ yang disetujui (Approved). Ajukan SPJ Dinas terlebih dahulu.';
+        }
+        if (submitBtn) submitBtn.disabled = true;
+        return;
+      }
+
+      var opts = '<option value="">-- Pilih ID SPJ Perjalanan Dinas --</option>';
+      for (var i = 0; i < list.length; i++) {
+        var s = list[i];
+        opts += '<option value="' + s.idSPJ + '">' + s.idSPJ + ' — ' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + ' (' + s.tanggalJalan + ')</option>';
+      }
+      selectEl.innerHTML = opts;
+      if (helperEl) {
+        helperEl.style.color = 'var(--text-muted)';
+        helperEl.innerText = 'Hanya SPJ perjalanan dinas yang sudah disetujui Admin yang dapat diklaim';
+      }
+      if (submitBtn) submitBtn.disabled = false;
+    });
+  }
+
   function handleDriverKlaimSubmit() {
+    var spjVal = document.getElementById('klaimSpjId').value.trim();
+    if (!spjVal) {
+      showToast('Harap pilih ID SPJ berstatus Approved terlebih dahulu!', 'error');
+      return;
+    }
+
     var btn = document.getElementById('btnSubmitKlaim');
     var fileInp = document.getElementById('klaimStrukFile');
     var file = fileInp.files && fileInp.files[0];
@@ -115,7 +161,7 @@
     var reader = new FileReader();
     reader.onload = function(e) {
       var payload = {
-        spjId: document.getElementById('klaimSpjId').value.trim(),
+        spjId: spjVal,
         userId: AppState.user.id,
         nama: AppState.user.nama,
         kategori: document.getElementById('klaimKategori').value,
@@ -146,7 +192,7 @@
     var cont = document.getElementById('driverKlaimListContainer');
     cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data klaim...</p>';
 
-    callServer('getKlaimSPJList', null, function(res) {
+    callServer('getKlaimSPJList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
       var items = res.data || [];
       if (items.length === 0) {
         cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Belum ada riwayat pengajuan klaim.</p>';
@@ -162,7 +208,7 @@
         html += '    <strong>' + it.kategori + ' (Rp ' + Number(it.nominal).toLocaleString('id-ID') + ')</strong>';
         html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
         html += '  </div>';
-        html += '  <div style="font-size: 11px; color: var(--text-muted);">SPJ ID: ' + it.idSPJ + ' | No: ' + it.idKlaim + '</div>';
+        html += '  <div style="font-size: 11px; color: var(--text-muted);">SPJ ID: ' + it.idSPJ + ' | Total SPJ: Rp ' + Number(it.totalNominalSPJ || it.nominal).toLocaleString('id-ID') + '</div>';
         html += '  <div style="font-size: 12px; margin: 4px 0;">' + it.keterangan + '</div>';
         if (it.fotoStruk && it.fotoStruk !== '-') {
           html += '  <a href="' + it.fotoStruk + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Bukti Struk</a>';
