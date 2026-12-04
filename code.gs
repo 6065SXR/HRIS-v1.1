@@ -2,7 +2,7 @@
  * ============================================================================
  * SISTEM OPERASIONAL & PRESENSI KARYAWAN PT. PETIR
  * File: code.gs
- * Fungsi: Backend API, Evaluasi Shift Dinamis, Validasi 9 Jam, Haversine GPS & CRUD
+ * Fungsi: Backend API, Evaluasi Shift Dinamis, Validasi 9 Jam, Maps Geocoding & CRUD
  * ============================================================================
  */
 
@@ -16,6 +16,43 @@ function doGet(e) {
 
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
+}
+
+/**
+ * Helper Normalisasi Koordinat GPS (Mencegah Distorsi Pemisah Ribuan Locale Indonesia)
+ */
+function normalizeCoordinate(val, isLongitude) {
+  if (val === null || val === undefined || val === '') return 0;
+  if (typeof val === 'number' && !isNaN(val)) {
+    if (!isLongitude && val >= -12 && val <= 7) return val;
+    if (isLongitude && val >= 90 && val <= 145) return val;
+  }
+
+  var str = val.toString().trim().replace(/^'/, '');
+  var dotCount = (str.match(/\./g) || []).length;
+  var parsed = parseFloat(str.replace(/,/g, '.'));
+
+  var needsRecovery = false;
+  if (dotCount > 1) {
+    needsRecovery = true;
+  } else if (!isNaN(parsed)) {
+    if (!isLongitude && (parsed < -12 || parsed > 7)) needsRecovery = true;
+    if (isLongitude && (parsed > 180 || (parsed > 0 && parsed < 90))) needsRecovery = true;
+  }
+
+  if (needsRecovery) {
+    var isNeg = (str.charAt(0) === '-');
+    var digits = str.replace(/[^0-9]/g, '');
+    if (!digits) return 0;
+    var splitPos = isLongitude
+      ? (digits.charAt(0) === '1' ? 3 : 2)
+      : ((digits.indexOf('10') === 0 || digits.indexOf('11') === 0) ? 2 : 1);
+    if (digits.length > splitPos) {
+      var fixedStr = (isNeg ? '-' : '') + digits.slice(0, splitPos) + '.' + digits.slice(splitPos);
+      return parseFloat(fixedStr) || 0;
+    }
+  }
+  return isNaN(parsed) ? 0 : parsed;
 }
 
 /**
@@ -69,9 +106,9 @@ function getOfficeLocations() {
         locations.push({
           idLokasi: rows[i][0],
           namaLokasi: rows[i][1],
-          latitude: parseFloat(rows[i][2]),
-          longitude: parseFloat(rows[i][3]),
-          radius: parseFloat(rows[i][4])
+          latitude: normalizeCoordinate(rows[i][2], false),
+          longitude: normalizeCoordinate(rows[i][3], true),
+          radius: parseFloat(rows[i][4]) || 150
         });
       }
     }
@@ -178,6 +215,87 @@ function parseIndoDateTimeServer(dateTimeStr) {
 }
 
 /**
+ * Helper Pemetaan Wilayah Otomatis via Google Maps Reverse Geocoding
+ * Mendeteksi titik koordinat Kolom I & J ke Google Maps -> Kolom K (Lokasi_Wilayah)
+ * Menghasilkan format contoh: "(Roxy - Jakarta Barat)" atau "(Margadana - Tegal)"
+ */
+function getWilayahFromGoogleMaps(lat, long) {
+  try {
+    var numLat = normalizeCoordinate(lat, false);
+    var numLong = normalizeCoordinate(long, true);
+    if (isNaN(numLat) || isNaN(numLong) || (numLat === 0 && numLong === 0)) {
+      return 'Lokasi Tidak Terdeteksi';
+    }
+
+    var response = Maps.newGeocoder()
+      .setLanguage('id')
+      .reverseGeocode(numLat, numLong);
+
+    if (!response || response.status !== 'OK' || !response.results || response.results.length === 0) {
+      return 'Lokasi Tidak Terdeteksi';
+    }
+
+    var areaName = '';
+    var cityName = '';
+
+    // Telusuri hingga 3 hasil teratas untuk mendapatkan komponen Kecamatan/Area dan Kota/Kabupaten
+    var maxCheck = Math.min(response.results.length, 3);
+    for (var r = 0; r < maxCheck; r++) {
+      var components = response.results[r].address_components || [];
+      for (var c = 0; c < components.length; c++) {
+        var types = components[c].types || [];
+        var longName = components[c].long_name || '';
+
+        if (!areaName) {
+          if (types.indexOf('sublocality_level_1') !== -1 ||
+              types.indexOf('administrative_area_level_3') !== -1 ||
+              types.indexOf('sublocality_level_2') !== -1 ||
+              types.indexOf('administrative_area_level_4') !== -1 ||
+              types.indexOf('sublocality') !== -1 ||
+              types.indexOf('neighborhood') !== -1) {
+            areaName = longName;
+          }
+        }
+
+        if (!cityName) {
+          if (types.indexOf('administrative_area_level_2') !== -1 ||
+              types.indexOf('locality') !== -1) {
+            cityName = longName;
+          }
+        }
+      }
+      if (areaName && cityName) break;
+    }
+
+    // Bersihkan awalan administratif agar ringkas sesuai format (Area - Kota)
+    areaName = areaName.replace(/^(Kecamatan|Kec\.|Kelurahan|Kel\.)\s+/i, '').trim();
+    cityName = cityName.replace(/^(Kota Administrasi|Kota|Kabupaten|Kab\.)\s+/i, '').trim();
+
+    if (areaName && cityName && areaName.toLowerCase() !== cityName.toLowerCase()) {
+      return '(' + areaName + ' - ' + cityName + ')';
+    } else if (cityName) {
+      return '(' + cityName + ')';
+    } else if (areaName) {
+      return '(' + areaName + ')';
+    }
+
+    // Fallback dari formatted_address jika komponen tidak lengkap
+    if (response.results[0].formatted_address) {
+      var addrParts = response.results[0].formatted_address.split(',');
+      if (addrParts.length >= 3) {
+        var p1 = addrParts[1].replace(/^(Kec\.|Kecamatan|Kel\.|Kelurahan)\s+/i, '').trim();
+        var p2 = addrParts[2].replace(/^(Kota|Kabupaten|Kab\.)\s+/i, '').replace(/[0-9]/g, '').trim();
+        if (p1 && p2) return '(' + p1 + ' - ' + p2 + ')';
+      }
+    }
+
+    return 'Lokasi Terdeteksi';
+  } catch (err) {
+    return 'Lokasi Tidak Terdeteksi';
+  }
+}
+
+/**
  * 4. Presensi Selfie Kamera & Watermark GPS Multi-Cabang + Validasi Kerja 9 Jam
  */
 function submitPresensi(payload) {
@@ -264,18 +382,27 @@ function submitPresensi(payload) {
       }
     }
 
+    // Normalisasi koordinat Kolom I & J sebelum dideteksi ke Google Maps & dihitung radius
+    var cleanLat = normalizeCoordinate(payload.latitude, false);
+    var cleanLong = normalizeCoordinate(payload.longitude, true);
+    var latTextToSave = (cleanLat !== 0) ? ("'" + cleanLat.toString()) : '0';
+    var longTextToSave = (cleanLong !== 0) ? ("'" + cleanLong.toString()) : '0';
+
+    // Deteksi titik Kolom I & J ke Google Maps untuk validasi tempat wilayah di Kolom K
+    var lokasiWilayah = getWilayahFromGoogleMaps(cleanLat, cleanLong);
+
     // Validasi Geofencing Kantor Terdekat
     var nearestOffice = null;
     var minDistance = 99999999;
     var isInside = false;
 
-    if (sheetLokasi) {
+    if (sheetLokasi && cleanLat !== 0 && cleanLong !== 0) {
       var locRows = sheetLokasi.getDataRange().getDisplayValues();
       for (var l = 1; l < locRows.length; l++) {
-        var lat = parseFloat(locRows[l][2]);
-        var lon = parseFloat(locRows[l][3]);
-        var rad = parseFloat(locRows[l][4]);
-        var d = haversineDistance(payload.latitude, payload.longitude, lat, lon);
+        var lat = normalizeCoordinate(locRows[l][2], false);
+        var lon = normalizeCoordinate(locRows[l][3], true);
+        var rad = parseFloat(locRows[l][4]) || 150;
+        var d = haversineDistance(cleanLat, cleanLong, lat, lon);
         if (d < minDistance) {
           minDistance = d;
           nearestOffice = { nama: locRows[l][1], radius: rad, distance: d };
@@ -311,8 +438,8 @@ function submitPresensi(payload) {
       var newId = getNextSequentialId(sheetAbsensi, 'ABS-' + dateCompact + '-', 0);
       sheetAbsensi.appendRow([
         newId, payload.userId, payload.nama, payload.role, fullTimeStr, '',
-        photoUrl, '', payload.latitude.toString(), payload.longitude.toString(),
-        statusRadius, statusHadir
+        photoUrl, '', latTextToSave, longTextToSave,
+        lokasiWilayah, statusRadius, statusHadir
       ]);
       SpreadsheetApp.flush();
       return { success: true, message: 'Absen Masuk berhasil dicatat [' + shiftEval.namaShift + ']!' };
@@ -326,8 +453,8 @@ function submitPresensi(payload) {
         var outId = getNextSequentialId(sheetAbsensi, 'ABS-' + dateCompact + '-', 0);
         sheetAbsensi.appendRow([
           outId, payload.userId, payload.nama, payload.role, '', fullTimeStr,
-          '', photoUrl, payload.latitude.toString(), payload.longitude.toString(),
-          statusRadius, 'Pulang Langsung'
+          '', photoUrl, latTextToSave, longTextToSave,
+          lokasiWilayah, statusRadius, 'Pulang Langsung'
         ]);
         SpreadsheetApp.flush();
         return { success: true, message: 'Absen Pulang berhasil dicatat!' };
@@ -378,7 +505,7 @@ function getDashboardStats(userId, userRole) {
         var rUser = aRows[a][1];
         var rIn = aRows[a][4];
         var rOut = aRows[a][5];
-        var rStatus = aRows[a][11];
+        var rStatus = aRows[a][12]; // Kolom M: Status_Hadir
 
         if (rUser === userId) {
           attendCount++;
@@ -451,8 +578,9 @@ function getAttendanceMonitoring(payload) {
           waktuKeluar: rows[i][5],
           fotoMasuk: rows[i][6],
           fotoKeluar: rows[i][7],
-          statusRadius: rows[i][10],
-          statusHadir: rows[i][11]
+          lokasiWilayah: rows[i][10], // Kolom K: Lokasi_Wilayah
+          statusRadius: rows[i][11],  // Kolom L: Status_Radius
+          statusHadir: rows[i][12]    // Kolom M: Status_Hadir
         });
       }
     }
