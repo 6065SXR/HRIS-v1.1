@@ -256,36 +256,6 @@
   .bg-soft-purple { background: #faf5ff; color: #7c3aed; }
   .bg-soft-teal { background: #f0fdfa; color: #0d9488; }
 
-  /* Announcement Banner */
-  .announcement-banner {
-    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
-    border: 1px solid #fcd34d;
-    border-radius: var(--radius-md);
-    padding: 14px;
-    margin-bottom: 18px;
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .announcement-icon {
-    font-size: 24px;
-    line-height: 1;
-  }
-
-  .announcement-title {
-    font-size: 13px;
-    font-weight: 700;
-    color: #92400e;
-    margin-bottom: 2px;
-  }
-
-  .announcement-body {
-    font-size: 12px;
-    color: #78350f;
-    line-height: 1.4;
-  }
-
   .feature-label {
     font-size: 11px;
     font-weight: 600;
@@ -671,17 +641,6 @@
     font-weight: 600;
   }
 
-  .gps-badge {
-    background: #f0fdfa;
-    border: 1px solid #99f6e4;
-    color: #0f766e;
-    border-radius: 10px;
-    padding: 10px;
-    font-size: 11px;
-    line-height: 1.5;
-    margin-bottom: 14px;
-  }
-
   .toast-container {
     position: fixed;
     top: 20px;
@@ -833,7 +792,7 @@
   }
 
   /* ==========================================================================
-     STYLING RIWAYAT PRESENSI KALENDER
+     STYLING RIWAYAT PRESENSI KALENDER & INTERAKSI KLIK DETAIL
      ========================================================================== */
   .filter-pill-btn {
     background: #f1f5f9;
@@ -866,10 +825,20 @@
   .att-feed-row {
     display: flex;
     align-items: center;
-    padding: 18px 6px;
+    padding: 18px 8px;
     border-bottom: 1px solid #edf2f7;
     gap: 18px;
-    transition: background 0.15s ease;
+    cursor: pointer;
+    border-radius: 14px;
+    transition: background-color 0.18s ease, transform 0.12s ease;
+  }
+
+  .att-feed-row:hover {
+    background-color: #f8fafc;
+  }
+
+  .att-feed-row:active {
+    transform: scale(0.99);
   }
 
   .att-feed-row:last-child {
@@ -888,7 +857,12 @@
     justify-content: center;
     flex-shrink: 0;
     position: relative;
-    transition: all 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .att-feed-row:hover .att-date-badge {
+    transform: scale(1.04);
+    box-shadow: 0 4px 12px rgba(79, 70, 229, 0.16);
   }
 
   .att-day-name {
@@ -1028,6 +1002,133 @@
     background: #f1f5f9;
     color: #64748b;
     border: 1px solid #e2e8f0;
+  }
+
+  /* ==========================================================================
+     STYLING MODAL: ATTENDANCE DETAILS (GAMBAR 3)
+     ========================================================================== */
+  .att-detail-topbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+  }
+
+  .att-detail-back-btn {
+    background: #f1f5f9;
+    border: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f172a;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .att-detail-back-btn:hover {
+    background: #e2e8f0;
+  }
+
+  .att-detail-topbar h3 {
+    font-size: 19px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .att-detail-summary-card {
+    background: #e9ecfe;
+    border-radius: 16px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+
+  .att-detail-date-line {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4f46e5;
+    margin-bottom: 4px;
+  }
+
+  .att-detail-time-range {
+    font-size: 24px;
+    font-weight: 800;
+    color: #3730a3;
+    letter-spacing: -0.3px;
+  }
+
+  .att-detail-emp-sub {
+    font-size: 11px;
+    font-weight: 600;
+    color: #6366f1;
+    margin-top: 4px;
+  }
+
+  .att-detail-section {
+    padding: 2px 2px;
+  }
+
+  .att-detail-section-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 12px;
+  }
+
+  .att-detail-field-label {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 4px;
+  }
+
+  .att-detail-field-value {
+    font-size: 14px;
+    font-weight: 400;
+    color: #334155;
+    line-height: 1.5;
+  }
+
+  .att-detail-img-placeholder {
+    width: 116px;
+    height: 116px;
+    background: #e2e4e8;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 6px;
+  }
+
+  .att-detail-img-link {
+    display: inline-block;
+    margin-top: 6px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    transition: transform 0.2s ease;
+  }
+
+  .att-detail-img-link:hover {
+    transform: scale(1.03);
+  }
+
+  .att-detail-photo-img {
+    width: 136px;
+    height: 136px;
+    object-fit: cover;
+    display: block;
+    background: #f1f5f9;
+  }
+
+  .att-detail-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 20px 0;
   }
 
   /* ==========================================================================
