@@ -1,9 +1,9 @@
 <!-- ==========================================================================
-     MODUL KHUSUS ROLE: SUPER ADMIN (LOKASI GEOFENCING, SHIFT & APPROVAL)
+     MODUL KHUSUS ROLE: SUPER ADMIN (LOKASI GEOFENCING, SHIFT, KARYAWAN & APPROVAL)
      File: role_admin.html
      ========================================================================== -->
 
-<!-- MODAL 1: KELOLA TITIK LOKASI KANTOR / GEOFENCING GPS (REVISI 2) -->
+<!-- MODAL 1: KELOLA TITIK LOKASI KANTOR / GEOFENCING GPS -->
 <div class="modal-overlay" id="adminLokasiModal">
   <div class="modal-sheet" style="max-width: 600px;">
     <div class="modal-header">
@@ -95,24 +95,75 @@
   </div>
 </div>
 
-<!-- MODAL 2: PENGATURAN SHIFT KERJA DINAMIS (PRIORITAS 1) -->
+<!-- MODAL 2: KELOLA MASTER SHIFT KERJA DINAMIS (TAMBAH, EDIT & HAPUS SHIFT) -->
 <div class="modal-overlay" id="adminShiftModal">
   <div class="modal-sheet" style="max-width: 580px;">
     <div class="modal-header">
       <div>
         <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Shift Kerja Dinamis</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Daftar jam shift operasional Security, Driver & Staff</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tambah, ubah & atur jadwal shift operasional tiap divisi</p>
       </div>
       <button class="close-modal-btn" onclick="closeModal('adminShiftModal')">✕</button>
     </div>
 
-    <div id="adminShiftListContainer" style="padding-top: 4px; min-height: 200px;">
+    <!-- FORM TAMBAH / EDIT JADWAL SHIFT -->
+    <div class="list-item-card" style="background: #eff6ff; border-color: #bfdbfe; margin-bottom: 16px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <strong id="shiftFormModeTitle" style="font-size: 13px; color: #1d4ed8;">+ Tambah Jadwal Shift Baru</strong>
+        <button type="button" id="btnCancelEditShift" onclick="resetAdminShiftForm()" style="display: none; background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Batal Edit
+        </button>
+      </div>
+
+      <form id="adminShiftForm" onsubmit="event.preventDefault(); handleSaveAdminShift();">
+        <input type="hidden" id="shiftEditId" value="">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Nama Shift</label>
+            <input type="text" id="shiftNama" class="form-control" placeholder="Contoh: Security Shift Pagi" required>
+          </div>
+          <div class="form-group">
+            <label>Divisi / Role Target</label>
+            <select id="shiftRoleTarget" class="form-control" required>
+              <option value="Security">Security</option>
+              <option value="Driver">Driver</option>
+              <option value="Staff">Staff</option>
+              <option value="Super Admin">Super Admin</option>
+              <option value="All">Semua Role (All)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jam Masuk</label>
+            <input type="time" id="shiftJamMasuk" class="form-control" value="08:00" required>
+          </div>
+          <div class="form-group">
+            <label>Jam Keluar</label>
+            <input type="time" id="shiftJamKeluar" class="form-control" value="17:00" required>
+          </div>
+          <div class="form-group">
+            <label>Toleransi (Menit)</label>
+            <input type="number" id="shiftToleransi" class="form-control" min="0" max="120" value="15" required>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveShift" class="btn-submit" style="margin-top: 4px;">
+          <span>💾 Simpan Jadwal Shift</span>
+        </button>
+      </form>
+    </div>
+
+    <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 8px;">Daftar Jadwal Shift Aktif</div>
+    <div id="adminShiftListContainer" style="padding-top: 4px; min-height: 160px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat konfigurasi shift...</p>
     </div>
   </div>
 </div>
 
-<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ & LEMBUR SPL (PRIORITAS 2) -->
+<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ & LEMBUR SPL -->
 <div class="modal-overlay" id="adminClaimsModal">
   <div class="modal-sheet" style="max-width: 600px;">
     <div class="modal-header">
@@ -148,8 +199,10 @@
   /* ==========================================================================
      LOGIKA KHUSUS ROLE: SUPER ADMIN
      1. Kelola Titik Lokasi Kantor (Geofencing GPS + Peta Interaktif)
-     2. Shift Kerja Dinamis & Approval Klaim/SPL (dengan Rekap Total per SPJ)
-     3. Master Karyawan, Monitoring Presensi, Approval Cuti, SPJ, Checkpoint & Koreksi Absen
+     2. Kelola Master Shift Kerja Dinamis (Tambah, Edit & Hapus Shift)
+     3. Approval Klaim/SPL (dengan Rekap Total per SPJ)
+     4. Manajemen Karyawan (Tambah, Edit, Reset Sandi, Aktif/Nonaktif),
+        Monitoring, Approval Cuti, SPJ, Checkpoint & Koreksi Absensi
      ========================================================================== */
 
   var _cachedAdminLocations = [];
@@ -159,6 +212,11 @@
   var _officeMapCircle = null;
   var _officeStreetLayer = null;
   var _officeSatLayer = null;
+
+  var _cachedAdminShifts = [];
+  var _pendingDeleteShiftId = null;
+  var _cachedAdminUsersList = [];
+  var _resetPwdTargetUserId = null;
 
   // 1. KELOLA TITIK LOKASI KANTOR (GEOFENCING GPS + PETA INTERAKTIF)
   function openAdminLokasiModal() {
@@ -241,12 +299,10 @@
         fillOpacity: 0.2
       }).addTo(_officeMapInstance);
 
-      // Klik titik mana saja pada peta -> Latitude & Longitude terisi otomatis
       _officeMapInstance.on('click', function(e) {
         setOfficeMapCoordinates(e.latlng.lat, e.latlng.lng, false);
       });
 
-      // Geser pin marker -> Latitude & Longitude terisi otomatis
       _officeMapMarker.on('dragend', function(e) {
         var pos = e.target.getLatLng();
         setOfficeMapCoordinates(pos.lat, pos.lng, false);
@@ -496,10 +552,23 @@
     });
   }
 
-  // 2. SHIFT KERJA DINAMIS
+  // 2. KELOLA MASTER SHIFT KERJA DINAMIS (TAMBAH, EDIT & HAPUS)
   function openAdminShiftModal() {
     document.getElementById('adminShiftModal').classList.add('active');
+    resetAdminShiftForm();
     loadAdminShifts();
+  }
+
+  function resetAdminShiftForm() {
+    document.getElementById('shiftEditId').value = '';
+    document.getElementById('adminShiftForm').reset();
+    document.getElementById('shiftJamMasuk').value = '08:00';
+    document.getElementById('shiftJamKeluar').value = '17:00';
+    document.getElementById('shiftToleransi').value = '15';
+    document.getElementById('shiftFormModeTitle').innerText = '+ Tambah Jadwal Shift Baru';
+    document.getElementById('btnSaveShift').innerHTML = '<span>💾 Simpan Jadwal Shift</span>';
+    document.getElementById('btnCancelEditShift').style.display = 'none';
+    _pendingDeleteShiftId = null;
   }
 
   function loadAdminShifts() {
@@ -507,7 +576,8 @@
     cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat master shift...</p>';
 
     callServer('getShiftsList', null, function(res) {
-      var items = res.data || [];
+      var items = (res && res.data) ? res.data : [];
+      _cachedAdminShifts = items;
       if (items.length === 0) {
         cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Belum ada konfigurasi shift.</p>';
         return;
@@ -516,16 +586,93 @@
       var html = '';
       for (var i = 0; i < items.length; i++) {
         var s = items[i];
+        var isConfirmDel = (_pendingDeleteShiftId === s.idShift);
         html += '<div class="list-item-card">';
         html += '  <div class="list-item-header">';
-        html += '    <strong>' + s.namaShift + '</strong>';
+        html += '    <strong>' + s.namaShift + ' <span style="font-size:11px;font-weight:500;color:var(--text-muted);">(' + s.idShift + ')</span></strong>';
         html += '    <span class="pill pill-approved">' + s.roleTarget + '</span>';
         html += '  </div>';
-        html += '  <div style="font-size: 12px; color: var(--text-muted);">Jam Kerja: ' + s.jamMasuk + ' s/d ' + s.jamKeluar + ' WIB</div>';
-        html += '  <div style="font-size: 11px; color: #0d9488; margin-top: 2px;">Toleransi: ' + s.toleransiMenit + ' Menit</div>';
+        html += '  <div style="font-size: 12px; color: var(--text-muted);">Jam Kerja: <strong>' + s.jamMasuk + '</strong> s/d <strong>' + s.jamKeluar + '</strong> WIB</div>';
+        html += '  <div style="font-size: 11px; color: #0d9488; margin-top: 2px;">Toleransi Keterlambatan: ' + s.toleransiMenit + ' Menit</div>';
+        html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
+        html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;" onclick="editAdminShiftItem(' + i + ')">✏️ Edit</button>';
+        if (isConfirmDel) {
+          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #dc2626; color: #ffffff; border-color: #dc2626;" onclick="confirmDeleteAdminShift(\'' + s.idShift + '\')">⚠️ Yakin Hapus?</button>';
+        } else {
+          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #fef2f2; color: #b91c1c; border-color: #fecaca;" onclick="requestDeleteAdminShift(\'' + s.idShift + '\')">🗑️ Hapus</button>';
+        }
+        html += '  </div>';
         html += '</div>';
       }
       cont.innerHTML = html;
+    });
+  }
+
+  function editAdminShiftItem(index) {
+    var s = _cachedAdminShifts[index];
+    if (!s) return;
+    document.getElementById('shiftEditId').value = s.idShift;
+    document.getElementById('shiftNama').value = s.namaShift;
+    document.getElementById('shiftRoleTarget').value = s.roleTarget;
+    document.getElementById('shiftJamMasuk').value = s.jamMasuk;
+    document.getElementById('shiftJamKeluar').value = s.jamKeluar;
+    document.getElementById('shiftToleransi').value = s.toleransiMenit;
+    document.getElementById('shiftFormModeTitle').innerText = '✏️ Edit Jadwal Shift (' + s.idShift + ')';
+    document.getElementById('btnSaveShift').innerHTML = '<span>💾 Perbarui Jadwal Shift</span>';
+    document.getElementById('btnCancelEditShift').style.display = 'inline-block';
+    document.getElementById('shiftNama').focus();
+  }
+
+  function handleSaveAdminShift() {
+    var btn = document.getElementById('btnSaveShift');
+    var payload = {
+      idShift: document.getElementById('shiftEditId').value.trim(),
+      namaShift: document.getElementById('shiftNama').value.trim(),
+      roleTarget: document.getElementById('shiftRoleTarget').value,
+      jamMasuk: document.getElementById('shiftJamMasuk').value,
+      jamKeluar: document.getElementById('shiftJamKeluar').value,
+      toleransiMenit: document.getElementById('shiftToleransi').value
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Shift...</span>';
+
+    callServer('saveShiftConfig', payload, function(res) {
+      btn.disabled = false;
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        resetAdminShiftForm();
+        loadAdminShifts();
+      } else {
+        btn.innerHTML = '<span>💾 Simpan Jadwal Shift</span>';
+        showToast(res ? res.message : 'Gagal menyimpan jadwal shift', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Jadwal Shift</span>';
+    });
+  }
+
+  function requestDeleteAdminShift(idShift) {
+    _pendingDeleteShiftId = idShift;
+    loadAdminShifts();
+    setTimeout(function() {
+      if (_pendingDeleteShiftId === idShift) {
+        _pendingDeleteShiftId = null;
+        loadAdminShifts();
+      }
+    }, 4500);
+  }
+
+  function confirmDeleteAdminShift(idShift) {
+    _pendingDeleteShiftId = null;
+    callServer('deleteShiftConfig', idShift, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAdminShifts();
+      } else {
+        showToast(res ? res.message : 'Gagal menghapus shift', 'error');
+      }
     });
   }
 
@@ -663,7 +810,7 @@
     }
   }
 
-  // 4. PANEL SUPER ADMIN: MASTER KARYAWAN, MONITORING, CUTI, SPJ, CHECKPOINT & KOREKSI ABSENSI
+  // 4. PANEL SUPER ADMIN: MASTER KARYAWAN (TAMBAH, EDIT, RESET PASSWORD, STATUS), MONITORING, CUTI, SPJ, CHECKPOINT & KOREKSI
   function openAdminModal() { 
     document.getElementById('adminModal').classList.add('active'); 
     switchAdminTab('users');
@@ -684,7 +831,10 @@
     if (items[4]) items[4].classList.toggle('active', tab === 'checkpoint');
     if (items[5]) items[5].classList.toggle('active', tab === 'koreksi');
 
-    if (tab === 'users') loadAdminUsers();
+    if (tab === 'users') {
+      resetAdminEmployeeForm(true);
+      loadAdminUsers();
+    }
     if (tab === 'monitoring') loadAdminAttendance();
     if (tab === 'approvalIzin') loadAdminIzinApproval();
     if (tab === 'approvalSPJ') loadAdminSPJApproval();
@@ -692,33 +842,161 @@
     if (tab === 'koreksi') loadAdminKoreksiApproval();
   }
 
+  function toggleAdminEmployeeForm() {
+    var card = document.getElementById('adminUserFormCard');
+    if (!card) return;
+    if (card.style.display === 'none') {
+      resetAdminEmployeeForm(false);
+      card.style.display = 'block';
+      document.getElementById('empNama').focus();
+    } else {
+      resetAdminEmployeeForm(true);
+    }
+  }
+
+  function resetAdminEmployeeForm(hideCard) {
+    var card = document.getElementById('adminUserFormCard');
+    document.getElementById('empEditId').value = '';
+    document.getElementById('adminEmployeeForm').reset();
+    document.getElementById('empSisaCuti').value = '12';
+    document.getElementById('empFormModeTitle').innerText = '+ Tambah Akun Karyawan Baru';
+    document.getElementById('btnSaveEmployee').innerHTML = '<span>💾 Simpan Data Karyawan</span>';
+    var pwdGroup = document.getElementById('empPasswordFieldGroup');
+    if (pwdGroup) pwdGroup.style.display = 'block';
+    if (hideCard && card) card.style.display = 'none';
+  }
+
+  function editEmployeeItem(index) {
+    var u = _cachedAdminUsersList[index];
+    if (!u) return;
+    var card = document.getElementById('adminUserFormCard');
+    if (card) card.style.display = 'block';
+
+    document.getElementById('empEditId').value = u.idUser;
+    document.getElementById('empNama').value = u.nama;
+    document.getElementById('empUsername').value = u.username;
+    document.getElementById('empRole').value = u.role;
+    document.getElementById('empJabatan').value = u.jabatan;
+    document.getElementById('empSisaCuti').value = u.sisaCuti;
+
+    document.getElementById('empFormModeTitle').innerText = '✏️ Edit Karyawan (' + u.idUser + ')';
+    document.getElementById('btnSaveEmployee').innerHTML = '<span>💾 Perbarui Data Karyawan</span>';
+
+    var pwdGroup = document.getElementById('empPasswordFieldGroup');
+    if (pwdGroup) pwdGroup.style.display = 'none';
+    document.getElementById('empNama').focus();
+  }
+
+  function handleSaveEmployeeForm() {
+    var btn = document.getElementById('btnSaveEmployee');
+    var editId = document.getElementById('empEditId').value.trim();
+    var pwdVal = document.getElementById('empPassword').value.trim();
+
+    if (!editId && pwdVal.length < 6) {
+      showToast('Password awal minimal 6 karakter untuk karyawan baru.', 'error');
+      return;
+    }
+
+    var payload = {
+      idUser: editId,
+      nama: document.getElementById('empNama').value.trim(),
+      username: document.getElementById('empUsername').value.trim(),
+      password: pwdVal,
+      role: document.getElementById('empRole').value,
+      jabatan: document.getElementById('empJabatan').value.trim(),
+      sisaCuti: document.getElementById('empSisaCuti').value
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Data...</span>';
+
+    callServer('saveUserEmployee', payload, function(res) {
+      btn.disabled = false;
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        resetAdminEmployeeForm(true);
+        loadAdminUsers();
+      } else {
+        btn.innerHTML = '<span>💾 Simpan Data Karyawan</span>';
+        showToast(res ? res.message : 'Gagal menyimpan data karyawan', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Data Karyawan</span>';
+    });
+  }
+
+  function openResetPasswordBox(idUser) {
+    _resetPwdTargetUserId = (_resetPwdTargetUserId === idUser) ? null : idUser;
+    renderAdminUsersCards();
+  }
+
+  function submitResetUserPassword(idUser) {
+    var inp = document.getElementById('newPwdInput_' + idUser);
+    if (!inp) return;
+    var newPwd = inp.value.trim();
+    if (newPwd.length < 6) {
+      showToast('Password baru minimal 6 karakter.', 'error');
+      return;
+    }
+
+    callServer('resetUserPassword', { idUser: idUser, newPassword: newPwd }, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        _resetPwdTargetUserId = null;
+        renderAdminUsersCards();
+      } else {
+        showToast(res ? res.message : 'Gagal mereset password', 'error');
+      }
+    });
+  }
+
   function loadAdminUsers() {
     var c = document.getElementById('adminUserListContainer');
-    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat...</p>';
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      google.script.run.withSuccessHandler(function(res) {
-        if (!res.data || res.data.length === 0) {
-          c.innerHTML = '<p style="text-align:center;font-size:12px;">Tidak ada pengguna.</p>';
-          return;
-        }
-        var html = '';
-        for (var i = 0; i < res.data.length; i++) {
-          var u = res.data[i];
-          var isAktif = (u.statusAkun === 'Aktif');
-          html += '<div class="list-item-card">';
-          html += '  <div class="list-item-header">';
-          html += '    <strong>' + u.nama + ' (' + u.role + ')</strong>';
-          html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + u.statusAkun + '</span>';
-          html += '  </div>';
-          html += '  <div style="font-size:12px;color:var(--text-muted);">' + u.jabatan + ' | Sisa Cuti: ' + u.sisaCuti + ' Hari</div>';
-          html += '  <div style="margin-top:8px;display:flex;gap:8px;">';
-          html += '    <button class="form-control" style="padding:6px;font-size:11px;" onclick="toggleStatusUser(\'' + u.idUser + '\')">' + (isAktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
-          html += '  </div>';
-          html += '</div>';
-        }
-        c.innerHTML = html;
-      }).getUsersList(1, 20, '');
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat daftar karyawan...</p>';
+    callServer('getUsersList', null, function(res) {
+      _cachedAdminUsersList = (res && res.data) ? res.data : [];
+      renderAdminUsersCards();
+    });
+  }
+
+  function renderAdminUsersCards() {
+    var c = document.getElementById('adminUserListContainer');
+    if (!c) return;
+    if (!_cachedAdminUsersList || _cachedAdminUsersList.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;">Tidak ada pengguna.</p>';
+      return;
     }
+
+    var html = '';
+    for (var i = 0; i < _cachedAdminUsersList.length; i++) {
+      var u = _cachedAdminUsersList[i];
+      var isAktif = (u.statusAkun === 'Aktif');
+      var isResetOpen = (_resetPwdTargetUserId === u.idUser);
+
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>' + u.nama + ' (' + u.role + ')</strong>';
+      html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + u.statusAkun + '</span>';
+      html += '  </div>';
+      html += '  <div style="font-size:12px;color:var(--text-muted);">ID: ' + u.idUser + ' | User: <strong>' + u.username + '</strong> | ' + u.jabatan + '</div>';
+      html += '  <div style="font-size:11px;color:#0d6b88;font-weight:700;margin-top:2px;">Sisa Cuti: ' + u.sisaCuti + ' Hari</div>';
+      html += '  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">';
+      html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;" onclick="editEmployeeItem(' + i + ')">✏️ Edit</button>';
+      html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#fffbeb;color:#b45309;border-color:#fde68a;" onclick="openResetPasswordBox(\'' + u.idUser + '\')">🔑 Reset Sandi</button>';
+      html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="toggleStatusUser(\'' + u.idUser + '\')">' + (isAktif ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
+      html += '  </div>';
+
+      if (isResetOpen) {
+        html += '  <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;gap:6px;">';
+        html += '    <input type="text" id="newPwdInput_' + u.idUser + '" class="form-control" style="padding:7px 10px;font-size:12px;" placeholder="Masukkan sandi baru min. 6 karakter...">';
+        html += '    <button type="button" class="btn-submit" style="width:auto;padding:7px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + u.idUser + '\')">Simpan</button>';
+        html += '  </div>';
+      }
+
+      html += '</div>';
+    }
+    c.innerHTML = html;
   }
 
   function toggleStatusUser(idUser) {
