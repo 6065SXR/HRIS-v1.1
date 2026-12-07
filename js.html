@@ -54,10 +54,28 @@
     } else {
       // Safe Preview Canvas Mock
       setTimeout(function() {
+        var mockUsers = [
+          { idUser: 'USR-0001', username: 'admin', nama: 'Budi Santoso', role: 'Super Admin', jabatan: 'Head of HR', sisaCuti: '12', statusAkun: 'Aktif' },
+          { idUser: 'USR-0002', username: 'driver1', nama: 'Jamaludin', role: 'Driver', jabatan: 'Operasional Logistik', sisaCuti: '12', statusAkun: 'Aktif' },
+          { idUser: 'USR-0003', username: 'security1', nama: 'Agus Salim', role: 'Security', jabatan: 'Komandan Regu', sisaCuti: '12', statusAkun: 'Aktif' },
+          { idUser: 'USR-0004', username: 'staff1', nama: 'Rina Permata', role: 'Staff', jabatan: 'Finance & Ops Staff', sisaCuti: '12', statusAkun: 'Aktif' }
+        ];
+
         if (fnName === 'loginUser') {
           onSuccess({
             success: true,
             user: { id: 'USR-0001', username: 'admin', nama: 'Budi Santoso', role: 'Super Admin', jabatan: 'Head of HR', sisaCuti: 12 }
+          });
+        } else if (fnName === 'getUsersList') {
+          onSuccess({ success: true, data: mockUsers });
+        } else if (fnName === 'getShiftsList') {
+          onSuccess({
+            success: true,
+            data: [
+              { idShift: 'SHF-001', namaShift: 'Security Shift Pagi', roleTarget: 'Security', jamMasuk: '07:00', jamKeluar: '15:00', toleransiMenit: '15' },
+              { idShift: 'SHF-004', namaShift: 'Staff Office Reguler', roleTarget: 'Staff', jamMasuk: '08:30', jamKeluar: '17:00', toleransiMenit: '15' },
+              { idShift: 'SHF-005', namaShift: 'Driver Operasional Dinas', roleTarget: 'Driver', jamMasuk: '08:00', jamKeluar: '17:00', toleransiMenit: '30' }
+            ]
           });
         } else if (fnName === 'getOfficeLocations') {
           onSuccess({
@@ -88,8 +106,39 @@
             { idAbsensi: 'ABS-003', idUser: 'USR-0003', nama: 'Agus Salim', role: 'Security', waktuMasuk: '28/10/2026 08:25:00', waktuKeluar: '28/10/2026 18:03:00', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Cakung - Jakarta Timur)', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' }
           ];
           var reqRole = (args && args.filterRole) ? args.filterRole : 'All';
-          var filteredMock = (reqRole === 'All') ? mockList : mockList.filter(function(m) { return m.role === reqRole; });
+          var reqUserId = (args && args.filterUserId) ? args.filterUserId : '';
+          var filteredMock = mockList.filter(function(m) {
+            if (reqRole !== 'All' && m.role !== reqRole) return false;
+            if (reqUserId && m.idUser !== reqUserId) return false;
+            return true;
+          });
           onSuccess({ success: true, data: filteredMock });
+        } else if (fnName === 'getMonthlyRecapReport') {
+          var targetId = (args && args.userId) ? args.userId : 'USR-0001';
+          var targetEmp = mockUsers.filter(function(u) { return u.idUser === targetId; })[0] || mockUsers[0];
+          onSuccess({
+            success: true,
+            recap: {
+              periodeLabel: (args && args.month ? args.month : '12') + ' / ' + (args && args.year ? args.year : '2026'),
+              idUser: targetEmp.idUser,
+              nama: targetEmp.nama,
+              role: targetEmp.role,
+              jabatan: targetEmp.jabatan,
+              sisaCuti: parseInt(targetEmp.sisaCuti, 10) || 12,
+              hariHadir: 21,
+              kaliTerlambat: 1,
+              hariIzin: 0,
+              totalJamLembur: 4.5,
+              jumlahSPL: 2,
+              totalJarakSPJ: 165,
+              jumlahSPJ: 1,
+              totalNominalKlaim: 250000,
+              jumlahKlaimApproved: 1,
+              details: [
+                { judul: 'SPJ Dinas: Jakarta ➔ Bandung', nilai: '165 KM', keterangan: 'Tgl 2026-12-04 (SPJ-20261204-0001) — Pengiriman Logistik' }
+              ]
+            }
+          });
         } else {
           if (onSuccess) onSuccess({ success: true, message: 'Operasi berhasil dieksekusi.', data: [] });
         }
@@ -310,6 +359,12 @@
     startDesktopClock();
   }
 
+  function toggleSidebarGroup(groupId) {
+    var groupEl = document.getElementById(groupId);
+    if (!groupEl) return;
+    groupEl.classList.toggle('open');
+  }
+
   function setupRoleSpecificMenus(role) {
     var isSuperAdmin = (role === 'Super Admin');
     var isDriver = (role === 'Driver' || isSuperAdmin);
@@ -317,8 +372,9 @@
     var isStaff = (role === 'Staff' || isSuperAdmin);
     var canCheckpoint = (role === 'Driver' || role === 'Security' || isSuperAdmin);
 
-    setElementDisplay('menuSPJ', isDriver || isStaff);
-    setElementDisplay('sidebarMenuSPJ', isDriver || isStaff);
+    var showSPJ = isDriver || isStaff;
+    setElementDisplay('menuSPJ', showSPJ);
+    setElementDisplay('sidebarMenuSPJ', showSPJ);
     setElementDisplay('menuDriverKlaim', isDriver);
     setElementDisplay('sidebarMenuKlaimSPJ', isDriver);
 
@@ -339,6 +395,14 @@
     setElementDisplay('sidebarMenuApprovalClaims', isSuperAdmin);
     setElementDisplay('menuAdmin', isSuperAdmin);
     setElementDisplay('sidebarMenuAdmin', isSuperAdmin);
+
+    // Tampilkan grup induk sub-menu hanya jika role memiliki minimal 1 item di dalamnya
+    var hasOperasionalMenu = showSPJ || isDriver || isSecurity || canCheckpoint || isStaff;
+    var sbGroupOps = document.getElementById('sidebarGroupOperasional');
+    if (sbGroupOps) sbGroupOps.style.display = hasOperasionalMenu ? 'flex' : 'none';
+
+    var sbGroupAdm = document.getElementById('sidebarGroupAdmin');
+    if (sbGroupAdm) sbGroupAdm.style.display = isSuperAdmin ? 'flex' : 'none';
   }
 
   function setElementDisplay(id, show) {
