@@ -792,7 +792,7 @@
   }
 
   /* ==========================================================================
-     STYLING RIWAYAT PRESENSI KALENDER & INTERAKSI KLIK DETAIL
+     STYLING RIWAYAT PRESENSI KALENDER & DIREKTORI KARYAWAN PER DIVISI
      ========================================================================== */
   .filter-pill-btn {
     background: #f1f5f9;
@@ -815,6 +815,107 @@
     background: var(--primary-teal);
     color: #ffffff;
     border-color: var(--primary-teal);
+  }
+
+  /* Direktori Karyawan per Divisi di Riwayat Presensi Super Admin */
+  .division-dir-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .division-emp-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .division-emp-card:hover {
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+
+  .division-emp-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .division-emp-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-teal), var(--dark-teal));
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .division-emp-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+
+  .division-emp-sub {
+    font-size: 11.5px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  .division-emp-arrow {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--primary-teal);
+    background: #e0f2fe;
+    padding: 5px 10px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  .history-back-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-radius: 12px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+  }
+
+  .history-back-btn {
+    background: #ffffff;
+    border: 1px solid #7dd3fc;
+    color: #0369a1;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .history-back-btn:hover {
+    background: #e0f2fe;
+  }
+
+  .history-emp-selected-tag {
+    font-size: 12px;
+    font-weight: 800;
+    color: #0f172a;
   }
 
   .att-feed-list {
@@ -1005,7 +1106,84 @@
   }
 
   /* ==========================================================================
-     STYLING MODAL: ATTENDANCE DETAILS (GAMBAR 3)
+     STYLING MODAL: REKAP & E-SLIP BULANAN
+     ========================================================================== */
+  .eslip-banner-card {
+    background: linear-gradient(135deg, var(--primary-teal), var(--dark-teal));
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+  }
+
+  .eslip-period-tag {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: var(--accent-cyan);
+    margin-bottom: 4px;
+  }
+
+  .eslip-emp-title {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .eslip-emp-meta {
+    font-size: 12px;
+    opacity: 0.85;
+    margin-top: 3px;
+  }
+
+  .eslip-metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .eslip-metric-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .eslip-metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .eslip-metric-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+
+  .eslip-metric-sub {
+    font-size: 11px;
+    color: var(--primary-teal);
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .eslip-claim-total-card {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* ==========================================================================
+     STYLING MODAL: ATTENDANCE DETAILS
      ========================================================================== */
   .att-detail-topbar {
     display: flex;
@@ -1157,9 +1335,10 @@
       display: flex;
       flex-direction: column;
       width: 270px;
+      height: 90vh;
       background: linear-gradient(180deg, #074e64 0%, #053b4c 100%);
       color: #ffffff;
-      padding: 28px 18px;
+      padding: 24px 16px;
       flex-shrink: 0;
       border-right: 1px solid rgba(255, 255, 255, 0.08);
     }
@@ -1168,7 +1347,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 28px;
+      margin-bottom: 20px;
       padding: 0 6px;
     }
 
@@ -1204,7 +1383,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
 
     .sidebar-user-name {
@@ -1221,6 +1400,82 @@
       flex-direction: column;
       gap: 6px;
       flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .sidebar-nav::-webkit-scrollbar {
+      width: 4px;
+    }
+    .sidebar-nav::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+    }
+
+    /* Sub-Menu Collapsible Group Styling */
+    .sidebar-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-group-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 10px 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+
+    .sidebar-group-toggle:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+    }
+
+    .sidebar-group-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar-group-title svg {
+      width: 18px;
+      height: 18px;
+      color: #00ffaa;
+      flex-shrink: 0;
+    }
+
+    .sidebar-group-arrow {
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.7);
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar-group.open .sidebar-group-arrow {
+      transform: rotate(180deg);
+      color: #00ffaa;
+    }
+
+    .sidebar-submenu {
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 5px;
+      margin-left: 14px;
+      padding-left: 10px;
+      border-left: 1.5px solid rgba(0, 255, 170, 0.28);
+    }
+
+    .sidebar-group.open .sidebar-submenu {
+      display: flex;
     }
 
     .sidebar-nav-btn {
@@ -1229,26 +1484,38 @@
       gap: 12px;
       background: none;
       border: none;
-      color: rgba(255, 255, 255, 0.75);
+      color: rgba(255, 255, 255, 0.78);
       font-size: 13px;
       font-weight: 600;
-      padding: 12px 14px;
-      border-radius: 12px;
+      padding: 11px 14px;
+      border-radius: 11px;
       cursor: pointer;
       text-align: left;
       transition: all 0.2s ease;
       width: 100%;
     }
 
+    .sidebar-submenu .sidebar-nav-btn {
+      padding: 9px 11px;
+      font-size: 12.5px;
+      gap: 10px;
+    }
+
     .sidebar-nav-btn svg {
-      width: 20px;
-      height: 20px;
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    .sidebar-submenu .sidebar-nav-btn svg {
+      width: 17px;
+      height: 17px;
     }
 
     .sidebar-nav-btn:hover {
       background: rgba(255, 255, 255, 0.1);
       color: #ffffff;
-      transform: translateX(4px);
+      transform: translateX(3px);
     }
 
     .sidebar-nav-btn.active {
@@ -1258,7 +1525,8 @@
     }
 
     .sidebar-footer {
-      padding-top: 18px;
+      padding-top: 14px;
+      margin-top: 8px;
       border-top: 1px solid rgba(255, 255, 255, 0.1);
     }
 
