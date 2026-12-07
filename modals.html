@@ -157,7 +157,68 @@
       <button type="button" class="tab-item" onclick="switchAdminTab('koreksi')">Koreksi</button>
     </div>
 
+    <!-- TAB KARYAWAN (DENGAN FORM TAMBAH / EDIT AKUN KARYAWAN) -->
     <div id="tabAdminUsers">
+      <div style="margin-bottom: 12px;">
+        <button type="button" id="btnToggleAddEmployee" class="btn-submit" style="padding: 10px 14px; font-size: 12px;" onclick="toggleAdminEmployeeForm()">
+          <span>+ Tambah Karyawan Baru</span>
+        </button>
+      </div>
+
+      <div id="adminUserFormCard" class="list-item-card" style="display: none; background: #f0fdfa; border-color: #99f6e4; margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <strong id="empFormModeTitle" style="font-size: 13px; color: #0f766e;">+ Tambah Akun Karyawan Baru</strong>
+          <button type="button" onclick="resetAdminEmployeeForm(true)" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+            Tutup
+          </button>
+        </div>
+
+        <form id="adminEmployeeForm" onsubmit="event.preventDefault(); handleSaveEmployeeForm();">
+          <input type="hidden" id="empEditId" value="">
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>Nama Lengkap</label>
+              <input type="text" id="empNama" class="form-control" placeholder="Contoh: Hendra Wijaya" required>
+            </div>
+            <div class="form-group">
+              <label>Username Login</label>
+              <input type="text" id="empUsername" class="form-control" placeholder="Contoh: driver2" required>
+            </div>
+          </div>
+
+          <div class="form-group" id="empPasswordFieldGroup">
+            <label>Password Awal</label>
+            <input type="text" id="empPassword" class="form-control" placeholder="Minimal 6 karakter (Contoh: Petir@2026)">
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>Divisi / Role</label>
+              <select id="empRole" class="form-control" required>
+                <option value="Driver">Driver</option>
+                <option value="Security">Security</option>
+                <option value="Staff">Staff</option>
+                <option value="Super Admin">Super Admin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Kuota Sisa Cuti (Hari)</label>
+              <input type="number" id="empSisaCuti" class="form-control" min="0" max="60" value="12" required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Jabatan / Posisi</label>
+            <input type="text" id="empJabatan" class="form-control" placeholder="Contoh: Driver Operasional / Komandan Regu" required>
+          </div>
+
+          <button type="submit" id="btnSaveEmployee" class="btn-submit" style="margin-top: 4px;">
+            <span>💾 Simpan Data Karyawan</span>
+          </button>
+        </form>
+      </div>
+
       <div id="adminUserListContainer">
         <p style="text-align: center; font-size: 12px; color: var(--text-muted);">Memuat daftar pengguna...</p>
       </div>
@@ -199,7 +260,7 @@
   </div>
 </div>
 
-<!-- MODAL 5: RIWAYAT PRESENSI SEMUA KARYAWAN (DEDICATED ATTENDANCE FEED) -->
+<!-- MODAL 5: RIWAYAT PRESENSI (DIREKTORI KARYAWAN PER DIVISI UNTUK SUPER ADMIN) -->
 <div class="modal-overlay" id="historyModal">
   <div class="modal-sheet" style="max-width: 580px;">
     <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
@@ -224,14 +285,14 @@
 
     <!-- Filter Role Pill (Hanya Tampil untuk Super Admin) -->
     <div id="historyRoleFilterContainer" style="display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 14px 0; border-bottom: 1px solid #eef2f6;">
-      <button type="button" class="filter-pill-btn active" onclick="filterHistoryByRole('All', this)">Semua Role</button>
-      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Driver', this)">Driver</button>
-      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Security', this)">Security</button>
-      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Staff', this)">Staff</button>
-      <button type="button" class="filter-pill-btn" onclick="filterHistoryByRole('Super Admin', this)">Admin</button>
+      <button type="button" class="filter-pill-btn active" data-role="All" onclick="filterHistoryByRole('All', this)">Semua Role</button>
+      <button type="button" class="filter-pill-btn" data-role="Driver" onclick="filterHistoryByRole('Driver', this)">Driver</button>
+      <button type="button" class="filter-pill-btn" data-role="Security" onclick="filterHistoryByRole('Security', this)">Security</button>
+      <button type="button" class="filter-pill-btn" data-role="Staff" onclick="filterHistoryByRole('Staff', this)">Staff</button>
+      <button type="button" class="filter-pill-btn" data-role="Super Admin" onclick="filterHistoryByRole('Super Admin', this)">Admin</button>
     </div>
 
-    <!-- Kontainer List Riwayat Presensi -->
+    <!-- Kontainer List Riwayat Presensi / Direktori Karyawan per Divisi -->
     <div id="historyListContainer" style="padding-top: 6px; min-height: 240px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat...</p>
     </div>
@@ -431,11 +492,71 @@
   </div>
 </div>
 
+<!-- MODAL 9: REKAP & E-SLIP BULANAN (INTEGRASI KEHADIRAN, LEMBUR SPL & KLAIM SPJ) -->
+<div class="modal-overlay" id="monthlyRecapModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Rekap & E-Slip Bulanan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ringkasan kehadiran, lembur SPL & klaim perjalanan dinas</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-export-pdf" onclick="exportMonthlyRecapToPDF()" title="Cetak / Unduh E-Slip PDF">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+          <span>Cetak PDF</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('monthlyRecapModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Periode Bulan, Tahun & Karyawan (Khusus Super Admin) -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Bulan</label>
+        <select id="recapMonthSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()">
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Tahun</label>
+        <select id="recapYearSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="recapAdminEmployeeFilterRow" style="display: none; padding-top: 10px;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Pilih Karyawan (Super Admin)</label>
+        <select id="recapEmployeeSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()"></select>
+      </div>
+    </div>
+
+    <!-- Kontainer Hasil E-Slip -->
+    <div id="monthlyRecapContent" style="padding-top: 14px; min-height: 220px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat ringkasan bulanan...</p>
+    </div>
+  </div>
+</div>
+
 <script>
   /* ==========================================================================
      LOGIKA MODALS UMUM: KAMERA AI, GPS SILENT, VALIDASI 9 JAM, IZIN, SPJ,
-     RIWAYAT PRESENSI, ATTENDANCE DETAILS, EKSPOR EXCEL/PDF, PROFIL,
-     CHECKPOINT & KOREKSI PRESENSI
+     RIWAYAT PRESENSI (DIREKTORI DIVISI), ATTENDANCE DETAILS, EKSPOR,
+     PROFIL, CHECKPOINT, KOREKSI PRESENSI & REKAP E-SLIP BULANAN
      ========================================================================== */
 
   /* --------------------------------------------------------------------------
@@ -981,31 +1102,159 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. RIWAYAT PRESENSI KALENDER, ATTENDANCE DETAILS & EKSPOR DOKUMEN
+     3. RIWAYAT PRESENSI KALENDER (DIREKTORI KARYAWAN PER DIVISI UNTUK ADMIN),
+        ATTENDANCE DETAILS & EKSPOR DOKUMEN
      -------------------------------------------------------------------------- */
+  var _cachedDivisionEmployees = [];
+  var _selectedHistoryEmployee = null;
+
   function openHistoryModal() {
     document.getElementById('historyModal').classList.add('active');
     var userRole = AppState.user ? AppState.user.role : 'Super Admin';
     var filterContainer = document.getElementById('historyRoleFilterContainer');
     var subtitle = document.getElementById('historyModalSubtitle');
+    _selectedHistoryEmployee = null;
 
     if (userRole === 'Super Admin') {
       if (filterContainer) filterContainer.style.display = 'flex';
-      if (subtitle) subtitle.innerText = 'Ketuk tanggal untuk melihat detail lokasi & foto';
+      var allPills = document.querySelectorAll('#historyRoleFilterContainer .filter-pill-btn');
+      allPills.forEach(function(p) {
+        p.classList.toggle('active', p.getAttribute('data-role') === 'All');
+      });
+      if (subtitle) subtitle.innerText = 'Ketuk tanggal pada kartu untuk melihat detail lokasi & foto';
       loadUserHistory('All');
     } else {
       if (filterContainer) filterContainer.style.display = 'none';
-      if (subtitle) subtitle.innerText = 'Ketuk tanggal untuk melihat detail lokasi & foto';
+      if (subtitle) subtitle.innerText = 'Ketuk tanggal pada kartu untuk melihat detail lokasi & foto';
       loadUserHistory(userRole);
     }
   }
 
   function filterHistoryByRole(role, btnEl) {
     AppState.currentRoleFilter = role;
-    var allPills = document.querySelectorAll('.filter-pill-btn');
-    allPills.forEach(function(p) { p.classList.remove('active'); });
+    _selectedHistoryEmployee = null;
+
+    var allPills = document.querySelectorAll('#historyRoleFilterContainer .filter-pill-btn');
+    allPills.forEach(function(p) {
+      if (btnEl) {
+        p.classList.remove('active');
+      } else {
+        p.classList.toggle('active', p.getAttribute('data-role') === role);
+      }
+    });
     if (btnEl) btnEl.classList.add('active');
-    loadUserHistory(role);
+
+    var userRole = AppState.user ? AppState.user.role : 'Super Admin';
+    if (userRole === 'Super Admin' && role !== 'All') {
+      // Langkah 1: Munculkan daftar nama karyawan sesuai divisi (Driver, Security, Staff, Admin)
+      loadDivisionEmployeeDirectory(role);
+    } else {
+      var subtitle = document.getElementById('historyModalSubtitle');
+      if (subtitle) subtitle.innerText = 'Ketuk tanggal pada kartu untuk melihat detail lokasi & foto';
+      loadUserHistory(role);
+    }
+  }
+
+  function loadDivisionEmployeeDirectory(divisionRole) {
+    var container = document.getElementById('historyListContainer');
+    var expBtns = document.getElementById('attendanceExportButtons');
+    var subtitle = document.getElementById('historyModalSubtitle');
+
+    if (expBtns) expBtns.style.display = 'none';
+    if (subtitle) subtitle.innerText = 'Pilih nama karyawan divisi ' + divisionRole + ' untuk melihat riwayat';
+    container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat daftar karyawan ' + divisionRole + '...</p>';
+
+    callServer('getUsersList', null, function(res) {
+      var allUsers = (res && res.data) ? res.data : [];
+      var divUsers = allUsers.filter(function(u) {
+        return u.role === divisionRole;
+      });
+      _cachedDivisionEmployees = divUsers;
+
+      if (divUsers.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:36px 14px;color:var(--text-muted);font-size:13px;">Belum ada karyawan terdaftar pada divisi <strong>' + divisionRole + '</strong>.</div>';
+        return;
+      }
+
+      var html = '<div style="margin-bottom: 10px;">';
+      html += '  <input type="text" id="historyEmployeeSearchInput" class="form-control" style="padding: 9px 12px; font-size: 12.5px;" placeholder="🔍 Cari nama karyawan ' + divisionRole + '..." oninput="renderFilteredDivisionDirectory(\'' + divisionRole + '\', this.value)">';
+      html += '</div>';
+      html += '<div id="divisionDirectoryCardsList"></div>';
+      container.innerHTML = html;
+
+      renderFilteredDivisionDirectory(divisionRole, '');
+    }, function() {
+      container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat daftar karyawan.</p>';
+    });
+  }
+
+  function renderFilteredDivisionDirectory(divisionRole, query) {
+    var listWrap = document.getElementById('divisionDirectoryCardsList');
+    if (!listWrap) return;
+
+    var q = (query || '').toLowerCase().trim();
+    var filtered = _cachedDivisionEmployees.filter(function(u) {
+      if (!q) return true;
+      return (u.nama && u.nama.toLowerCase().indexOf(q) !== -1) ||
+             (u.jabatan && u.jabatan.toLowerCase().indexOf(q) !== -1) ||
+             (u.idUser && u.idUser.toLowerCase().indexOf(q) !== -1);
+    });
+
+    if (filtered.length === 0) {
+      listWrap.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:12px;">Nama karyawan tidak ditemukan.</div>';
+      return;
+    }
+
+    var html = '<div class="division-dir-list">';
+    for (var i = 0; i < filtered.length; i++) {
+      var emp = filtered[i];
+      var initial = emp.nama ? emp.nama.charAt(0).toUpperCase() : '👤';
+      var isAktif = (emp.statusAkun === 'Aktif');
+      var safeNama = (emp.nama || '').replace(/'/g, "\\'");
+      html += '<div class="division-emp-card" onclick="selectEmployeeForHistory(\'' + emp.idUser + '\', \'' + safeNama + '\', \'' + divisionRole + '\')">';
+      html += '  <div class="division-emp-left">';
+      html += '    <div class="division-emp-avatar">' + initial + '</div>';
+      html += '    <div>';
+      html += '      <div class="division-emp-name">' + emp.nama + '</div>';
+      html += '      <div class="division-emp-sub">' + (emp.jabatan || divisionRole) + ' • <span style="color:' + (isAktif ? '#059669' : '#dc2626') + ';font-weight:700;">' + emp.statusAkun + '</span></div>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '  <div class="division-emp-arrow">Riwayat ➔</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    listWrap.innerHTML = html;
+  }
+
+  function selectEmployeeForHistory(userId, empNama, divisionRole) {
+    _selectedHistoryEmployee = { idUser: userId, nama: empNama, role: divisionRole };
+    var subtitle = document.getElementById('historyModalSubtitle');
+    if (subtitle) subtitle.innerText = 'Riwayat presensi: ' + empNama + ' (' + divisionRole + ')';
+
+    var container = document.getElementById('historyListContainer');
+    container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat presensi ' + empNama + '...</p>';
+
+    var reqPayload = {
+      page: 1,
+      limit: 100,
+      filterRole: divisionRole,
+      filterUserId: userId,
+      requestingRole: 'Super Admin',
+      filterDate: 'ALL'
+    };
+
+    callServer('getAttendanceMonitoring', reqPayload, function(res) {
+      var rawData = (res && res.data) ? res.data : [];
+      var empData = rawData.filter(function(item) {
+        return item.idUser === userId;
+      });
+      renderHistoryPresensi(empData, container, {
+        backRole: divisionRole,
+        empNama: empNama
+      });
+    }, function() {
+      container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat log presensi karyawan.</p>';
+    });
   }
 
   function loadUserHistory(roleFilter) {
@@ -1025,7 +1274,7 @@
     };
 
     callServer('getAttendanceMonitoring', reqPayload, function(res) {
-      renderHistoryPresensi(res.data, container);
+      renderHistoryPresensi(res.data, container, null);
     }, function() {
       container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat log presensi.</p>';
     });
@@ -1203,17 +1452,25 @@
     }
   }
 
-  function renderHistoryPresensi(items, container) {
+  function renderHistoryPresensi(items, container, navMeta) {
     AppState.cachedAttendanceData = items || [];
     var expBtns = document.getElementById('attendanceExportButtons');
     if (expBtns) expBtns.style.display = (items && items.length > 0) ? 'flex' : 'none';
 
+    var headerBannerHtml = '';
+    if (navMeta && navMeta.backRole) {
+      headerBannerHtml += '<div class="history-back-bar">';
+      headerBannerHtml += '  <button type="button" class="history-back-btn" onclick="filterHistoryByRole(\'' + navMeta.backRole + '\')">← Kembali ke Daftar ' + navMeta.backRole + '</button>';
+      headerBannerHtml += '  <span class="history-emp-selected-tag">' + navMeta.empNama + '</span>';
+      headerBannerHtml += '</div>';
+    }
+
     if (!items || items.length === 0) {
-      container.innerHTML = '<div style="text-align:center;padding:36px 14px;color:var(--text-muted);font-size:13px;">Belum ada catatan riwayat presensi.</div>';
+      container.innerHTML = headerBannerHtml + '<div style="text-align:center;padding:36px 14px;color:var(--text-muted);font-size:13px;">Belum ada catatan riwayat presensi untuk karyawan ini.</div>';
       return;
     }
 
-    var html = '<div class="att-feed-list">';
+    var html = headerBannerHtml + '<div class="att-feed-list">';
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var baseDate = it.waktuMasuk || it.waktuKeluar || '';
@@ -1314,7 +1571,8 @@
     var now = new Date();
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
     var dateStamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
-    var filename = 'Rekap_Presensi_PT_Petir_' + dateStamp + '.csv';
+    var empSuffix = _selectedHistoryEmployee ? ('_' + _selectedHistoryEmployee.nama.replace(/\s+/g, '_')) : '';
+    var filename = 'Rekap_Presensi_PT_Petir' + empSuffix + '_' + dateStamp + '.csv';
 
     var link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -1337,6 +1595,9 @@
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
     var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
                     pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+    var subjectTitle = _selectedHistoryEmployee
+      ? (' — ' + _selectedHistoryEmployee.nama + ' (' + _selectedHistoryEmployee.role + ')')
+      : '';
 
     var printHtml = '<!DOCTYPE html><html><head><meta charset="utf-8">';
     printHtml += '<title>Rekap Presensi - PT. Petir</title>';
@@ -1357,7 +1618,7 @@
     printHtml += '@media print { @page { size: landscape; margin: 15mm; } }';
     printHtml += '</style></head><body>';
     printHtml += '<div class="header">';
-    printHtml += '<h2>LAPORAN REKAP PRESENSI KARYAWAN</h2>';
+    printHtml += '<h2>LAPORAN REKAP PRESENSI KARYAWAN' + subjectTitle + '</h2>';
     printHtml += '<p><strong>PT. Petir - Sistem Presensi & Operasional Enterprise</strong></p>';
     printHtml += '<p>Dicetak pada: ' + printTime + ' | Dicetak Oleh: ' + (AppState.user ? AppState.user.nama + ' (' + AppState.user.role + ')' : 'Admin') + '</p>';
     printHtml += '</div>';
@@ -1890,5 +2151,182 @@
       }
       cont.innerHTML = html;
     });
+  }
+
+  /* --------------------------------------------------------------------------
+     7. REKAP & E-SLIP BULANAN (KEHADIRAN, IZIN, LEMBUR SPL & KLAIM SPJ)
+     -------------------------------------------------------------------------- */
+  var _cachedMonthlyRecapData = null;
+
+  function openMonthlyRecapModal() {
+    if (!AppState.user) return;
+    document.getElementById('monthlyRecapModal').classList.add('active');
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var mSel = document.getElementById('recapMonthSelect');
+    var ySel = document.getElementById('recapYearSelect');
+    if (mSel) mSel.value = pad(now.getMonth() + 1);
+    if (ySel) ySel.value = now.getFullYear().toString();
+
+    var adminRow = document.getElementById('recapAdminEmployeeFilterRow');
+    var empSel = document.getElementById('recapEmployeeSelect');
+
+    if (AppState.user.role === 'Super Admin') {
+      if (adminRow) adminRow.style.display = 'block';
+      if (empSel) {
+        empSel.innerHTML = '<option value="' + AppState.user.id + '">' + AppState.user.nama + ' (' + AppState.user.role + ')</option>';
+        callServer('getUsersList', null, function(res) {
+          var users = (res && res.data) ? res.data : [];
+          if (users.length > 0) {
+            var opts = '';
+            for (var i = 0; i < users.length; i++) {
+              opts += '<option value="' + users[i].idUser + '">' + users[i].nama + ' — ' + users[i].role + ' (' + users[i].jabatan + ')</option>';
+            }
+            empSel.innerHTML = opts;
+          }
+          loadMonthlyRecapReport();
+        });
+      }
+    } else {
+      if (adminRow) adminRow.style.display = 'none';
+      loadMonthlyRecapReport();
+    }
+  }
+
+  function loadMonthlyRecapReport() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('monthlyRecapContent');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Menghitung rekap bulanan dari database...</p>';
+
+    var monthVal = document.getElementById('recapMonthSelect').value;
+    var yearVal = document.getElementById('recapYearSelect').value;
+    var targetUserId = AppState.user.id;
+
+    if (AppState.user.role === 'Super Admin') {
+      var empSel = document.getElementById('recapEmployeeSelect');
+      if (empSel && empSel.value) targetUserId = empSel.value;
+    }
+
+    callServer('getMonthlyRecapReport', {
+      userId: targetUserId,
+      month: monthVal,
+      year: yearVal
+    }, function(res) {
+      if (!res || !res.success || !res.recap) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 24px;">' + (res ? res.message : 'Gagal memuat rekap bulanan.') + '</p>';
+        return;
+      }
+
+      var r = res.recap;
+      _cachedMonthlyRecapData = r;
+
+      var html = '<div class="eslip-banner-card">';
+      html += '  <div class="eslip-period-tag">E-SLIP REKAP OPERASIONAL • ' + r.periodeLabel + '</div>';
+      html += '  <div class="eslip-emp-title">' + r.nama + '</div>';
+      html += '  <div class="eslip-emp-meta">' + r.idUser + ' • ' + r.role + ' — ' + r.jabatan + '</div>';
+      html += '</div>';
+
+      html += '<div class="eslip-metrics-grid">';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Total Kehadiran</div>';
+      html += '    <div class="eslip-metric-val">' + r.hariHadir + ' Hari</div>';
+      html += '    <div class="eslip-metric-sub">Terlambat: ' + r.kaliTerlambat + 'x</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Izin / Cuti Disetujui</div>';
+      html += '    <div class="eslip-metric-val">' + r.hariIzin + ' Hari</div>';
+      html += '    <div class="eslip-metric-sub">Sisa Cuti: ' + r.sisaCuti + ' Hari</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Lembur SPL (Approved)</div>';
+      html += '    <div class="eslip-metric-val">' + r.totalJamLembur + ' Jam</div>';
+      html += '    <div class="eslip-metric-sub">' + r.jumlahSPL + ' Surat Lembur</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">SPJ Dinas (Approved)</div>';
+      html += '    <div class="eslip-metric-val">' + r.totalJarakSPJ + ' KM</div>';
+      html += '    <div class="eslip-metric-sub">' + r.jumlahSPJ + ' Perjalanan Dinas</div>';
+      html += '  </div>';
+      html += '</div>';
+
+      html += '<div class="eslip-claim-total-card">';
+      html += '  <div>';
+      html += '    <div style="font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase;">Total Pencairan Klaim SPJ (Approved)</div>';
+      html += '    <div style="font-size: 11px; color: #047857;">BBM, Tol, Parkir & Operasional Terverifikasi (' + r.jumlahKlaimApproved + ' Item)</div>';
+      html += '  </div>';
+      html += '  <div style="font-size: 20px; font-weight: 800; color: #064e3b;">Rp ' + Number(r.totalNominalKlaim || 0).toLocaleString('id-ID') + '</div>';
+      html += '</div>';
+
+      if (r.details && r.details.length > 0) {
+        html += '<div style="font-size: 12px; font-weight: 700; color: #0f172a; margin: 12px 0 6px 0;">Rincian Aktivitas Disetujui Bulan Ini:</div>';
+        for (var d = 0; d < r.details.length; d++) {
+          var det = r.details[d];
+          html += '<div class="list-item-card" style="padding: 9px 12px; margin-bottom: 6px;">';
+          html += '  <div style="display:flex;justify-content:space-between;align-items:center;">';
+          html += '    <strong style="font-size:12px;">' + det.judul + '</strong>';
+          html += '    <span class="pill pill-approved">' + det.nilai + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' + det.keterangan + '</div>';
+          html += '</div>';
+        }
+      }
+
+      cont.innerHTML = html;
+    });
+  }
+
+  function exportMonthlyRecapToPDF() {
+    var r = _cachedMonthlyRecapData;
+    if (!r) {
+      showToast('Data rekap bulanan belum dimuat.', 'error');
+      return;
+    }
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>E-Slip Rekap Bulanan - ' + r.nama + '</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 28px; color: #1e293b; }';
+    html += '.box { border: 2px solid #0d6b88; border-radius: 12px; padding: 20px; max-width: 720px; margin: 0 auto; }';
+    html += '.hdr { border-bottom: 2px solid #0d6b88; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }';
+    html += '.hdr h2 { margin: 0; color: #0d6b88; font-size: 18px; }';
+    html += '.meta { width: 100%; margin-bottom: 16px; font-size: 12px; }';
+    html += '.meta td { padding: 4px 0; }';
+    html += 'table.grid { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }';
+    html += 'table.grid th, table.grid td { border: 1px solid #cbd5e1; padding: 9px 12px; text-align: left; }';
+    html += 'table.grid th { background: #0d6b88; color: #ffffff; }';
+    html += '.total-row { background: #ecfdf5; font-weight: bold; color: #065f46; }';
+    html += '.ftr { margin-top: 24px; font-size: 11px; color: #64748b; text-align: right; }';
+    html += '</style></head><body><div class="box">';
+    html += '<div class="hdr"><div><h2>PT. PETIR — E-SLIP REKAP OPERASIONAL</h2><div style="font-size:12px;color:#64748b;">Periode: <strong>' + r.periodeLabel + '</strong></div></div><div style="font-size:22px;">⚡</div></div>';
+    html += '<table class="meta">';
+    html += '<tr><td width="140"><strong>Nama Karyawan</strong></td><td>: ' + r.nama + ' (' + r.idUser + ')</td></tr>';
+    html += '<tr><td><strong>Divisi / Jabatan</strong></td><td>: ' + r.role + ' — ' + r.jabatan + '</td></tr>';
+    html += '<tr><td><strong>Sisa Kuota Cuti</strong></td><td>: ' + r.sisaCuti + ' Hari</td></tr>';
+    html += '</table>';
+    html += '<table class="grid"><thead><tr><th>Komponen Operasional</th><th>Rincian</th><th>Hasil Terverifikasi</th></tr></thead><tbody>';
+    html += '<tr><td>Kehadiran Kerja</td><td>Keterlambatan: ' + r.kaliTerlambat + ' kali</td><td><strong>' + r.hariHadir + ' Hari Hadir</strong></td></tr>';
+    html += '<tr><td>Izin & Cuti</td><td>Status Disetujui (Approved)</td><td><strong>' + r.hariIzin + ' Hari</strong></td></tr>';
+    html += '<tr><td>Lembur Kerja (SPL)</td><td>' + r.jumlahSPL + ' Surat Lembur Disetujui</td><td><strong>' + r.totalJamLembur + ' Jam</strong></td></tr>';
+    html += '<tr><td>Perjalanan Dinas (SPJ)</td><td>' + r.jumlahSPJ + ' Perjalanan Dinas Disetujui</td><td><strong>' + r.totalJarakSPJ + ' KM</strong></td></tr>';
+    html += '<tr class="total-row"><td>Pencairan Klaim SPJ</td><td>' + r.jumlahKlaimApproved + ' Struk BBM/Tol/Operasional Approved</td><td>Rp ' + Number(r.totalNominalKlaim || 0).toLocaleString('id-ID') + '</td></tr>';
+    html += '</tbody></table>';
+    html += '<div class="ftr">Dicetak pada: ' + printTime + ' • Dokumen sah dihasilkan oleh Sistem HRIS PT. Petir</div>';
+    html += '</div></body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up diblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
   }
 </script>
