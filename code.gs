@@ -4,7 +4,8 @@
  * File: code.gs
  * Fungsi: Backend API, Evaluasi Shift Dinamis, Validasi 9 Jam, Maps Geocoding,
  *         Potong Cuti Otomatis, Validasi SPJ Klaim, Checkpoint,
- *         Kelola Titik Lokasi Kantor & Koreksi Presensi (Batas Kuota Role)
+ *         Kelola Titik Lokasi Kantor, Koreksi Presensi (Batas Kuota Role),
+ *         Manajemen Karyawan, Kelola Master Shift & Rekap E-Slip Bulanan
  * ============================================================================
  */
 
@@ -624,7 +625,7 @@ function getDashboardStats(userId, userRole) {
 }
 
 /**
- * 6. Riwayat Presensi Kalender dengan Proteksi Hak Akses (RBAC)
+ * 6. Riwayat Presensi Kalender dengan Proteksi Hak Akses (RBAC) & Filter per Karyawan
  */
 function getAttendanceMonitoring(payload) {
   try {
@@ -635,6 +636,9 @@ function getAttendanceMonitoring(payload) {
     var rows = sheet.getDataRange().getDisplayValues();
     var requestingRole = (payload && payload.requestingRole) ? payload.requestingRole : 'Super Admin';
     var filterRole = (payload && payload.filterRole) ? payload.filterRole : 'All';
+    var filterUserId = (payload && payload.filterUserId) ? payload.filterUserId : '';
+    var filterDate = (payload && payload.filterDate) ? payload.filterDate : 'ALL';
+    var filterDateIndo = (filterDate && filterDate !== 'ALL') ? convertIsoDateToIndo(filterDate) : '';
 
     if (requestingRole !== 'Super Admin') {
       filterRole = requestingRole;
@@ -642,22 +646,28 @@ function getAttendanceMonitoring(payload) {
 
     var list = [];
     for (var i = rows.length - 1; i >= 1; i--) {
+      var rUserId = rows[i][1];
       var rRole = rows[i][3];
-      if (filterRole === 'All' || rRole === filterRole) {
-        list.push({
-          idAbsensi: rows[i][0],
-          idUser: rows[i][1],
-          nama: rows[i][2],
-          role: rows[i][3],
-          waktuMasuk: rows[i][4],
-          waktuKeluar: rows[i][5],
-          fotoMasuk: rows[i][6],
-          fotoKeluar: rows[i][7],
-          lokasiWilayah: rows[i][10],
-          statusRadius: rows[i][11],
-          statusHadir: rows[i][12]
-        });
-      }
+      var rIn = rows[i][4] || '';
+      var rOut = rows[i][5] || '';
+
+      if (filterRole !== 'All' && rRole !== filterRole) continue;
+      if (filterUserId && rUserId !== filterUserId) continue;
+      if (filterDateIndo && rIn.indexOf(filterDateIndo) === -1 && rOut.indexOf(filterDateIndo) === -1) continue;
+
+      list.push({
+        idAbsensi: rows[i][0],
+        idUser: rUserId,
+        nama: rows[i][2],
+        role: rRole,
+        waktuMasuk: rIn,
+        waktuKeluar: rOut,
+        fotoMasuk: rows[i][6],
+        fotoKeluar: rows[i][7],
+        lokasiWilayah: rows[i][10],
+        statusRadius: rows[i][11],
+        statusHadir: rows[i][12]
+      });
     }
     return { success: true, data: list };
   } catch (err) {
@@ -871,7 +881,6 @@ function updateKoreksiAbsensiStatus(idKoreksi, status) {
           }
         }
 
-        // Jika disetujui, sinkronkan langsung ke sheet ABSENSI
         if (status === 'Approved' && currentStatus !== 'Approved' && sheetAbsensi) {
           var jamFormatted = (jamBaru.length === 5) ? (jamBaru + ':00') : jamBaru;
           var fullNewTimestamp = tanggalAbsen + ' ' + jamFormatted;
@@ -1563,7 +1572,7 @@ function updateSPJStatus(idSPJ, status) {
 }
 
 /**
- * 13. Manajemen Pengguna PT. Petir (Super Admin)
+ * 13. Manajemen Pengguna PT. Petir (Tambah, Edit, Reset Sandi & Status Akun)
  */
 function getUsersList(page, limit, search) {
   try {
@@ -1574,19 +1583,98 @@ function getUsersList(page, limit, search) {
     var rows = sheet.getDataRange().getDisplayValues();
     var list = [];
     for (var i = 1; i < rows.length; i++) {
-      list.push({
-        idUser: rows[i][0],
-        username: rows[i][1],
-        nama: rows[i][3],
-        role: rows[i][4],
-        jabatan: rows[i][5],
-        sisaCuti: rows[i][6],
-        statusAkun: rows[i][7]
-      });
+      if (rows[i][0]) {
+        list.push({
+          idUser: rows[i][0],
+          username: rows[i][1],
+          nama: rows[i][3],
+          role: rows[i][4],
+          jabatan: rows[i][5],
+          sisaCuti: rows[i][6],
+          statusAkun: rows[i][7]
+        });
+      }
     }
     return { success: true, data: list };
   } catch (err) {
     return { success: false, message: err.message, data: [] };
+  }
+}
+
+function saveUserEmployee(payload) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('USERS');
+    if (!sheet) return { success: false, message: 'Database USERS tidak ditemukan.' };
+
+    var editId = (payload.idUser || '').toString().trim();
+    var nama = (payload.nama || '').toString().trim();
+    var username = (payload.username || '').toString().trim();
+    var password = (payload.password || '').toString().trim();
+    var role = (payload.role || 'Staff').toString().trim();
+    var jabatan = (payload.jabatan || '').toString().trim();
+    var sisaCuti = Math.max(0, parseInt(payload.sisaCuti, 10) || 0);
+
+    if (!nama || !username || !role || !jabatan) {
+      return { success: false, message: 'Nama lengkap, username, divisi/role, dan jabatan wajib diisi.' };
+    }
+
+    var rows = sheet.getDataRange().getDisplayValues();
+    for (var c = 1; c < rows.length; c++) {
+      if (rows[c][1] && rows[c][1].toLowerCase() === username.toLowerCase()) {
+        if (!editId || rows[c][0] !== editId) {
+          return { success: false, message: 'Username "' + username + '" sudah digunakan oleh karyawan lain.' };
+        }
+      }
+    }
+
+    if (editId) {
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i][0] === editId) {
+          sheet.getRange(i + 1, 2).setValue(username);
+          sheet.getRange(i + 1, 4, 1, 4).setValues([[nama, role, jabatan, sisaCuti.toString()]]);
+          SpreadsheetApp.flush();
+          return { success: true, message: 'Data karyawan "' + nama + '" (' + editId + ') berhasil diperbarui!' };
+        }
+      }
+      return { success: false, message: 'ID Karyawan tidak ditemukan.' };
+    } else {
+      if (password.length < 6) {
+        return { success: false, message: 'Password awal minimal 6 karakter.' };
+      }
+      var newId = getNextSequentialId(sheet, 'USR-', 0);
+      sheet.appendRow([newId, username, password, nama, role, jabatan, sisaCuti.toString(), 'Aktif']);
+      SpreadsheetApp.flush();
+      return { success: true, message: 'Akun karyawan baru "' + nama + '" (' + newId + ') berhasil ditambahkan!' };
+    }
+  } catch (err) {
+    return { success: false, message: 'Gagal menyimpan data karyawan: ' + err.message };
+  }
+}
+
+function resetUserPassword(payload) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('USERS');
+    if (!sheet) return { success: false, message: 'Database USERS tidak ditemukan.' };
+
+    var idUser = (payload.idUser || '').toString().trim();
+    var newPwd = (payload.newPassword || '').toString().trim();
+    if (!idUser || newPwd.length < 6) {
+      return { success: false, message: 'Password baru minimal 6 karakter.' };
+    }
+
+    var rows = sheet.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === idUser) {
+        sheet.getRange(i + 1, 3).setValue(newPwd);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'Password untuk ' + rows[i][3] + ' berhasil direset!' };
+      }
+    }
+    return { success: false, message: 'Karyawan tidak ditemukan.' };
+  } catch (err) {
+    return { success: false, message: 'Gagal mereset password: ' + err.message };
   }
 }
 
@@ -1610,7 +1698,7 @@ function toggleUserStatus(idUser) {
 }
 
 /**
- * 14. Master Data Shift PT. Petir (Super Admin)
+ * 14. Master Data Shift PT. Petir (Tambah, Edit & Hapus Jadwal Shift)
  */
 function getShiftsList() {
   try {
@@ -1621,18 +1709,284 @@ function getShiftsList() {
     var rows = sheet.getDataRange().getDisplayValues();
     var list = [];
     for (var i = 1; i < rows.length; i++) {
-      list.push({
-        idShift: rows[i][0],
-        namaShift: rows[i][1],
-        roleTarget: rows[i][2],
-        jamMasuk: rows[i][3],
-        jamKeluar: rows[i][4],
-        toleransiMenit: rows[i][5]
-      });
+      if (rows[i][0]) {
+        list.push({
+          idShift: rows[i][0],
+          namaShift: rows[i][1],
+          roleTarget: rows[i][2],
+          jamMasuk: rows[i][3],
+          jamKeluar: rows[i][4],
+          toleransiMenit: rows[i][5]
+        });
+      }
     }
     return { success: true, data: list };
   } catch (err) {
     return { success: false, message: err.message, data: [] };
+  }
+}
+
+function saveShiftConfig(payload) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('SHIFTS');
+    if (!sheet) return { success: false, message: 'Sheet SHIFTS tidak ditemukan.' };
+
+    var editId = (payload.idShift || '').toString().trim();
+    var namaShift = (payload.namaShift || '').toString().trim();
+    var roleTarget = (payload.roleTarget || 'All').toString().trim();
+    var jamMasuk = (payload.jamMasuk || '').toString().trim();
+    var jamKeluar = (payload.jamKeluar || '').toString().trim();
+    var toleransi = Math.max(0, parseInt(payload.toleransiMenit, 10) || 0).toString();
+
+    if (!namaShift || !jamMasuk || !jamKeluar) {
+      return { success: false, message: 'Nama shift, jam masuk, dan jam keluar wajib diisi.' };
+    }
+
+    var jamInText = "'" + jamMasuk;
+    var jamOutText = "'" + jamKeluar;
+
+    if (editId) {
+      var rows = sheet.getDataRange().getDisplayValues();
+      for (var i = 1; i < rows.length; i++) {
+        if (rows[i][0] === editId) {
+          sheet.getRange(i + 1, 2, 1, 5).setValues([[namaShift, roleTarget, jamInText, jamOutText, toleransi]]);
+          SpreadsheetApp.flush();
+          return { success: true, message: 'Jadwal shift "' + namaShift + '" berhasil diperbarui!' };
+        }
+      }
+      return { success: false, message: 'ID Shift tidak ditemukan.' };
+    } else {
+      var rowsAll = sheet.getDataRange().getDisplayValues();
+      var count = 0;
+      for (var r = 1; r < rowsAll.length; r++) {
+        if (rowsAll[r][0] && rowsAll[r][0].indexOf('SHF-') === 0) count++;
+      }
+      var newId = 'SHF-' + ('000' + (count + 1)).slice(-3);
+      sheet.appendRow([newId, namaShift, roleTarget, jamInText, jamOutText, toleransi]);
+      SpreadsheetApp.flush();
+      return { success: true, message: 'Jadwal shift baru "' + namaShift + '" (' + newId + ') berhasil ditambahkan!' };
+    }
+  } catch (err) {
+    return { success: false, message: 'Gagal menyimpan jadwal shift: ' + err.message };
+  }
+}
+
+function deleteShiftConfig(idShift) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('SHIFTS');
+    if (!sheet) return { success: false, message: 'Sheet SHIFTS tidak ditemukan.' };
+
+    var rows = sheet.getDataRange().getDisplayValues();
+    if (rows.length <= 2) {
+      return { success: false, message: 'Minimal harus tersisa 1 jadwal shift aktif.' };
+    }
+
+    for (var i = 1; i < rows.length; i++) {
+      if (rows[i][0] === idShift) {
+        var delName = rows[i][1];
+        sheet.deleteRow(i + 1);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'Jadwal shift "' + delName + '" berhasil dihapus.' };
+      }
+    }
+    return { success: false, message: 'ID Shift tidak ditemukan.' };
+  } catch (err) {
+    return { success: false, message: 'Gagal menghapus shift: ' + err.message };
+  }
+}
+
+/**
+ * 15. Rekap & E-Slip Bulanan (Integrasi Kehadiran, Izin, Lembur SPL & Klaim SPJ)
+ */
+function isDateInMonthYear(dateStr, targetMonth, targetYear) {
+  if (!dateStr) return false;
+  var s = dateStr.toString().trim().split(' ')[0];
+  if (s.indexOf('/') !== -1) {
+    var p = s.split('/');
+    if (p.length === 3) {
+      return (('0' + p[1]).slice(-2) === targetMonth && p[2] === targetYear);
+    }
+  } else if (s.indexOf('-') !== -1) {
+    var p2 = s.split('-');
+    if (p2.length === 3) {
+      return (p2[0] === targetYear && ('0' + p2[1]).slice(-2) === targetMonth);
+    }
+  }
+  return false;
+}
+
+function getMonthlyRecapReport(payload) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var userId = (payload && payload.userId) ? payload.userId : '';
+    var month = (payload && payload.month) ? ('0' + payload.month).slice(-2) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'MM');
+    var year = (payload && payload.year) ? payload.year.toString() : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
+
+    var monthNames = {
+      '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+      '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+      '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+    };
+
+    var userProfile = {
+      idUser: userId,
+      nama: 'Karyawan',
+      role: 'Staff',
+      jabatan: 'Operasional',
+      sisaCuti: 12
+    };
+
+    var sheetUsers = ss.getSheetByName('USERS');
+    if (sheetUsers) {
+      var uRows = sheetUsers.getDataRange().getDisplayValues();
+      for (var u = 1; u < uRows.length; u++) {
+        if (uRows[u][0] === userId) {
+          userProfile.nama = uRows[u][3];
+          userProfile.role = uRows[u][4];
+          userProfile.jabatan = uRows[u][5];
+          userProfile.sisaCuti = parseInt(uRows[u][6], 10) || 0;
+          break;
+        }
+      }
+    }
+
+    // 1. Kehadiran & Keterlambatan (ABSENSI)
+    var hariHadir = 0;
+    var kaliTerlambat = 0;
+    var sheetAbsensi = ss.getSheetByName('ABSENSI');
+    if (sheetAbsensi) {
+      var aRows = sheetAbsensi.getDataRange().getDisplayValues();
+      for (var a = 1; a < aRows.length; a++) {
+        if (aRows[a][1] === userId) {
+          var baseTime = aRows[a][4] || aRows[a][5];
+          if (isDateInMonthYear(baseTime, month, year)) {
+            hariHadir++;
+            if (aRows[a][12] && aRows[a][12].indexOf('Terlambat') !== -1) {
+              kaliTerlambat++;
+            }
+          }
+        }
+      }
+    }
+
+    var details = [];
+
+    // 2. Izin & Cuti Disetujui (PERIZINAN)
+    var hariIzin = 0;
+    var sheetIzin = ss.getSheetByName('PERIZINAN');
+    if (sheetIzin) {
+      var iRows = sheetIzin.getDataRange().getDisplayValues();
+      for (var iz = 1; iz < iRows.length; iz++) {
+        if (iRows[iz][1] === userId && iRows[iz][7] === 'Approved') {
+          if (isDateInMonthYear(iRows[iz][4], month, year) || isDateInMonthYear(iRows[iz][5], month, year)) {
+            var dCount = calculateWorkingDays(iRows[iz][4], iRows[iz][5]);
+            hariIzin += dCount;
+            details.push({
+              judul: 'Izin / Cuti: ' + iRows[iz][3],
+              nilai: dCount + ' Hari',
+              keterangan: iRows[iz][4] + ' s/d ' + iRows[iz][5] + ' — ' + iRows[iz][6]
+            });
+          }
+        }
+      }
+    }
+
+    // 3. Lembur SPL Disetujui (LEMBUR)
+    var totalJamLembur = 0;
+    var jumlahSPL = 0;
+    var sheetLembur = ss.getSheetByName('LEMBUR');
+    if (sheetLembur) {
+      var lRows = sheetLembur.getDataRange().getDisplayValues();
+      for (var lm = 1; lm < lRows.length; lm++) {
+        if (lRows[lm][1] === userId && lRows[lm][8] === 'Approved') {
+          if (isDateInMonthYear(lRows[lm][3], month, year)) {
+            var jamVal = parseFloat(lRows[lm][6]) || 0;
+            totalJamLembur += jamVal;
+            jumlahSPL++;
+            details.push({
+              judul: 'Lembur SPL (' + lRows[lm][0] + ')',
+              nilai: jamVal + ' Jam',
+              keterangan: 'Tgl ' + lRows[lm][3] + ' (' + lRows[lm][4] + ' - ' + lRows[lm][5] + ') — ' + lRows[lm][7]
+            });
+          }
+        }
+      }
+    }
+
+    // 4. Perjalanan Dinas SPJ Disetujui (SPJ)
+    var totalJarakSPJ = 0;
+    var jumlahSPJ = 0;
+    var spjDateMap = {};
+    var sheetSPJ = ss.getSheetByName('SPJ');
+    if (sheetSPJ) {
+      var sRows = sheetSPJ.getDataRange().getDisplayValues();
+      for (var sp = 1; sp < sRows.length; sp++) {
+        spjDateMap[sRows[sp][0]] = sRows[sp][6];
+        if (sRows[sp][1] === userId && sRows[sp][8] === 'Approved') {
+          if (isDateInMonthYear(sRows[sp][6], month, year)) {
+            var kmVal = parseFloat(sRows[sp][5]) || 0;
+            totalJarakSPJ += kmVal;
+            jumlahSPJ++;
+            details.push({
+              judul: 'SPJ Dinas: ' + sRows[sp][3] + ' ➔ ' + sRows[sp][4],
+              nilai: kmVal + ' KM',
+              keterangan: 'Tgl ' + sRows[sp][6] + ' (' + sRows[sp][0] + ') — ' + sRows[sp][7]
+            });
+          }
+        }
+      }
+    }
+
+    // 5. Klaim Biaya SPJ Disetujui (KLAIM_SPJ)
+    var totalNominalKlaim = 0;
+    var jumlahKlaimApproved = 0;
+    var sheetKlaim = ss.getSheetByName('KLAIM_SPJ');
+    if (sheetKlaim) {
+      var kRows = sheetKlaim.getDataRange().getDisplayValues();
+      var compactPrefix = 'KLM-' + year + month;
+      for (var kl = 1; kl < kRows.length; kl++) {
+        if (kRows[kl][2] === userId && kRows[kl][8] === 'Approved') {
+          var idKlaimStr = kRows[kl][0] || '';
+          var linkedSpjDate = spjDateMap[kRows[kl][1]] || '';
+          if (idKlaimStr.indexOf(compactPrefix) === 0 || isDateInMonthYear(linkedSpjDate, month, year)) {
+            var nom = parseFloat(kRows[kl][5]) || 0;
+            totalNominalKlaim += nom;
+            jumlahKlaimApproved++;
+            details.push({
+              judul: 'Klaim SPJ: ' + kRows[kl][4],
+              nilai: 'Rp ' + nom.toLocaleString('id-ID'),
+              keterangan: 'Ref SPJ: ' + kRows[kl][1] + ' — ' + kRows[kl][7]
+            });
+          }
+        }
+      }
+    }
+
+    return {
+      success: true,
+      recap: {
+        periodeLabel: (monthNames[month] || month) + ' ' + year,
+        idUser: userProfile.idUser,
+        nama: userProfile.nama,
+        role: userProfile.role,
+        jabatan: userProfile.jabatan,
+        sisaCuti: userProfile.sisaCuti,
+        hariHadir: hariHadir,
+        kaliTerlambat: kaliTerlambat,
+        hariIzin: hariIzin,
+        totalJamLembur: Math.round(totalJamLembur * 10) / 10,
+        jumlahSPL: jumlahSPL,
+        totalJarakSPJ: totalJarakSPJ,
+        jumlahSPJ: jumlahSPJ,
+        totalNominalKlaim: totalNominalKlaim,
+        jumlahKlaimApproved: jumlahKlaimApproved,
+        details: details
+      }
+    };
+  } catch (err) {
+    return { success: false, message: 'Gagal menyusun rekap bulanan: ' + err.message };
   }
 }
 
