@@ -1,0 +1,341 @@
+<!-- ==========================================================================
+     MODUL MODALS (3/4): CUTI & IZIN, SPJ PERJALANAN DINAS & TITIK CHECKPOINT
+     File: modal_operasional.html
+     ========================================================================== -->
+
+<!-- MODAL 2: CUTI & IZIN -->
+<div class="modal-overlay" id="izinModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Pengajuan Izin & Cuti</h3>
+      <button class="close-modal-btn" onclick="closeModal('izinModal')">✕</button>
+    </div>
+
+    <form id="izinForm" onsubmit="event.preventDefault(); handleIzinSubmit();">
+      <div class="form-group">
+        <label>Jenis Pengajuan</label>
+        <select id="izinTipe" class="form-control" required>
+          <option value="Sakit">Sakit (Wajib Surat Dokter)</option>
+          <option value="Cuti">Cuti Tahunan</option>
+          <option value="Izin Khusus">Izin Khusus</option>
+        </select>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Tanggal Mulai</label>
+          <input type="date" id="izinMulai" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label>Tanggal Selesai</label>
+          <input type="date" id="izinSelesai" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Alasan / Keterangan Lengkap</label>
+        <textarea id="izinAlasan" class="form-control" rows="3" placeholder="Tuliskan alasan permohonan izin..." required></textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Unggah Dokumen Pendukung (Foto/PDF)</label>
+        <input type="file" id="izinFile" class="form-control" accept="image/*,.pdf">
+      </div>
+
+      <button type="submit" id="btnSubmitIzin" class="btn-submit">
+        <span>Kirim Pengajuan</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 3: SPJ PERJALANAN DINAS (> 150 KM) -->
+<div class="modal-overlay" id="spjModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>SPJ Perjalanan Dinas (> 150 KM)</h3>
+      <button class="close-modal-btn" onclick="closeModal('spjModal')">✕</button>
+    </div>
+
+    <form id="spjForm" onsubmit="event.preventDefault(); handleSPJSubmit();">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Kota Asal</label>
+          <input type="text" id="spjAsal" class="form-control" placeholder="Contoh: Jakarta" required>
+        </div>
+        <div class="form-group">
+          <label>Kota Tujuan</label>
+          <input type="text" id="spjTujuan" class="form-control" placeholder="Contoh: Bandung" required>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label>Estimasi Jarak (KM)</label>
+          <input type="number" id="spjJarak" class="form-control" min="150" placeholder="Minimal 150" required>
+        </div>
+        <div class="form-group">
+          <label>Tanggal Berangkat</label>
+          <input type="date" id="spjTanggal" class="form-control" required>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Keperluan / Perintah Tugas</label>
+        <textarea id="spjKeperluan" class="form-control" rows="3" placeholder="Uraikan tujuan tugas operasional..." required></textarea>
+      </div>
+
+      <button type="submit" id="btnSubmitSPJ" class="btn-submit">
+        <span>Daftarkan SPJ Dinas</span>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL 7: TITIK CHECKPOINT (PATROLI SECURITY & RUTE PERJALANAN DRIVER) -->
+<div class="modal-overlay" id="checkpointModal">
+  <div class="modal-sheet" style="max-width: 540px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Titik Checkpoint Lapangan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Jejak posisi GPS & pemetaan wilayah Google Maps otomatis</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('checkpointModal')">✕</button>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnCheckpointForm" onclick="switchCheckpointTab('form')">Catat Checkpoint</button>
+      <button type="button" class="tab-item" id="tabBtnCheckpointList" onclick="switchCheckpointTab('list')">Riwayat Checkpoint</button>
+    </div>
+
+    <div id="checkpointFormContainer">
+      <form id="checkpointForm" onsubmit="event.preventDefault(); handleCheckpointSubmit();">
+        <div class="form-group">
+          <label>Foto Bukti Lokasi / Pos Patroli</label>
+          <input type="file" id="checkpointFotoFile" class="form-control" accept="image/*" capture="environment" required>
+          <small style="font-size: 11px; color: var(--text-muted);">Ambil foto area sekitar / titik singgah saat ini</small>
+        </div>
+
+        <div class="form-group">
+          <label>Catatan Lokasi / Keterangan Tugas</label>
+          <textarea id="checkpointCatatan" class="form-control" rows="3" placeholder="Contoh: Patroli Pos Gerbang Utara / Singgah Rest Area KM 57 menuju Bandung..." required></textarea>
+        </div>
+
+        <button type="submit" id="btnSubmitCheckpoint" class="btn-submit" style="margin-top: 10px;">
+          <span>📍 Simpan Titik Checkpoint</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="checkpointListContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat checkpoint...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA MODALS (3/4): CUTI/IZIN, SPJ PERJALANAN DINAS & TITIK CHECKPOINT
+     ========================================================================== */
+
+  function openIzinModal() {
+    document.getElementById('izinModal').classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+  }
+
+  function openSPJModal() {
+    document.getElementById('spjModal').classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+  }
+
+  function handleIzinSubmit() {
+    var btn = document.getElementById('btnSubmitIzin');
+    var fileInput = document.getElementById('izinFile');
+    var file = fileInput.files[0];
+
+    var payload = {
+      userId: AppState.user.id,
+      nama: AppState.user.nama,
+      tipeIzin: document.getElementById('izinTipe').value,
+      tanggalMulai: document.getElementById('izinMulai').value,
+      tanggalSelesai: document.getElementById('izinSelesai').value,
+      alasan: document.getElementById('izinAlasan').value,
+      fileBase64: '',
+      fileName: ''
+    };
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengirim...</span>';
+
+    if (file) {
+      if (file.type && file.type.indexOf('image/') === 0 && typeof compressImageFileToBase64 === 'function') {
+        compressImageFileToBase64(file, 540, 0.68, function(compressedB64) {
+          payload.fileBase64 = compressedB64;
+          payload.fileName = file.name.replace(/\.[^.]+$/, '.jpg');
+          sendIzinToServer(payload, btn);
+        });
+      } else {
+        var reader = new FileReader();
+        reader.onload = function(evt) {
+          payload.fileBase64 = evt.target.result;
+          payload.fileName = file.name;
+          sendIzinToServer(payload, btn);
+        };
+        reader.readAsDataURL(file);
+      }
+    } else {
+      sendIzinToServer(payload, btn);
+    }
+  }
+
+  function sendIzinToServer(payload, btn) {
+    callServer('submitPerizinan', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Kirim Pengajuan</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('izinForm').reset();
+        closeModal('izinModal');
+      } else {
+        showToast(res ? res.message : 'Gagal mengirim pengajuan', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Kirim Pengajuan</span>';
+    });
+  }
+
+  function handleSPJSubmit() {
+    var jarak = parseFloat(document.getElementById('spjJarak').value);
+    if (jarak < 150) {
+      showToast('Validasi Gagal: Jarak dinas SPJ wajib minimal 150 KM!', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btnSubmitSPJ');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mendaftarkan...</span>';
+
+    var payload = {
+      userId: AppState.user.id,
+      nama: AppState.user.nama,
+      kotaAsal: document.getElementById('spjAsal').value,
+      kotaTujuan: document.getElementById('spjTujuan').value,
+      jarakKM: jarak,
+      tanggalJalan: document.getElementById('spjTanggal').value,
+      keperluan: document.getElementById('spjKeperluan').value
+    };
+
+    callServer('submitSPJ', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Daftarkan SPJ Dinas</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('spjForm').reset();
+        closeModal('spjModal');
+      } else {
+        showToast(res ? res.message : 'Gagal submit SPJ', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>Daftarkan SPJ Dinas</span>';
+    });
+  }
+
+  function openCheckpointModal() {
+    document.getElementById('checkpointModal').classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+    fetchGPSLocation();
+    switchCheckpointTab('form');
+  }
+
+  function switchCheckpointTab(tab) {
+    var formCont = document.getElementById('checkpointFormContainer');
+    var listCont = document.getElementById('checkpointListContainer');
+    var btnForm = document.getElementById('tabBtnCheckpointForm');
+    var btnList = document.getElementById('tabBtnCheckpointList');
+
+    if (tab === 'form') {
+      formCont.style.display = 'block';
+      listCont.style.display = 'none';
+      btnForm.classList.add('active');
+      btnList.classList.remove('active');
+    } else {
+      formCont.style.display = 'none';
+      listCont.style.display = 'block';
+      btnForm.classList.remove('active');
+      btnList.classList.add('active');
+      loadCheckpointList();
+    }
+  }
+
+  function handleCheckpointSubmit() {
+    var btn = document.getElementById('btnSubmitCheckpoint');
+    var fileInp = document.getElementById('checkpointFotoFile');
+    var file = fileInp.files && fileInp.files[0];
+
+    if (!file) {
+      showToast('Wajib mengambil foto bukti titik checkpoint!', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengunci Lokasi & Menyimpan...</span>';
+
+    compressImageFileToBase64(file, 540, 0.68, function(compressedB64) {
+      var payload = {
+        userId: AppState.user.id,
+        nama: AppState.user.nama,
+        role: AppState.user.role,
+        latitude: AppState.currentLat || 0,
+        longitude: AppState.currentLong || 0,
+        photoBase64: compressedB64,
+        catatan: document.getElementById('checkpointCatatan').value.trim()
+      };
+
+      callServer('submitCheckpoint', payload, function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📍 Simpan Titik Checkpoint</span>';
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          document.getElementById('checkpointForm').reset();
+          switchCheckpointTab('list');
+        } else {
+          showToast(res ? res.message : 'Gagal menyimpan checkpoint', 'error');
+        }
+      }, function() {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📍 Simpan Titik Checkpoint</span>';
+      });
+    });
+  }
+
+  function loadCheckpointList() {
+    var cont = document.getElementById('checkpointListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat checkpoint...</p>';
+
+    callServer('getCheckpointList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      var items = res.data || [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Belum ada catatan titik checkpoint.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.lokasiWilayah + '</strong>';
+        html += '    <span class="pill pill-approved">' + it.waktuCheck + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; margin: 4px 0;">' + it.catatan + '</div>';
+        if (it.fotoBukti && it.fotoBukti !== '-') {
+          html += '  <a href="' + it.fotoBukti + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Foto Bukti</a>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+</script>
