@@ -1,0 +1,877 @@
+<!-- ==========================================================================
+     MODUL MODALS (7/7): PENGUMUMAN PERUSAHAAN, JADWAL ROSTER SHIFT BULANAN
+                         & KPI PENILAIAN KINERJA BULANAN KARYAWAN
+     File: modal_hris_features.html
+     ========================================================================== -->
+
+<!-- ==========================================================================
+     MODAL A: PENGUMUMAN & PAPAN INFORMASI PERUSAHAAN (BROADCAST HRD)
+     ========================================================================== -->
+<div class="modal-overlay" id="announcementModal">
+  <div class="modal-sheet" style="max-width: 680px; max-height: 92vh;">
+    <div class="modal-header">
+      <div>
+        <h3 id="announcementModalTitle" style="font-size: 18px; font-weight: 800; color: #0f172a;">Papan Informasi Perusahaan</h3>
+        <p id="announcementModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pengumuman resmi & informasi operasional PT. Petir</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('announcementModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('announcementModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- FORM BROADCAST PENGUMUMAN (KHUSUS SUPER ADMIN) -->
+    <div id="announcementAdminFormCard" class="list-item-card" style="display: none; background: #eff6ff; border-color: #bfdbfe; margin-bottom: 16px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <strong id="annFormModeTitle" style="font-size: 13px; color: #1d4ed8;">📢 Buat Pengumuman / Broadcast Baru</strong>
+        <button type="button" id="btnCancelEditAnn" onclick="resetAnnouncementForm()" style="display: none; background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Batal Edit
+        </button>
+      </div>
+
+      <form id="announcementForm" onsubmit="event.preventDefault(); handleSaveAnnouncement();">
+        <input type="hidden" id="annEditId" value="">
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Judul Pengumuman</label>
+            <input type="text" id="annJudul" class="form-control" style="background: #fff;" placeholder="Contoh: Jadwal Libur & Briefing Shift" required>
+          </div>
+          <div class="form-group">
+            <label>Status Tampil</label>
+            <select id="annStatus" class="form-control" style="background: #fff;">
+              <option value="Aktif">Aktif (Tampil di Beranda)</option>
+              <option value="Nonaktif">Arsipkan (Nonaktif)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Isi Pesan / Pengumuman Lengkap</label>
+          <textarea id="annIsiPesan" class="form-control" style="background: #fff;" rows="3" placeholder="Tuliskan informasi penting untuk seluruh karyawan PT. Petir..." required></textarea>
+        </div>
+
+        <button type="submit" id="btnSaveAnnouncement" class="btn-submit">
+          <span>📢 Terbitkan Pengumuman</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- DAFTAR PENGUMUMAN -->
+    <div id="announcementListContainer" style="min-height: 180px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat papan pengumuman...</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     MODAL B: JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT SECURITY & OPERASIONAL)
+     ========================================================================== -->
+<div class="modal-overlay" id="rosterShiftModal">
+  <div class="modal-sheet" style="max-width: 900px; max-height: 92vh;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 id="rosterModalTitle" style="font-size: 18px; font-weight: 800; color: #0f172a;">Jadwal Roster Shift Bulanan</h3>
+        <p id="rosterModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pemetaan jadwal shift harian per bulan & sinkronisasi tukar shift</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-export-excel" id="btnExportRosterExcel" onclick="exportRosterToExcel()" style="display: none;">
+          <span>📥 Export Excel</span>
+        </button>
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('rosterShiftModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('rosterShiftModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Bulan, Tahun & Divisi -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Bulan</label>
+        <select id="rosterMonthSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyRosterView()">
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Tahun</label>
+        <select id="rosterYearSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyRosterView()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+      <div class="form-group" id="rosterAdminRoleFilterGroup" style="margin-bottom: 0; display: none;">
+        <label>Divisi / Role</label>
+        <select id="rosterRoleFilterSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyRosterView()">
+          <option value="Security">Security</option>
+          <option value="Driver">Driver</option>
+          <option value="Staff">Staff</option>
+          <option value="All">Semua Divisi</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Kontainer Kalender (Mode Karyawan) atau Matriks Edit (Mode Admin) -->
+    <div id="rosterContentContainer" style="padding-top: 14px; min-height: 260px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat jadwal roster shift...</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     MODAL C: KPI & PENILAIAN KINERJA BULANAN KARYAWAN
+     ========================================================================== -->
+<div class="modal-overlay" id="kpiEvaluationModal">
+  <div class="modal-sheet" style="max-width: 840px; max-height: 92vh;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 id="kpiModalTitle" style="font-size: 18px; font-weight: 800; color: #0f172a;">KPI & Penilaian Kinerja Bulanan</h3>
+        <p id="kpiModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kombinasi 50% kedisiplinan & operasional otomatis + 50% evaluasi atasan</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('kpiEvaluationModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('kpiEvaluationModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Bulan & Tahun -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Periode Bulan</label>
+        <select id="kpiMonthSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyKPIView()">
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Tahun</label>
+        <select id="kpiYearSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyKPIView()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- FORM PENILAIAN KPI ATASAN (KHUSUS SUPER ADMIN) -->
+    <div id="kpiAdminEvalFormCard" class="list-item-card" style="display: none; background: #f0fdfa; border-color: #99f6e4; margin-top: 12px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+        <strong id="kpiFormHeaderTitle" style="font-size: 13px; color: #0f766e;">⭐ Input Penilaian Kinerja Karyawan</strong>
+        <span id="kpiLiveScorePreview" class="pill pill-approved">Skor Akhir: --</span>
+      </div>
+
+      <form id="kpiEvalForm" onsubmit="event.preventDefault(); handleSaveKPIEvaluation();">
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>Pilih Karyawan</label>
+            <select id="kpiTargetUserSelect" class="form-control" style="background: #fff;" onchange="onSelectKPIEmployee()" required></select>
+          </div>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>Skor Otomatis Sistem (50%)</label>
+            <input type="number" id="kpiAutoScoreInput" class="form-control" style="background: #e2e8f0; font-weight: 800;" readonly>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>Skor Kualitas Kerja (0 - 100)</label>
+            <input type="number" id="kpiQualityInput" class="form-control" style="background: #fff;" min="0" max="100" value="85" oninput="recalcKPILivePreview()" required>
+          </div>
+          <div class="form-group" style="margin-bottom: 8px;">
+            <label>Skor Sikap & Tanggung Jawab (0 - 100)</label>
+            <input type="number" id="kpiAttitudeInput" class="form-control" style="background: #fff;" min="0" max="100" value="85" oninput="recalcKPILivePreview()" required>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label>Catatan Evaluasi & Rekomendasi Atasan</label>
+          <input type="text" id="kpiNotesInput" class="form-control" style="background: #fff;" placeholder="Contoh: Konsisten menjaga pos & responsif saat jadwal padat">
+        </div>
+
+        <button type="submit" id="btnSaveKPIEval" class="btn-submit">
+          <span>💾 Simpan Penilaian KPI Bulanan</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- KONTAINER HASIL / REKAP KPI -->
+    <div id="kpiContentContainer" style="padding-top: 14px; min-height: 220px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat laporan KPI...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA FRONTEND (7/7): PENGUMUMAN HRD, ROSTER SHIFT BULANAN & KPI KINERJA
+     ========================================================================== */
+
+  /* --------------------------------------------------------------------------
+     1. PENGUMUMAN & PAPAN INFORMASI PERUSAHAAN (BROADCAST HRD)
+     -------------------------------------------------------------------------- */
+  var _cachedAnnouncements = [];
+  var _announcementModalMode = 'employee';
+
+  function loadDashboardAnnouncements() {
+    var banner = document.getElementById('homeAnnouncementBanner');
+    if (!banner) return;
+
+    callServer('getAnnouncementsList', { includeInactive: false }, function(res) {
+      var list = (res && res.data) ? res.data : [];
+      _cachedAnnouncements = list;
+      if (list.length === 0) {
+        banner.style.display = 'none';
+        return;
+      }
+      var latest = list[0];
+      document.getElementById('homeAnnouncementTitle').innerText = latest.judul;
+      document.getElementById('homeAnnouncementBody').innerText = latest.isiPesan;
+      document.getElementById('homeAnnouncementDate').innerText = latest.tanggalPosting;
+      banner.style.display = 'block';
+    });
+  }
+
+  function openAnnouncementListModal() {
+    _announcementModalMode = 'employee';
+    var modalEl = document.getElementById('announcementModal');
+    modalEl.classList.remove('inline-desktop-mode');
+    if (modalEl.parentNode !== document.body) document.body.appendChild(modalEl);
+    modalEl.classList.add('active');
+    syncBodyModalScrollLock();
+
+    document.getElementById('announcementModalTitle').innerText = 'Papan Informasi Perusahaan';
+    document.getElementById('announcementModalSub').innerText = 'Pengumuman resmi & informasi operasional PT. Petir';
+    document.getElementById('announcementAdminFormCard').style.display = 'none';
+    loadAnnouncementModalData(false);
+  }
+
+  function openAnnouncementAdminModal() {
+    _announcementModalMode = 'admin';
+    openDesktopInlineAdminPanel('announcementModal', 'sidebarMenuPengumuman');
+    document.getElementById('announcementModalTitle').innerText = 'Broadcast Pengumuman HRD';
+    document.getElementById('announcementModalSub').innerText = 'Terbitkan pengumuman penting ke Beranda seluruh karyawan';
+    document.getElementById('announcementAdminFormCard').style.display = 'block';
+    resetAnnouncementForm();
+    loadAnnouncementModalData(true);
+  }
+
+  function resetAnnouncementForm() {
+    document.getElementById('annEditId').value = '';
+    document.getElementById('announcementForm').reset();
+    document.getElementById('annStatus').value = 'Aktif';
+    document.getElementById('annFormModeTitle').innerText = '📢 Buat Pengumuman / Broadcast Baru';
+    document.getElementById('btnSaveAnnouncement').innerHTML = '<span>📢 Terbitkan Pengumuman</span>';
+    document.getElementById('btnCancelEditAnn').style.display = 'none';
+  }
+
+  function loadAnnouncementModalData(includeInactive) {
+    var cont = document.getElementById('announcementListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat pengumuman...</p>';
+
+    callServer('getAnnouncementsList', { includeInactive: includeInactive }, function(res) {
+      var list = (res && res.data) ? res.data : [];
+      _cachedAnnouncements = list;
+      if (list.length === 0) {
+        cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada pengumuman yang diterbitkan.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var isAktif = (it.statusAktif === 'Aktif');
+        html += '<div class="list-item-card" style="' + (isAktif ? 'background:#ffffff;border-color:#bfdbfe;' : '') + '">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong style="font-size:13.5px;color:#0f172a;">📢 ' + it.judul + '</strong>';
+        html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + (_announcementModalMode === 'admin' ? it.statusAktif : it.tanggalPosting) + '</span>';
+        html += '  </div>';
+        if (_announcementModalMode === 'admin') {
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">Diposting: ' + it.tanggalPosting + ' (' + it.idPengumuman + ')</div>';
+        }
+        html += '  <div style="font-size:12.5px;color:#334155;line-height:1.5;">' + it.isiPesan + '</div>';
+
+        if (_announcementModalMode === 'admin') {
+          html += '  <div style="display:flex;gap:6px;margin-top:10px;">';
+          html += '    <button type="button" class="hris-tbl-btn edit" onclick="editAnnouncementItem(' + i + ')">✏️ Edit</button>';
+          html += '    <button type="button" class="hris-tbl-btn warn" onclick="toggleAnnouncementItem(\'' + it.idPengumuman + '\')">' + (isAktif ? 'Arsipkan' : 'Aktifkan') + '</button>';
+          html += '    <button type="button" class="hris-tbl-btn danger" onclick="deleteAnnouncementItem(\'' + it.idPengumuman + '\')">🗑️ Hapus</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function editAnnouncementItem(idx) {
+    var it = _cachedAnnouncements[idx];
+    if (!it) return;
+    document.getElementById('annEditId').value = it.idPengumuman;
+    document.getElementById('annJudul').value = it.judul;
+    document.getElementById('annIsiPesan').value = it.isiPesan;
+    document.getElementById('annStatus').value = it.statusAktif;
+    document.getElementById('annFormModeTitle').innerText = '✏️ Edit Pengumuman (' + it.idPengumuman + ')';
+    document.getElementById('btnSaveAnnouncement').innerHTML = '<span>💾 Simpan Perubahan</span>';
+    document.getElementById('btnCancelEditAnn').style.display = 'inline-block';
+    document.getElementById('annJudul').focus();
+  }
+
+  function handleSaveAnnouncement() {
+    var btn = document.getElementById('btnSaveAnnouncement');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menerbitkan...</span>';
+
+    var payload = {
+      idPengumuman: document.getElementById('annEditId').value.trim(),
+      judul: document.getElementById('annJudul').value.trim(),
+      isiPesan: document.getElementById('annIsiPesan').value.trim(),
+      statusAktif: document.getElementById('annStatus').value
+    };
+
+    callServer('saveAnnouncement', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>📢 Terbitkan Pengumuman</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        resetAnnouncementForm();
+        loadAnnouncementModalData(true);
+        loadDashboardAnnouncements();
+      } else {
+        showToast(res ? res.message : 'Gagal menyimpan pengumuman', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>📢 Terbitkan Pengumuman</span>';
+    });
+  }
+
+  function toggleAnnouncementItem(idPengumuman) {
+    callServer('toggleAnnouncementStatus', idPengumuman, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAnnouncementModalData(true);
+        loadDashboardAnnouncements();
+      }
+    });
+  }
+
+  function deleteAnnouncementItem(idPengumuman) {
+    callServer('deleteAnnouncement', idPengumuman, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAnnouncementModalData(true);
+        loadDashboardAnnouncements();
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     2. JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT SECURITY & OPERASIONAL)
+     -------------------------------------------------------------------------- */
+  var _rosterModalMode = 'employee';
+  var _cachedRosterResponse = null;
+  var _pendingRosterEdits = {};
+
+  function openRosterShiftModal(mode) {
+    if (!AppState.user) return;
+    _rosterModalMode = (mode === 'admin' && AppState.user.role === 'Super Admin') ? 'admin' : 'employee';
+    _pendingRosterEdits = {};
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    document.getElementById('rosterMonthSelect').value = pad(now.getMonth() + 1);
+    document.getElementById('rosterYearSelect').value = now.getFullYear().toString();
+
+    var roleGroup = document.getElementById('rosterAdminRoleFilterGroup');
+    var expBtn = document.getElementById('btnExportRosterExcel');
+
+    if (_rosterModalMode === 'admin') {
+      openDesktopInlineAdminPanel('rosterShiftModal', 'sidebarMenuRosterAdmin');
+      document.getElementById('rosterModalTitle').innerText = 'Kelola Roster Shift Bulanan';
+      document.getElementById('rosterModalSub').innerText = 'Atur jadwal shift harian per personel (otomatis terhubung ke absensi & tukar shift)';
+      if (roleGroup) roleGroup.style.display = 'block';
+      if (expBtn) expBtn.style.display = 'inline-flex';
+    } else {
+      var modalEl = document.getElementById('rosterShiftModal');
+      modalEl.classList.remove('inline-desktop-mode');
+      if (modalEl.parentNode !== document.body) document.body.appendChild(modalEl);
+      modalEl.classList.add('active');
+      syncBodyModalScrollLock();
+
+      document.getElementById('rosterModalTitle').innerText = 'Jadwal Shift Bulanan Saya';
+      document.getElementById('rosterModalSub').innerText = 'Kalender jadwal kerja & perubahan tukar shift bulanan Anda';
+      if (roleGroup) roleGroup.style.display = 'none';
+      if (expBtn) expBtn.style.display = 'none';
+    }
+
+    loadMonthlyRosterView();
+  }
+
+  function loadMonthlyRosterView() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('rosterContentContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat jadwal roster shift...</p>';
+
+    var mVal = document.getElementById('rosterMonthSelect').value;
+    var yVal = document.getElementById('rosterYearSelect').value;
+    var roleFilter = (_rosterModalMode === 'admin') ? document.getElementById('rosterRoleFilterSelect').value : 'All';
+    var targetUid = (_rosterModalMode === 'employee') ? AppState.user.id : '';
+
+    callServer('getMonthlyRosterData', {
+      month: mVal,
+      year: yVal,
+      filterRole: roleFilter,
+      userId: targetUid
+    }, function(res) {
+      if (!res || !res.success) {
+        cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--danger);padding:24px;">' + (res ? res.message : 'Gagal memuat roster shift.') + '</p>';
+        return;
+      }
+
+      _cachedRosterResponse = res;
+      if (_rosterModalMode === 'admin') {
+        renderAdminRosterMatrix(res);
+      } else {
+        renderEmployeeRosterCalendar(res);
+      }
+    });
+  }
+
+  function renderEmployeeRosterCalendar(res) {
+    var cont = document.getElementById('rosterContentContainer');
+    var mInt = parseInt(res.month, 10);
+    var yInt = parseInt(res.year, 10);
+    var daysInMonth = res.daysInMonth || 30;
+    var firstWeekday = new Date(yInt, mInt - 1, 1).getDay(); // 0 = Min
+    var userRoster = (res.rosterMap && res.rosterMap[AppState.user.id]) ? res.rosterMap[AppState.user.id] : {};
+
+    var now = new Date();
+    var isCurrentMonth = (now.getFullYear() === yInt && (now.getMonth() + 1) === mInt);
+    var todayDate = now.getDate();
+
+    var html = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:11px;">';
+    html += '  <span class="pill pill-approved">🔄 Tukar/Ganti Shift Approved</span>';
+    html += '  <span class="pill pill-pending">🏖️ Libur / Off Duty</span>';
+    html += '</div>';
+
+    html += '<div class="roster-calendar-grid">';
+    var wdNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    for (var w = 0; w < 7; w++) {
+      html += '<div class="roster-cal-weekday">' + wdNames[w] + '</div>';
+    }
+
+    for (var blank = 0; blank < firstWeekday; blank++) {
+      html += '<div></div>';
+    }
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      var entry = userRoster[d];
+      var isOff = entry && (entry.idShift === 'OFF' || (entry.namaShift && entry.namaShift.toLowerCase().indexOf('libur') !== -1));
+      var isSwapped = entry && entry.isSwapped;
+      var cls = 'roster-day-cell';
+      if (isCurrentMonth && d === todayDate) cls += ' today';
+      if (isOff) cls += ' off-day';
+      else if (isSwapped) cls += ' swapped';
+
+      var shiftLabel = entry ? entry.namaShift.replace(/^Security\s+/i, '') : 'Sesuai Master';
+      var timeLabel = (entry && entry.jamKerja && entry.jamKerja !== '-') ? entry.jamKerja : '';
+
+      html += '<div class="' + cls + '">';
+      html += '  <div class="roster-day-num">' + d + '</div>';
+      html += '  <div class="roster-shift-tag">' + shiftLabel + '</div>';
+      html += '  <div style="font-size:8.5px;color:#64748b;">' + timeLabel + '</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+
+    cont.innerHTML = html;
+  }
+
+  function renderAdminRosterMatrix(res) {
+    var cont = document.getElementById('rosterContentContainer');
+    var emps = res.employees || [];
+    var shifts = res.shifts || [];
+    var daysInMonth = res.daysInMonth || 30;
+    var rosterMap = res.rosterMap || {};
+
+    if (emps.length === 0) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada karyawan aktif pada divisi yang dipilih.</p>';
+      return;
+    }
+
+    var buildShiftOptions = function(selectedId) {
+      var opts = '<option value="OFF"' + ((!selectedId || selectedId === 'OFF') ? ' selected' : '') + '>OFF / Libur</option>';
+      for (var s = 0; s < shifts.length; s++) {
+        var sh = shifts[s];
+        var shortName = sh.namaShift.replace(/^Security\s+/i, '');
+        opts += '<option value="' + sh.idShift + '"' + (selectedId === sh.idShift ? ' selected' : '') + '>' + shortName + ' (' + sh.jamMasuk + ')</option>';
+      }
+      return opts;
+    };
+
+    var html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">';
+    html += '  <span style="font-size:12px;color:var(--text-muted);">Pilih shift pada setiap tanggal, lalu tekan tombol Simpan Roster di sebelah kanan:</span>';
+    html += '  <button type="button" id="btnSaveBulkRoster" class="btn-submit" style="width:auto;padding:9px 16px;font-size:12px;" onclick="saveAllPendingRosterChanges()">💾 Simpan Jadwal Roster</button>';
+    html += '</div>';
+
+    html += '<div class="hris-table-wrap" style="max-height:58vh;">';
+    html += '<table class="hris-excel-table">';
+    html += '<thead><tr>';
+    html += '  <th style="position:sticky;left:0;z-index:4;background:#f1f5f9;min-width:165px;">Nama Karyawan</th>';
+    for (var d = 1; d <= daysInMonth; d++) {
+      html += '<th style="text-align:center;min-width:110px;">Tgl ' + d + '</th>';
+    }
+    html += '</tr></thead><tbody>';
+
+    for (var i = 0; i < emps.length; i++) {
+      var emp = emps[i];
+      var empDays = rosterMap[emp.idUser] || {};
+      html += '<tr>';
+      html += '  <td style="position:sticky;left:0;z-index:2;background:#ffffff;border-right:1.5px solid #cbd5e1;">';
+      html += '    <strong>' + emp.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + emp.role + ' • ' + emp.jabatan + '</div>';
+      html += '  </td>';
+
+      for (var day = 1; day <= daysInMonth; day++) {
+        var cellData = empDays[day];
+        var curShiftId = cellData ? cellData.idShift : 'OFF';
+        html += '<td style="padding:5px 6px;">';
+        html += '  <select class="form-control" style="padding:5px 6px;font-size:11px;min-width:102px;" onchange="markRosterCellChanged(\'' + emp.idUser + '\', ' + day + ', this.value)">';
+        html +=      buildShiftOptions(curShiftId);
+        html += '  </select>';
+        html += '</td>';
+      }
+      html += '</tr>';
+    }
+
+    html += '</tbody></table></div>';
+    cont.innerHTML = html;
+  }
+
+  function markRosterCellChanged(idUser, day, idShift) {
+    _pendingRosterEdits[idUser + '_' + day] = {
+      idUser: idUser,
+      day: day,
+      idShift: idShift
+    };
+  }
+
+  function saveAllPendingRosterChanges() {
+    var keys = Object.keys(_pendingRosterEdits);
+    if (keys.length === 0) {
+      showToast('Belum ada perubahan jadwal shift yang dilakukan.', 'error');
+      return;
+    }
+
+    var entries = keys.map(function(k) { return _pendingRosterEdits[k]; });
+    var btn = document.getElementById('btnSaveBulkRoster');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan...</span>';
+    }
+
+    callServer('saveBulkRosterBatch', {
+      month: document.getElementById('rosterMonthSelect').value,
+      year: document.getElementById('rosterYearSelect').value,
+      entries: entries
+    }, function(res) {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>💾 Simpan Jadwal Roster</span>';
+      }
+      if (res && res.success) {
+        _pendingRosterEdits = {};
+        showToast(res.message, 'success');
+        loadMonthlyRosterView();
+      } else {
+        showToast(res ? res.message : 'Gagal menyimpan roster shift', 'error');
+      }
+    }, function() {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>💾 Simpan Jadwal Roster</span>';
+      }
+    });
+  }
+
+  function exportRosterToExcel() {
+    var res = _cachedRosterResponse;
+    if (!res || !res.employees || res.employees.length === 0) {
+      showToast('Data roster belum tersedia untuk diekspor.', 'error');
+      return;
+    }
+
+    var headers = ['ID_User', 'Nama_Karyawan', 'Divisi'];
+    for (var d = 1; d <= res.daysInMonth; d++) {
+      headers.push('Tgl_' + d);
+    }
+
+    var sheetData = [headers];
+    for (var i = 0; i < res.employees.length; i++) {
+      var emp = res.employees[i];
+      var row = [emp.idUser, emp.nama, emp.role];
+      var empDays = (res.rosterMap && res.rosterMap[emp.idUser]) ? res.rosterMap[emp.idUser] : {};
+      for (var day = 1; day <= res.daysInMonth; day++) {
+        row.push(empDays[day] ? empDays[day].namaShift : 'OFF / Libur');
+      }
+      sheetData.push(row);
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(sheetData);
+      XLSX.utils.book_append_sheet(wb, ws, 'Roster_' + res.month + '_' + res.year);
+      XLSX.writeFile(wb, 'Roster_Shift_PT_Petir_' + res.year + '_' + res.month + '.xlsx');
+      showToast('Jadwal Roster Shift berhasil diunduh (Excel)!', 'success');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     3. KPI & PENILAIAN KINERJA BULANAN KARYAWAN
+     -------------------------------------------------------------------------- */
+  var _kpiModalMode = 'employee';
+  var _cachedKPIRecords = [];
+
+  function openKPIEvaluationModal(mode) {
+    if (!AppState.user) return;
+    _kpiModalMode = (mode === 'admin' && AppState.user.role === 'Super Admin') ? 'admin' : 'employee';
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    document.getElementById('kpiMonthSelect').value = pad(now.getMonth() + 1);
+    document.getElementById('kpiYearSelect').value = now.getFullYear().toString();
+
+    var adminFormCard = document.getElementById('kpiAdminEvalFormCard');
+
+    if (_kpiModalMode === 'admin') {
+      openDesktopInlineAdminPanel('kpiEvaluationModal', 'sidebarMenuKPIAdmin');
+      document.getElementById('kpiModalTitle').innerText = 'KPI & Penilaian Kinerja Bulanan';
+      document.getElementById('kpiModalSub').innerText = 'Evaluasi kinerja karyawan (50% Otomatis Kehadiran/Ops + 50% Penilaian Atasan)';
+      if (adminFormCard) adminFormCard.style.display = 'block';
+    } else {
+      var modalEl = document.getElementById('kpiEvaluationModal');
+      modalEl.classList.remove('inline-desktop-mode');
+      if (modalEl.parentNode !== document.body) document.body.appendChild(modalEl);
+      modalEl.classList.add('active');
+      syncBodyModalScrollLock();
+
+      document.getElementById('kpiModalTitle').innerText = 'Rapor KPI & Kinerja Saya';
+      document.getElementById('kpiModalSub').innerText = 'Hasil evaluasi kinerja bulanan dan catatan penilaian atasan';
+      if (adminFormCard) adminFormCard.style.display = 'none';
+    }
+
+    loadMonthlyKPIView();
+  }
+
+  function loadMonthlyKPIView() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('kpiContentContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Menghitung skor KPI bulanan...</p>';
+
+    var mVal = document.getElementById('kpiMonthSelect').value;
+    var yVal = document.getElementById('kpiYearSelect').value;
+
+    callServer('getMonthlyKPIData', {
+      month: mVal,
+      year: yVal,
+      requestingRole: (_kpiModalMode === 'admin') ? 'Super Admin' : AppState.user.role,
+      userId: AppState.user.id
+    }, function(res) {
+      if (!res || !res.success) {
+        cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--danger);padding:24px;">' + (res ? res.message : 'Gagal memuat data KPI.') + '</p>';
+        return;
+      }
+
+      _cachedKPIRecords = res.records || [];
+      if (_kpiModalMode === 'admin') {
+        populateKPITargetDropdown();
+        renderAdminKPITable(res.periodeLabel);
+      } else {
+        renderEmployeeKPIScorecard(res.periodeLabel);
+      }
+    });
+  }
+
+  function populateKPITargetDropdown() {
+    var sel = document.getElementById('kpiTargetUserSelect');
+    if (!sel) return;
+    var opts = '';
+    for (var i = 0; i < _cachedKPIRecords.length; i++) {
+      var r = _cachedKPIRecords[i];
+      opts += '<option value="' + r.idUser + '">' + r.nama + ' — ' + r.role + ' (Auto: ' + r.skorOtomatis + ')</option>';
+    }
+    sel.innerHTML = opts;
+    onSelectKPIEmployee();
+  }
+
+  function onSelectKPIEmployee() {
+    var sel = document.getElementById('kpiTargetUserSelect');
+    if (!sel) return;
+    var uid = sel.value;
+    var rec = _cachedKPIRecords.filter(function(x) { return x.idUser === uid; })[0];
+    if (!rec) return;
+
+    document.getElementById('kpiAutoScoreInput').value = rec.skorOtomatis;
+    document.getElementById('kpiQualityInput').value = rec.isEvaluated ? rec.skorKualitas : 85;
+    document.getElementById('kpiAttitudeInput').value = rec.isEvaluated ? rec.skorSikap : 85;
+    document.getElementById('kpiNotesInput').value = (rec.catatanEvaluasi && rec.catatanEvaluasi !== '-') ? rec.catatanEvaluasi : '';
+    recalcKPILivePreview();
+  }
+
+  function recalcKPILivePreview() {
+    var autoS = parseFloat(document.getElementById('kpiAutoScoreInput').value) || 0;
+    var qualS = parseFloat(document.getElementById('kpiQualityInput').value) || 0;
+    var attS = parseFloat(document.getElementById('kpiAttitudeInput').value) || 0;
+    var finalS = Math.round(((autoS * 0.5) + (((qualS + attS) / 2) * 0.5)) * 10) / 10;
+
+    var pred = 'D - Perlu Pembinaan';
+    if (finalS >= 90) pred = 'A - Sangat Baik';
+    else if (finalS >= 78) pred = 'B - Baik';
+    else if (finalS >= 65) pred = 'C - Cukup';
+
+    var badge = document.getElementById('kpiLiveScorePreview');
+    if (badge) badge.innerText = 'Skor Akhir: ' + finalS + ' (' + pred + ')';
+  }
+
+  function handleSaveKPIEvaluation() {
+    var btn = document.getElementById('btnSaveKPIEval');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan KPI...</span>';
+
+    var payload = {
+      userId: document.getElementById('kpiTargetUserSelect').value,
+      month: document.getElementById('kpiMonthSelect').value,
+      year: document.getElementById('kpiYearSelect').value,
+      skorOtomatis: document.getElementById('kpiAutoScoreInput').value,
+      skorKualitas: document.getElementById('kpiQualityInput').value,
+      skorSikap: document.getElementById('kpiAttitudeInput').value,
+      catatanEvaluasi: document.getElementById('kpiNotesInput').value.trim(),
+      dinilaiOleh: AppState.user ? AppState.user.nama : 'Super Admin'
+    };
+
+    callServer('saveEmployeeKPIEvaluation', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Penilaian KPI Bulanan</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadMonthlyKPIView();
+      } else {
+        showToast(res ? res.message : 'Gagal menyimpan penilaian KPI', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Penilaian KPI Bulanan</span>';
+    });
+  }
+
+  function renderAdminKPITable(periodeLabel) {
+    var cont = document.getElementById('kpiContentContainer');
+    if (!cont) return;
+
+    var html = '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">Rekap Nilai KPI Karyawan — ' + periodeLabel + '</div>';
+    html += '<div class="hris-table-wrap">';
+    html += '<table class="hris-excel-table">';
+    html += '<thead><tr>';
+    html += '  <th>Karyawan</th><th>Divisi</th><th style="text-align:center;">Skor Sistem (50%)</th><th style="text-align:center;">Kualitas (25%)</th><th style="text-align:center;">Sikap (25%)</th><th style="text-align:center;">Nilai Akhir</th><th style="text-align:center;">Predikat</th><th>Aksi</th>';
+    html += '</tr></thead><tbody>';
+
+    for (var i = 0; i < _cachedKPIRecords.length; i++) {
+      var r = _cachedKPIRecords[i];
+      var badgeCls = r.isEvaluated ? (r.skorAkhir >= 78 ? 'pill-approved' : 'pill-pending') : 'pill-rejected';
+      html += '<tr>';
+      html += '  <td><strong>' + r.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">Hadir: ' + r.hariHadir + ' Hr • Telat: ' + r.kaliTerlambat + 'x</div></td>';
+      html += '  <td><span class="att-user-role-pill">' + r.role + '</span></td>';
+      html += '  <td style="text-align:center;font-weight:700;color:#0369a1;">' + r.skorOtomatis + '</td>';
+      html += '  <td style="text-align:center;">' + (r.isEvaluated ? r.skorKualitas : '-') + '</td>';
+      html += '  <td style="text-align:center;">' + (r.isEvaluated ? r.skorSikap : '-') + '</td>';
+      html += '  <td style="text-align:center;font-weight:800;color:#059669;">' + (r.isEvaluated ? r.skorAkhir : '-') + '</td>';
+      html += '  <td style="text-align:center;"><span class="pill ' + badgeCls + '">' + r.predikat + '</span></td>';
+      html += '  <td><button type="button" class="hris-tbl-btn edit" onclick="selectEmployeeForKPIEdit(\'' + r.idUser + '\')">✏️ Nilai</button></td>';
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    cont.innerHTML = html;
+  }
+
+  function selectEmployeeForKPIEdit(idUser) {
+    var sel = document.getElementById('kpiTargetUserSelect');
+    if (sel) {
+      sel.value = idUser;
+      onSelectKPIEmployee();
+      document.getElementById('kpiQualityInput').focus();
+    }
+  }
+
+  function renderEmployeeKPIScorecard(periodeLabel) {
+    var cont = document.getElementById('kpiContentContainer');
+    var rec = _cachedKPIRecords[0];
+    if (!rec) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Data KPI belum tersedia untuk periode ini.</p>';
+      return;
+    }
+
+    var finalDisplay = rec.isEvaluated ? rec.skorAkhir : rec.skorOtomatis;
+    var predDisplay = rec.isEvaluated ? rec.predikat : 'Estimasi Sistem (Menunggu Evaluasi Atasan)';
+
+    var html = '<div class="eslip-banner-card">';
+    html += '  <div class="eslip-period-tag">RAPOR KINERJA BULANAN (KPI) • ' + periodeLabel.toUpperCase() + '</div>';
+    html += '  <div class="eslip-emp-title">' + rec.nama + '</div>';
+    html += '  <div class="eslip-emp-meta">' + rec.role + ' — ' + rec.jabatan + '</div>';
+    html += '</div>';
+
+    html += '<div class="eslip-metrics-grid">';
+    html += '  <div class="eslip-metric-box" style="background:#eff6ff;border-color:#bfdbfe;">';
+    html += '    <div class="eslip-metric-label">Nilai Akhir KPI</div>';
+    html += '    <div class="eslip-metric-val" style="color:#1d4ed8;font-size:24px;">' + finalDisplay + ' / 100</div>';
+    html += '    <div class="eslip-metric-sub">' + predDisplay + '</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box">';
+    html += '    <div class="eslip-metric-label">Skor Kedisiplinan & Ops (50%)</div>';
+    html += '    <div class="eslip-metric-val">' + rec.skorOtomatis + '</div>';
+    html += '    <div class="eslip-metric-sub">Hadir ' + rec.hariHadir + ' Hr • Telat ' + rec.kaliTerlambat + 'x</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box">';
+    html += '    <div class="eslip-metric-label">Kualitas Kerja Atasan (25%)</div>';
+    html += '    <div class="eslip-metric-val">' + (rec.isEvaluated ? rec.skorKualitas : '-') + '</div>';
+    html += '    <div class="eslip-metric-sub">Evaluasi Tugas Lapangan</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box">';
+    html += '    <div class="eslip-metric-label">Sikap & Tanggung Jawab (25%)</div>';
+    html += '    <div class="eslip-metric-val">' + (rec.isEvaluated ? rec.skorSikap : '-') + '</div>';
+    html += '    <div class="eslip-metric-sub">Kerja Sama & Etika</div>';
+    html += '  </div>';
+    html += '</div>';
+
+    html += '<div class="list-item-card" style="background:#f8fafc;">';
+    html += '  <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">💬 Catatan Evaluasi Atasan:</div>';
+    html += '  <div style="font-size:13px;color:#0f172a;line-height:1.5;">' + (rec.catatanEvaluasi || 'Belum ada catatan evaluasi.') + '</div>';
+    html += '</div>';
+
+    cont.innerHTML = html;
+  }
+</script>
