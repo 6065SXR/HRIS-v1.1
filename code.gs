@@ -2,7 +2,7 @@
  * ============================================================================
  * SISTEM OPERASIONAL & PRESENSI KARYAWAN PT. PETIR
  * File: code.gs
- * Fungsi: Entry Point Web App, Autentikasi Login & Shared Helpers Lintas Modul
+ * Fungsi: Entry Point Web App, Autentikasi Login, Drive/Maps Cache & Shared Helpers
  * ============================================================================
  */
 
@@ -56,7 +56,7 @@ function normalizeCoordinate(val, isLongitude) {
 }
 
 /**
- * 1. Autentikasi Login Pengguna
+ * 1. Autentikasi Login Pengguna (Membawa Profil Lengkap & Penempatan Klien)
  */
 function loginUser(username, password) {
   try {
@@ -79,7 +79,15 @@ function loginUser(username, password) {
             nama: row[3],
             role: row[4],
             jabatan: row[5],
-            sisaCuti: parseInt(row[6], 10) || 0
+            sisaCuti: parseInt(row[6], 10) || 0,
+            noHp: (row[8] && row[8] !== '-') ? row[8] : '',
+            nikKtp: (row[9] && row[9] !== '-') ? row[9] : '',
+            npwp: (row[10] && row[10] !== '-') ? row[10] : '',
+            namaBank: (row[11] && row[11] !== '-') ? row[11] : '',
+            noRekening: (row[12] && row[12] !== '-') ? row[12] : '',
+            alamat: (row[13] && row[13] !== '-') ? row[13] : '',
+            kontakDarurat: (row[14] && row[14] !== '-') ? row[14] : '',
+            penempatanKlien: (row[15] && row[15] !== '-') ? row[15] : 'Internal PT. Petir'
           }
         };
       }
@@ -126,8 +134,7 @@ function convertIsoDateToIndo(isoDateStr) {
 }
 
 /**
- * Helper Pemetaan Wilayah Otomatis via Google Maps Reverse Geocoding
- * Menghasilkan format contoh: "(Roxy - Jakarta Barat)" atau "(Margadana - Tegal)"
+ * Helper Pemetaan Wilayah Otomatis via Google Maps Reverse Geocoding + CacheService
  */
 function getWilayahFromGoogleMaps(lat, long) {
   try {
@@ -136,6 +143,15 @@ function getWilayahFromGoogleMaps(lat, long) {
     if (isNaN(numLat) || isNaN(numLong) || (numLat === 0 && numLong === 0)) {
       return 'Lokasi Tidak Terdeteksi';
     }
+
+    // Cek cache wilayah berdasarkan grid ~110m (3 desimal) selama 6 jam
+    var cache = null;
+    var cacheKey = 'GEO_' + numLat.toFixed(3) + '_' + numLong.toFixed(3);
+    try {
+      cache = CacheService.getScriptCache();
+      var cachedArea = cache.get(cacheKey);
+      if (cachedArea) return cachedArea;
+    } catch (ce) {}
 
     var response = Maps.newGeocoder()
       .setLanguage('id')
@@ -179,42 +195,53 @@ function getWilayahFromGoogleMaps(lat, long) {
     areaName = areaName.replace(/^(Kecamatan|Kec\.|Kelurahan|Kel\.)\s+/i, '').trim();
     cityName = cityName.replace(/^(Kota Administrasi|Kota|Kabupaten|Kab\.)\s+/i, '').trim();
 
+    var finalWilayah = 'Lokasi Terdeteksi';
     if (areaName && cityName && areaName.toLowerCase() !== cityName.toLowerCase()) {
-      return '(' + areaName + ' - ' + cityName + ')';
+      finalWilayah = '(' + areaName + ' - ' + cityName + ')';
     } else if (cityName) {
-      return '(' + cityName + ')';
+      finalWilayah = '(' + cityName + ')';
     } else if (areaName) {
-      return '(' + areaName + ')';
-    }
-
-    if (response.results[0].formatted_address) {
+      finalWilayah = '(' + areaName + ')';
+    } else if (response.results[0].formatted_address) {
       var addrParts = response.results[0].formatted_address.split(',');
       if (addrParts.length >= 3) {
         var p1 = addrParts[1].replace(/^(Kec\.|Kecamatan|Kel\.|Kelurahan)\s+/i, '').trim();
         var p2 = addrParts[2].replace(/^(Kota|Kabupaten|Kab\.)\s+/i, '').replace(/[0-9]/g, '').trim();
-        if (p1 && p2) return '(' + p1 + ' - ' + p2 + ')';
+        if (p1 && p2) finalWilayah = '(' + p1 + ' - ' + p2 + ')';
       }
     }
 
-    return 'Lokasi Terdeteksi';
+    if (cache && finalWilayah !== 'Lokasi Tidak Terdeteksi') {
+      try {
+        cache.put(cacheKey, finalWilayah, 21600);
+      } catch (ce2) {}
+    }
+
+    return finalWilayah;
   } catch (err) {
     return 'Lokasi Tidak Terdeteksi';
   }
 }
 
 /**
- * HELPER UTILITIES: Sequential ID Generator, Haversine, Folder Drive
+ * HELPER UTILITIES: Sequential ID Generator, Haversine, Cached Folder & Fast Upload
  */
 function getNextSequentialId(sheet, prefix, colIdx) {
   var rows = sheet.getDataRange().getDisplayValues();
-  var count = 0;
+  var maxSeq = 0;
   for (var i = 1; i < rows.length; i++) {
-    var val = rows[i][colIdx];
+    var val = (rows[i][colIdx] || '').toString().trim();
     if (val && val.indexOf(prefix) === 0) {
-      count++;
+      var suffix = val.slice(prefix.length);
+      var parsedNum = parseInt(suffix, 10);
+      if (!isNaN(parsedNum) && parsedNum > maxSeq) {
+        maxSeq = parsedNum;
+      } else {
+        maxSeq++;
+      }
     }
   }
-  var nextNum = count + 1;
+  var nextNum = maxSeq + 1;
   var pad = ('0000' + nextNum).slice(-4);
   return prefix + pad;
 }
@@ -230,10 +257,45 @@ function haversineDistance(lat1, lon1, lat2, lon2) {
   return Math.round(R * c);
 }
 
+/**
+ * Ambil Folder Google Drive dengan Cache ID pada PropertiesService (Tanpa Scan Berulang)
+ */
 function getOrCreateFolder(folderName) {
-  var folders = DriveApp.getFoldersByName(folderName);
-  if (folders.hasNext()) {
-    return folders.next();
+  var props = PropertiesService.getScriptProperties();
+  var propKey = 'FOLDER_ID_' + folderName;
+  var cachedId = props.getProperty(propKey);
+
+  if (cachedId) {
+    try {
+      var cachedFolder = DriveApp.getFolderById(cachedId);
+      if (cachedFolder && !cachedFolder.isTrashed()) {
+        return cachedFolder;
+      }
+    } catch (e) {}
   }
-  return DriveApp.createFolder(folderName);
+
+  var folders = DriveApp.getFoldersByName(folderName);
+  var folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
+  try {
+    props.setProperty(propKey, folder.getId());
+  } catch (e2) {}
+  return folder;
+}
+
+/**
+ * Helper Upload Foto Base64 Cepat & Aman ke Google Drive
+ */
+function uploadBase64ImageFast(folderName, fileName, base64Str) {
+  try {
+    if (!base64Str || base64Str.indexOf('base64,') === -1) return '-';
+    var folder = getOrCreateFolder(folderName);
+    var base64Data = base64Str.split('base64,')[1];
+    var blob = Utilities.newBlob(Utilities.base64Decode(base64Data), 'image/jpeg', fileName);
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return file.getUrl();
+  } catch (err) {
+    Logger.log('Catatan upload foto (' + fileName + '): ' + err.message);
+    return '-';
+  }
 }
