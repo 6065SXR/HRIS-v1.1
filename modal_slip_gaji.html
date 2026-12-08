@@ -1,0 +1,1162 @@
+<!-- ==========================================================================
+     MODUL MODALS (5/5): E-SLIP GAJI KARYAWAN & INPUT/UPLOAD EXCEL PAYROLL HRD
+     File: modal_slip_gaji.html
+     ========================================================================== -->
+
+<style>
+  /* Hilangkan panah scroll/spinner (▲▼) pada input angka komponen gaji */
+  #singlePayslipForm input[type="number"]::-webkit-outer-spin-button,
+  #singlePayslipForm input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  #singlePayslipForm input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+</style>
+
+<div class="modal-overlay" id="slipGajiModal">
+  <div class="modal-sheet" style="max-width: 780px; max-height: 92vh;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">E-Slip Gaji Karyawan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Rincian penghasilan bulanan, tunjangan, potongan & cetak PDF resmi</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-export-pdf" id="btnPrintSlipGajiPDF" onclick="exportPayslipToPDF()" style="display: none;" title="Unduh / Cetak Slip Gaji PDF">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+          <span>Cetak PDF</span>
+        </button>
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('slipGajiModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('slipGajiModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- TAB SWITCHER (HANYA TAMPIL UNTUK SUPER ADMIN / HRD) -->
+    <div class="tab-bar" id="slipGajiAdminTopTabs" style="display: none; margin-top: 10px;">
+      <button type="button" class="tab-item active" id="tabBtnSlipEmployeeView" onclick="switchSlipGajiMode('employee')">📄 Slip Gaji Karyawan</button>
+      <button type="button" class="tab-item" id="tabBtnSlipAdminManage" onclick="switchSlipGajiMode('admin')">💼 Input & Upload Excel Payroll (HRD)</button>
+    </div>
+
+    <!-- ======================================================================
+         MODE 1: TAMPILAN E-SLIP GAJI KARYAWAN (SEMUA ROLE)
+         ====================================================================== -->
+    <div id="slipGajiEmployeeSection">
+      <!-- Filter Periode Bulan & Tahun -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label>Bulan Gaji</label>
+          <select id="slipMonthSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadEmployeePayslipData()">
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label>Tahun</label>
+          <select id="slipYearSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadEmployeePayslipData()">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Filter Pilih Karyawan Khusus Super Admin saat Pratinjau Slip -->
+      <div id="slipAdminPreviewUserRow" style="display: none; padding-top: 10px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label>Lihat E-Slip Karyawan (Pratinjau Super Admin / HRD)</label>
+          <select id="slipPreviewUserSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadEmployeePayslipData()"></select>
+        </div>
+      </div>
+
+      <!-- Kontainer Hasil E-Slip Gaji -->
+      <div id="slipGajiResultContainer" style="padding-top: 14px; min-height: 240px;">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat E-Slip Gaji...</p>
+      </div>
+    </div>
+
+    <!-- ======================================================================
+         MODE 2: KELOLA & UPLOAD EXCEL PAYROLL (KHUSUS SUPER ADMIN / HRD)
+         ====================================================================== -->
+    <div id="slipGajiAdminSection" style="display: none; padding-top: 8px;">
+      <!-- Pilih Periode Payroll yang Dikelola -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="color: #0369a1;">Periode Bulan Payroll</label>
+          <select id="payrollAdminMonthSelect" class="form-control" style="padding: 8px 10px; font-size: 13px; background: #fff;" onchange="loadPayrollAdminWorkspace()">
+            <option value="01">Januari</option>
+            <option value="02">Februari</option>
+            <option value="03">Maret</option>
+            <option value="04">April</option>
+            <option value="05">Mei</option>
+            <option value="06">Juni</option>
+            <option value="07">Juli</option>
+            <option value="08">Agustus</option>
+            <option value="09">September</option>
+            <option value="10">Oktober</option>
+            <option value="11">November</option>
+            <option value="12">Desember</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label style="color: #0369a1;">Tahun Payroll</label>
+          <select id="payrollAdminYearSelect" class="form-control" style="padding: 8px 10px; font-size: 13px; background: #fff;" onchange="loadPayrollAdminWorkspace()">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Sub-Tab: Upload File Excel vs Input Manual Satuan -->
+      <div class="tab-bar" style="background: #f1f5f9;">
+        <button type="button" class="tab-item active" id="subTabBtnExcelUpload" onclick="switchPayrollInputSubTab('excel')">📤 Upload File Excel (.xlsx / .csv)</button>
+        <button type="button" class="tab-item" id="subTabBtnManualInput" onclick="switchPayrollInputSubTab('manual')">✍️ Input / Edit Satuan</button>
+      </div>
+
+      <!-- SUB-TAB A: UPLOAD EXCEL PAYROLL MASSAL -->
+      <div id="payrollSubTabExcel">
+        <div class="list-item-card" style="background: #f8fafc; border-color: #cbd5e1;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
+            <div>
+              <strong style="font-size: 13px; color: #0f172a;">Langkah 1: Unduh Template Excel Siap Isi</strong>
+              <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Otomatis berisi daftar karyawan aktif & klaim SPJ disetujui bulan terpilih</p>
+            </div>
+            <button type="button" class="btn-export-excel" style="padding: 8px 14px; font-size: 12px;" onclick="downloadPayrollExcelTemplate()">
+              <span>📥 Unduh Template Excel</span>
+            </button>
+          </div>
+
+          <div style="border-top: 1px dashed #cbd5e1; padding-top: 10px; margin-top: 8px;">
+            <strong style="font-size: 13px; color: #0f172a; display: block; margin-bottom: 6px;">Langkah 2: Unggah File Excel (.xlsx / .xls / .csv)</strong>
+            <input type="file" id="payrollExcelFileInput" class="form-control" accept=".xlsx,.xls,.csv" onchange="handlePayrollExcelFileSelected(event)">
+            <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">
+              Kolom <code>Potongan_PPh21</code>, <code>Potongan_BPJS_Kes</code>, dan <code>Potongan_BPJS_TK</code> jika dikosongkan / 0 pada Excel akan <strong>otomatis dihitung dari Gaji Pokok sesuai UU RI</strong> saat diunggah.
+            </small>
+          </div>
+        </div>
+
+        <!-- Area Pratinjau Hasil Baca File Excel -->
+        <div id="payrollExcelPreviewContainer" style="display: none; margin-top: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+            <strong id="payrollExcelPreviewTitle" style="font-size: 13px; color: #0d6b88;">Pratinjau Data Excel</strong>
+            <select id="payrollBulkStatusSelect" class="form-control" style="width: auto; padding: 6px 10px; font-size: 12px;">
+              <option value="Published">Status: Terbitkan Langsung (Published)</option>
+              <option value="Draft">Status: Simpan sebagai Draft</option>
+            </select>
+          </div>
+
+          <div id="payrollExcelPreviewTableWrap"></div>
+
+          <button type="button" id="btnConfirmBulkImport" class="btn-submit" style="margin-top: 10px;" onclick="submitBulkExcelPayroll()">
+            <span>💾 Simpan & Terbitkan Seluruh Slip Gaji</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-TAB B: INPUT / EDIT SATUAN -->
+      <div id="payrollSubTabManual" style="display: none;">
+        <form id="singlePayslipForm" onsubmit="event.preventDefault(); handleSaveSinglePayslip();" class="list-item-card" style="background: #f0fdfa; border-color: #99f6e4;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+            <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 200px;">
+              <label>Pilih Karyawan</label>
+              <select id="singleSlipUserId" class="form-control" style="background: #fff;" required></select>
+            </div>
+            <button type="button" class="btn-export-excel" style="margin-top: 18px; padding: 9px 12px;" onclick="autoFillOperationalToPayslip()">
+              <span>⚡ Tarik Lembur SPL & Klaim SPJ</span>
+            </button>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <!-- KOLOM KIRI: PENERIMAAN -->
+            <div style="background: #ffffff; border: 1px solid #d1fae5; border-radius: 10px; padding: 10px;">
+              <div style="font-size: 12px; font-weight: 800; color: #059669; margin-bottom: 8px;">➕ KOMPONEN PENERIMAAN (Rp)</div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Gaji Pokok</label>
+                <input type="number" id="inpGajiPokok" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="onPayrollGajiPokokChanged()" required>
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Tunjangan Jabatan</label>
+                <input type="number" id="inpTunjJabatan" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Tunjangan Makan & Transport</label>
+                <input type="number" id="inpTunjOps" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Upah Lembur (SPL)</label>
+                <input type="number" id="inpUpahLembur" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Reimburse / Klaim SPJ</label>
+                <input type="number" id="inpReimburseSPJ" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Bonus / Insentif / THR</label>
+                <input type="number" id="inpBonusLain" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+            </div>
+
+            <!-- KOLOM KANAN: POTONGAN -->
+            <div style="background: #ffffff; border: 1px solid #fee2e2; border-radius: 10px; padding: 10px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px;">
+                <span style="font-size: 12px; font-weight: 800; color: #dc2626;">➖ KOMPONEN POTONGAN (Rp)</span>
+                <button type="button" onclick="applyAutoDeductionsToManualForm(true)" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 7px; font-size: 10px; font-weight: 700; cursor: pointer;" title="Hitung ulang PPh 21 & BPJS dari Gaji Pokok sesuai UU RI">
+                  ↻ Hitung UU
+                </button>
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Potongan PPh 21 <span style="font-size: 10px; color: #0284c7; font-weight: 700;">(Auto dari Gaji Pokok)</span></label>
+                <input type="number" id="inpPotPPh21" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>BPJS Kesehatan <span style="font-size: 10px; color: #0284c7; font-weight: 700;">(Auto 1% Gaji Pokok)</span></label>
+                <input type="number" id="inpPotBPJSKes" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>BPJS Ketenagakerjaan (JHT/JP) <span style="font-size: 10px; color: #0284c7; font-weight: 700;">(Auto JHT 2% + JP 1%)</span></label>
+                <input type="number" id="inpPotBPJSTK" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Potongan Keterlambatan / Alpa</label>
+                <input type="number" id="inpPotTelat" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 8px;">
+                <label>Kasbon / Potongan Lain-lain</label>
+                <input type="number" id="inpPotLain" class="form-control" min="0" value="" placeholder="0" onfocus="this.select()" oninput="recalcSingleSlipPreview()">
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Status Penerbitan Slip</label>
+                <select id="inpStatusSlip" class="form-control">
+                  <option value="Published">Terbitkan ke Karyawan (Published)</option>
+                  <option value="Draft">Simpan Sementara (Draft)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>Catatan HRD / Finance (Opsional)</label>
+            <input type="text" id="inpCatatanHRD" class="form-control" style="background: #fff;" placeholder="Contoh: Transfer via BCA Payroll tgl 25">
+          </div>
+
+          <div style="background: #074e64; color: #fff; border-radius: 10px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span style="font-size: 12px; font-weight: 700;">Estimasi Take Home Pay:</span>
+            <strong id="singleSlipLiveTHP" style="font-size: 16px; color: #00ffaa;">Rp 0</strong>
+          </div>
+
+          <button type="submit" id="btnSaveSingleSlip" class="btn-submit">
+            <span>💾 Simpan Slip Gaji Karyawan</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- DAFTAR SLIP GAJI TERINPUT PADA PERIODE INI -->
+      <div style="margin-top: 16px;">
+        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">Daftar Slip Gaji Terinput Periode Terpilih</div>
+        <div id="payrollAdminExistingListContainer">
+          <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px;">Memuat daftar slip gaji...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA MODUL E-SLIP GAJI KARYAWAN & UPLOAD EXCEL PAYROLL HRD
+     ========================================================================== */
+  var _cachedEmployeePayslip = null;
+  var _cachedPayrollTemplateEmps = [];
+  var _cachedPayrollPeriodSlips = [];
+  var _parsedExcelBulkRows = [];
+
+  /**
+   * Inisialisasi Perlindungan Anti-Scroll & Navigasi Tombol Enter Antar-Kolom
+   * pada Form Input / Edit Satuan Payroll
+   */
+  function initPayrollManualFormKeyboardAndScroll() {
+    var fieldOrder = [
+      'inpGajiPokok',
+      'inpTunjJabatan',
+      'inpTunjOps',
+      'inpUpahLembur',
+      'inpReimburseSPJ',
+      'inpBonusLain',
+      'inpPotPPh21',
+      'inpPotBPJSKes',
+      'inpPotBPJSTK',
+      'inpPotTelat',
+      'inpPotLain',
+      'inpStatusSlip',
+      'inpCatatanHRD'
+    ];
+
+    for (var i = 0; i < fieldOrder.length; i++) {
+      (function(idx) {
+        var el = document.getElementById(fieldOrder[idx]);
+        if (!el || el.dataset.payrollNavBound === '1') return;
+        el.dataset.payrollNavBound = '1';
+
+        // Cegah perubahan angka akibat mouse wheel / scroll pada kolom nominal
+        if (el.type === 'number') {
+          el.addEventListener('wheel', function(e) {
+            e.preventDefault();
+          }, { passive: false });
+        }
+
+        // Fungsikan tombol Enter pada keyboard untuk pindah ke kolom selanjutnya
+        el.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (idx + 1 < fieldOrder.length) {
+              var nextEl = document.getElementById(fieldOrder[idx + 1]);
+              if (nextEl) {
+                nextEl.focus();
+                if (typeof nextEl.select === 'function') nextEl.select();
+              }
+            } else {
+              var saveBtn = document.getElementById('btnSaveSingleSlip');
+              if (saveBtn) saveBtn.focus();
+            }
+          }
+        });
+      })(i);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPayrollManualFormKeyboardAndScroll);
+  } else {
+    initPayrollManualFormKeyboardAndScroll();
+  }
+
+  /**
+   * Kalkulasi Otomatis Potongan Karyawan Murni dari Gaji Pokok Sesuai UU RI:
+   * 1. BPJS Kesehatan (Perpres No. 64/2020): 1% dari Gaji Pokok, batas atas Rp 12.000.000
+   * 2. BPJS Ketenagakerjaan (PP No. 46/2015 & PP No. 45/2015):
+   *    - JHT porsi pekerja: 2% dari Gaji Pokok
+   *    - JP porsi pekerja: 1% dari Gaji Pokok, batas atas Rp 10.547.400
+   * 3. PPh Pasal 21 Bulanan (TER Kategori A - PP No. 58/2023 & PMK No. 168/2023) dari Gaji Pokok
+   */
+  function computeIndonesiaPayrollDeductionsClient(gajiPokok) {
+    var gp = Math.max(0, Number(gajiPokok) || 0);
+
+    // 1. BPJS Kesehatan (1% dari Gaji Pokok, maksimal dasar Rp 12.000.000)
+    var dasarBpjsKes = Math.min(gp, 12000000);
+    var bpjsKes = Math.round(dasarBpjsKes * 0.01);
+
+    // 2. BPJS Ketenagakerjaan (JHT 2% + JP 1% dengan batas atas upah JP Rp 10.547.400)
+    var jhtPekerja = Math.round(gp * 0.02);
+    var dasarJp = Math.min(gp, 10547400);
+    var jpPekerja = Math.round(dasarJp * 0.01);
+    var bpjsTK = jhtPekerja + jpPekerja;
+
+    // 3. PPh Pasal 21 Bulanan (Tarif Efektif Rata-rata / TER Kategori A - PP 58/2023)
+    var terBracketsA = [
+      { max: 5400000, rate: 0 },
+      { max: 5650000, rate: 0.0025 },
+      { max: 5950000, rate: 0.005 },
+      { max: 6300000, rate: 0.0075 },
+      { max: 6750000, rate: 0.01 },
+      { max: 7500000, rate: 0.0125 },
+      { max: 8550000, rate: 0.015 },
+      { max: 9650000, rate: 0.0175 },
+      { max: 10050000, rate: 0.02 },
+      { max: 10350000, rate: 0.0225 },
+      { max: 10700000, rate: 0.025 },
+      { max: 11050000, rate: 0.03 },
+      { max: 11600000, rate: 0.035 },
+      { max: 12500000, rate: 0.04 },
+      { max: 13750000, rate: 0.05 },
+      { max: 15100000, rate: 0.06 },
+      { max: 16950000, rate: 0.07 },
+      { max: 19750000, rate: 0.08 },
+      { max: 24150000, rate: 0.09 },
+      { max: 26450000, rate: 0.10 },
+      { max: 28000000, rate: 0.11 },
+      { max: 30050000, rate: 0.12 },
+      { max: 32400000, rate: 0.13 },
+      { max: 35400000, rate: 0.14 },
+      { max: 39100000, rate: 0.15 },
+      { max: 43850000, rate: 0.16 },
+      { max: 47800000, rate: 0.17 },
+      { max: 51400000, rate: 0.18 },
+      { max: 56300000, rate: 0.19 },
+      { max: 62200000, rate: 0.20 },
+      { max: 68600000, rate: 0.21 },
+      { max: 77500000, rate: 0.22 },
+      { max: 89000000, rate: 0.23 },
+      { max: 103000000, rate: 0.24 },
+      { max: 125000000, rate: 0.25 },
+      { max: 157000000, rate: 0.26 },
+      { max: 206000000, rate: 0.27 },
+      { max: 337000000, rate: 0.28 },
+      { max: 454000000, rate: 0.29 },
+      { max: 550000000, rate: 0.30 },
+      { max: 695000000, rate: 0.31 },
+      { max: 910000000, rate: 0.32 },
+      { max: 1400000000, rate: 0.33 },
+      { max: Infinity, rate: 0.34 }
+    ];
+
+    var terRate = 0;
+    for (var i = 0; i < terBracketsA.length; i++) {
+      if (gp <= terBracketsA[i].max) {
+        terRate = terBracketsA[i].rate;
+        break;
+      }
+    }
+    var pph21 = Math.round(gp * terRate);
+
+    return {
+      pph21: pph21,
+      bpjsKes: bpjsKes,
+      bpjsTK: bpjsTK
+    };
+  }
+
+  function openSlipGajiModal(initialMode) {
+    if (!AppState.user) return;
+    var modalEl = document.getElementById('slipGajiModal');
+    initPayrollManualFormKeyboardAndScroll();
+
+    if (initialMode === 'admin') {
+      openDesktopInlineAdminPanel('slipGajiModal', 'sidebarMenuPayrollAdmin');
+    } else {
+      modalEl.classList.remove('inline-desktop-mode');
+      if (modalEl.parentNode !== document.body) {
+        document.body.appendChild(modalEl);
+      }
+      modalEl.classList.add('active');
+    }
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var curMonth = pad(now.getMonth() + 1);
+    var curYear = now.getFullYear().toString();
+
+    var mSel = document.getElementById('slipMonthSelect');
+    var ySel = document.getElementById('slipYearSelect');
+    var admMSel = document.getElementById('payrollAdminMonthSelect');
+    var admYSel = document.getElementById('payrollAdminYearSelect');
+
+    if (mSel) mSel.value = curMonth;
+    if (ySel) ySel.value = curYear;
+    if (admMSel) admMSel.value = curMonth;
+    if (admYSel) admYSel.value = curYear;
+
+    var isSuperAdmin = (AppState.user.role === 'Super Admin');
+    var topTabs = document.getElementById('slipGajiAdminTopTabs');
+    var previewUserRow = document.getElementById('slipAdminPreviewUserRow');
+
+    if (isSuperAdmin) {
+      if (topTabs) topTabs.style.display = 'flex';
+      if (previewUserRow) previewUserRow.style.display = 'block';
+      populatePayrollUsersDropdowns(function() {
+        if (initialMode === 'admin') {
+          switchSlipGajiMode('admin');
+        } else {
+          switchSlipGajiMode('employee');
+        }
+      });
+    } else {
+      if (topTabs) topTabs.style.display = 'none';
+      if (previewUserRow) previewUserRow.style.display = 'none';
+      switchSlipGajiMode('employee');
+    }
+  }
+
+  function populatePayrollUsersDropdowns(callback) {
+    var prevSel = document.getElementById('slipPreviewUserSelect');
+    var singleSel = document.getElementById('singleSlipUserId');
+
+    callServer('getUsersList', null, function(res) {
+      var users = (res && res.data) ? res.data : [];
+      var opts = '';
+      for (var i = 0; i < users.length; i++) {
+        var selectedAttr = (AppState.user && users[i].idUser === AppState.user.id) ? ' selected' : '';
+        opts += '<option value="' + users[i].idUser + '"' + selectedAttr + '>' + users[i].nama + ' — ' + users[i].role + ' (' + users[i].idUser + ')</option>';
+      }
+      if (prevSel) prevSel.innerHTML = opts;
+      if (singleSel) singleSel.innerHTML = opts;
+      if (callback) callback();
+    });
+  }
+
+  function switchSlipGajiMode(mode) {
+    var empSec = document.getElementById('slipGajiEmployeeSection');
+    var admSec = document.getElementById('slipGajiAdminSection');
+    var btnEmp = document.getElementById('tabBtnSlipEmployeeView');
+    var btnAdm = document.getElementById('tabBtnSlipAdminManage');
+    var btnPdf = document.getElementById('btnPrintSlipGajiPDF');
+
+    if (mode === 'admin') {
+      if (empSec) empSec.style.display = 'none';
+      if (admSec) admSec.style.display = 'block';
+      if (btnEmp) btnEmp.classList.remove('active');
+      if (btnAdm) btnAdm.classList.add('active');
+      if (btnPdf) btnPdf.style.display = 'none';
+      loadPayrollAdminWorkspace();
+    } else {
+      if (empSec) empSec.style.display = 'block';
+      if (admSec) admSec.style.display = 'none';
+      if (btnEmp) btnEmp.classList.add('active');
+      if (btnAdm) btnAdm.classList.remove('active');
+      loadEmployeePayslipData();
+    }
+  }
+
+  function switchPayrollInputSubTab(sub) {
+    var excelDiv = document.getElementById('payrollSubTabExcel');
+    var manualDiv = document.getElementById('payrollSubTabManual');
+    var btnExcel = document.getElementById('subTabBtnExcelUpload');
+    var btnManual = document.getElementById('subTabBtnManualInput');
+
+    if (sub === 'manual') {
+      if (excelDiv) excelDiv.style.display = 'none';
+      if (manualDiv) manualDiv.style.display = 'block';
+      if (btnExcel) btnExcel.classList.remove('active');
+      if (btnManual) btnManual.classList.add('active');
+      initPayrollManualFormKeyboardAndScroll();
+      recalcSingleSlipPreview();
+    } else {
+      if (excelDiv) excelDiv.style.display = 'block';
+      if (manualDiv) manualDiv.style.display = 'none';
+      if (btnExcel) btnExcel.classList.add('active');
+      if (btnManual) btnManual.classList.remove('active');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     A. TAMPILAN E-SLIP GAJI KARYAWAN & CETAK PDF RESMI
+     -------------------------------------------------------------------------- */
+  function loadEmployeePayslipData() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('slipGajiResultContainer');
+    var btnPdf = document.getElementById('btnPrintSlipGajiPDF');
+    if (btnPdf) btnPdf.style.display = 'none';
+    _cachedEmployeePayslip = null;
+
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat rincian E-Slip Gaji dari database...</p>';
+
+    var monthVal = document.getElementById('slipMonthSelect').value;
+    var yearVal = document.getElementById('slipYearSelect').value;
+    var targetUserId = AppState.user.id;
+
+    if (AppState.user.role === 'Super Admin') {
+      var prevSel = document.getElementById('slipPreviewUserSelect');
+      if (prevSel && prevSel.value) targetUserId = prevSel.value;
+    }
+
+    callServer('getEmployeePayslip', {
+      userId: targetUserId,
+      month: monthVal,
+      year: yearVal,
+      requestingRole: AppState.user.role
+    }, function(res) {
+      if (!res || !res.success) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 24px;">' + (res ? res.message : 'Gagal memuat E-Slip Gaji.') + '</p>';
+        return;
+      }
+
+      if (!res.found || !res.slip) {
+        cont.innerHTML = '<div class="list-item-card" style="text-align:center;padding:28px 16px;">' +
+          '<div style="font-size:32px;margin-bottom:8px;">📭</div>' +
+          '<strong style="font-size:14px;color:#0f172a;display:block;margin-bottom:4px;">E-Slip Gaji Belum Tersedia</strong>' +
+          '<p style="font-size:12px;color:var(--text-muted);line-height:1.5;">' + (res.message || 'Belum ada slip gaji yang diterbitkan untuk periode ini.') + '</p>' +
+          '</div>';
+        return;
+      }
+
+      var s = res.slip;
+      s.periodeLabel = res.periodeLabel;
+      _cachedEmployeePayslip = s;
+      if (btnPdf) btnPdf.style.display = 'inline-flex';
+
+      var fmt = function(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+      var statusBadge = (s.statusSlip === 'Draft')
+        ? '<span class="pill pill-pending" style="margin-left:6px;">DRAFT (Belum Terbit ke Karyawan)</span>'
+        : '<span class="pill pill-approved" style="margin-left:6px;">PUBLISHED</span>';
+
+      var html = '<div class="eslip-banner-card">';
+      html += '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
+      html += '    <div class="eslip-period-tag">E-SLIP GAJI BULANAN • ' + res.periodeLabel.toUpperCase() + '</div>';
+      html +=      statusBadge;
+      html += '  </div>';
+      html += '  <div class="eslip-emp-title">' + s.nama + '</div>';
+      html += '  <div class="eslip-emp-meta">' + s.idUser + ' • ' + s.role + ' — ' + s.jabatan + ' (' + s.idSlip + ')</div>';
+      html += '</div>';
+
+      // Grid 2 Kolom: Penerimaan vs Potongan
+      html += '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px;">';
+
+      // Kolom Penerimaan
+      html += '  <div class="list-item-card" style="margin-bottom:0; background:#ffffff; border-color:#a7f3d0;">';
+      html += '    <div style="font-size:12px;font-weight:800;color:#059669;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #d1fae5;">➕ PENERIMAAN (EARNINGS)</div>';
+      html +=      buildSlipLineRow('Gaji Pokok', fmt(s.gajiPokok));
+      html +=      buildSlipLineRow('Tunjangan Jabatan', fmt(s.tunjanganJabatan));
+      html +=      buildSlipLineRow('Tunjangan Makan & Transport', fmt(s.tunjanganOperasional));
+      html +=      buildSlipLineRow('Upah Lembur (SPL)', fmt(s.upahLembur));
+      html +=      buildSlipLineRow('Reimburse / Klaim SPJ', fmt(s.reimburseSPJ));
+      html +=      buildSlipLineRow('Bonus / Insentif Lainnya', fmt(s.bonusLainnya));
+      html += '    <div style="display:flex;justify-content:space-between;padding-top:8px;margin-top:8px;border-top:1.5px solid #10b981;font-size:13px;font-weight:800;color:#065f46;">';
+      html += '      <span>Total Penerimaan</span><span>' + fmt(s.totalPenerimaan) + '</span>';
+      html += '    </div>';
+      html += '  </div>';
+
+      // Kolom Potongan
+      html += '  <div class="list-item-card" style="margin-bottom:0; background:#ffffff; border-color:#fecaca;">';
+      html += '    <div style="font-size:12px;font-weight:800;color:#dc2626;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #fee2e2;">➖ POTONGAN (DEDUCTIONS)</div>';
+      html +=      buildSlipLineRow('PPh Pasal 21', fmt(s.potonganPPh21));
+      html +=      buildSlipLineRow('BPJS Kesehatan', fmt(s.potonganBPJSKes));
+      html +=      buildSlipLineRow('BPJS Ketenagakerjaan', fmt(s.potonganBPJSTK));
+      html +=      buildSlipLineRow('Potongan Terlambat / Alpa', fmt(s.potonganTelatAlpa));
+      html +=      buildSlipLineRow('Kasbon / Potongan Lainnya', fmt(s.potonganLainnya));
+      html += '    <div style="display:flex;justify-content:space-between;padding-top:8px;margin-top:8px;border-top:1.5px solid #ef4444;font-size:13px;font-weight:800;color:#991b1b;">';
+      html += '      <span>Total Potongan</span><span>' + fmt(s.totalPotongan) + '</span>';
+      html += '    </div>';
+      html += '  </div>';
+
+      html += '</div>';
+
+      // Take Home Pay Box
+      html += '<div class="eslip-claim-total-card" style="background: linear-gradient(135deg, #ecfdf5, #d1fae5); border: 1.5px solid #34d399;">';
+      html += '  <div>';
+      html += '    <div style="font-size: 11px; font-weight: 800; color: #065f46; letter-spacing: 0.4px;">TAKE HOME PAY (GAJI BERSIH DITERIMA)</div>';
+      html += '    <div style="font-size: 11px; color: #047857; margin-top: 2px;">Catatan HRD: ' + (s.catatanHRD || '-') + '</div>';
+      html += '  </div>';
+      html += '  <div style="font-size: 22px; font-weight: 800; color: #064e3b;">' + fmt(s.takeHomePay) + '</div>';
+      html += '</div>';
+
+      cont.innerHTML = html;
+    });
+  }
+
+  function buildSlipLineRow(label, valText) {
+    return '<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:#334155;">' +
+           '  <span>' + label + '</span><strong style="color:#0f172a;">' + valText + '</strong>' +
+           '</div>';
+  }
+
+  function exportPayslipToPDF() {
+    var s = _cachedEmployeePayslip;
+    if (!s) {
+      showToast('Data E-Slip Gaji belum tersedia untuk dicetak.', 'error');
+      return;
+    }
+
+    var fmt = function(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Slip Gaji - ' + s.nama + ' (' + s.periodeLabel + ')</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 28px; color: #1e293b; }';
+    html += '.slip-wrap { position: relative; border: 2px solid #0d6b88; border-radius: 12px; padding: 24px; max-width: 760px; margin: 0 auto; overflow: hidden; }';
+    html += '.watermark { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-24deg); font-size: 56px; font-weight: 900; color: rgba(13, 107, 136, 0.06); pointer-events: none; letter-spacing: 6px; white-space: nowrap; }';
+    html += '.hdr { border-bottom: 2px solid #0d6b88; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }';
+    html += '.hdr h2 { margin: 0; color: #0d6b88; font-size: 19px; }';
+    html += '.meta-grid { width: 100%; font-size: 12px; margin-bottom: 16px; border-collapse: collapse; }';
+    html += '.meta-grid td { padding: 4px 6px; }';
+    html += '.cols { display: flex; gap: 16px; margin-bottom: 16px; }';
+    html += '.col { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; }';
+    html += '.col-hdr-in { background: #0d6b88; color: #fff; font-weight: 700; font-size: 12px; padding: 8px 12px; }';
+    html += '.col-hdr-out { background: #991b1b; color: #fff; font-weight: 700; font-size: 12px; padding: 8px 12px; }';
+    html += 'table.items { width: 100%; border-collapse: collapse; font-size: 12px; }';
+    html += 'table.items td { padding: 7px 12px; border-bottom: 1px solid #f1f5f9; }';
+    html += 'table.items tr.sum td { font-weight: 800; background: #f8fafc; border-top: 1.5px solid #94a3b8; border-bottom: none; }';
+    html += '.thp-box { background: #ecfdf5; border: 2px solid #10b981; border-radius: 10px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }';
+    html += '.sign-row { display: flex; justify-content: space-between; margin-top: 26px; font-size: 11.5px; text-align: center; }';
+    html += '.sign-box { width: 200px; }';
+    html += '.sign-space { height: 54px; }';
+    html += '.ftr { margin-top: 18px; font-size: 10.5px; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 8px; display: flex; justify-content: space-between; }';
+    html += '</style></head><body><div class="slip-wrap">';
+    html += '<div class="watermark">CONFIDENTIAL</div>';
+    html += '<div class="hdr"><div><h2>⚡ PT. PETIR — SLIP GAJI KARYAWAN</h2><div style="font-size:12px;color:#64748b;">Periode Penggajian: <strong>' + s.periodeLabel + '</strong></div></div><div style="text-align:right;font-size:11px;color:#475569;">No. Slip: <strong>' + s.idSlip + '</strong><br>Status: <strong>' + s.statusSlip + '</strong></div></div>';
+    html += '<table class="meta-grid">';
+    html += '<tr><td width="130"><strong>Nama Karyawan</strong></td><td width="230">: ' + s.nama + '</td><td width="120"><strong>Divisi / Role</strong></td><td>: ' + s.role + '</td></tr>';
+    html += '<tr><td><strong>ID Karyawan</strong></td><td>: ' + s.idUser + '</td><td><strong>Jabatan</strong></td><td>: ' + s.jabatan + '</td></tr>';
+    html += '</table>';
+    html += '<div class="cols">';
+    html += '  <div class="col"><div class="col-hdr-in">PENERIMAAN (EARNINGS)</div><table class="items">';
+    html += '    <tr><td>Gaji Pokok</td><td align="right">' + fmt(s.gajiPokok) + '</td></tr>';
+    html += '    <tr><td>Tunjangan Jabatan</td><td align="right">' + fmt(s.tunjanganJabatan) + '</td></tr>';
+    html += '    <tr><td>Tunjangan Operasional</td><td align="right">' + fmt(s.tunjanganOperasional) + '</td></tr>';
+    html += '    <tr><td>Upah Lembur (SPL)</td><td align="right">' + fmt(s.upahLembur) + '</td></tr>';
+    html += '    <tr><td>Reimburse / Klaim SPJ</td><td align="right">' + fmt(s.reimburseSPJ) + '</td></tr>';
+    html += '    <tr><td>Bonus / Insentif</td><td align="right">' + fmt(s.bonusLainnya) + '</td></tr>';
+    html += '    <tr class="sum"><td>TOTAL PENERIMAAN</td><td align="right">' + fmt(s.totalPenerimaan) + '</td></tr>';
+    html += '  </table></div>';
+    html += '  <div class="col"><div class="col-hdr-out">POTONGAN (DEDUCTIONS)</div><table class="items">';
+    html += '    <tr><td>Potongan PPh 21</td><td align="right">' + fmt(s.potonganPPh21) + '</td></tr>';
+    html += '    <tr><td>BPJS Kesehatan</td><td align="right">' + fmt(s.potonganBPJSKes) + '</td></tr>';
+    html += '    <tr><td>BPJS Ketenagakerjaan</td><td align="right">' + fmt(s.potonganBPJSTK) + '</td></tr>';
+    html += '    <tr><td>Potongan Telat / Alpa</td><td align="right">' + fmt(s.potonganTelatAlpa) + '</td></tr>';
+    html += '    <tr><td>Kasbon / Lain-lain</td><td align="right">' + fmt(s.potonganLainnya) + '</td></tr>';
+    html += '    <tr><td>&nbsp;</td><td>&nbsp;</td></tr>';
+    html += '    <tr class="sum"><td>TOTAL POTONGAN</td><td align="right">' + fmt(s.totalPotongan) + '</td></tr>';
+    html += '  </table></div>';
+    html += '</div>';
+    html += '<div class="thp-box"><div><div style="font-size:12px;font-weight:800;color:#065f46;">TAKE HOME PAY (GAJI BERSIH DITERIMA)</div><div style="font-size:11px;color:#047857;margin-top:2px;">Catatan: ' + (s.catatanHRD || '-') + '</div></div><div style="font-size:21px;font-weight:900;color:#064e3b;">' + fmt(s.takeHomePay) + '</div></div>';
+    html += '<div class="sign-row"><div class="sign-box">Diterima Oleh,<div class="sign-space"></div><strong>( ' + s.nama + ' )</strong><br>Karyawan</div><div class="sign-box">Disahkan Oleh,<div class="sign-space"></div><strong>( HRD & Finance PT. Petir )</strong><br>Dokumen Digital Terverifikasi</div></div>';
+    html += '<div class="ftr"><span>Dicetak pada: ' + printTime + '</span><span>Slip gaji ini bersifat rahasia (Confidential)</span></div>';
+    html += '</div></body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up diblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     B. KELOLA & UPLOAD EXCEL PAYROLL (HRD / SUPER ADMIN)
+     -------------------------------------------------------------------------- */
+  function loadPayrollAdminWorkspace() {
+    var mVal = document.getElementById('payrollAdminMonthSelect').value;
+    var yVal = document.getElementById('payrollAdminYearSelect').value;
+    var listCont = document.getElementById('payrollAdminExistingListContainer');
+    if (listCont) {
+      listCont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px;">Memuat data payroll periode ' + mVal + '/' + yVal + '...</p>';
+    }
+
+    callServer('getPayrollAdminList', { month: mVal, year: yVal }, function(res) {
+      if (!res || !res.success) {
+        if (listCont) listCont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--danger);">Gagal memuat data payroll.</p>';
+        return;
+      }
+
+      _cachedPayrollPeriodSlips = res.slips || [];
+      _cachedPayrollTemplateEmps = res.templateEmployees || [];
+      renderPayrollAdminExistingTable();
+    });
+  }
+
+  function renderPayrollAdminExistingTable() {
+    var listCont = document.getElementById('payrollAdminExistingListContainer');
+    if (!listCont) return;
+
+    if (!_cachedPayrollPeriodSlips || _cachedPayrollPeriodSlips.length === 0) {
+      listCont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;background:#f8fafc;border-radius:10px;border:1px dashed #cbd5e1;">Belum ada slip gaji yang diinput untuk periode ini.</p>';
+      return;
+    }
+
+    var fmt = function(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+    var tbl = '<div class="hris-table-wrap">';
+    tbl += '<table class="hris-excel-table">';
+    tbl += '<thead><tr>';
+    tbl += '  <th>Karyawan</th>';
+    tbl += '  <th>Divisi</th>';
+    tbl += '  <th style="text-align:right;">Total Terima</th>';
+    tbl += '  <th style="text-align:right;">Total Potongan</th>';
+    tbl += '  <th style="text-align:right;">Take Home Pay</th>';
+    tbl += '  <th style="text-align:center;">Status</th>';
+    tbl += '  <th style="text-align:center;">Aksi</th>';
+    tbl += '</tr></thead><tbody>';
+
+    for (var i = 0; i < _cachedPayrollPeriodSlips.length; i++) {
+      var s = _cachedPayrollPeriodSlips[i];
+      var isPub = (s.statusSlip === 'Published');
+      tbl += '<tr>';
+      tbl += '  <td><strong>' + s.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + s.idUser + '</div></td>';
+      tbl += '  <td><span class="att-user-role-pill">' + s.role + '</span></td>';
+      tbl += '  <td style="text-align:right;">' + fmt(s.totalPenerimaan) + '</td>';
+      tbl += '  <td style="text-align:right;color:#dc2626;">-' + fmt(s.totalPotongan) + '</td>';
+      tbl += '  <td style="text-align:right;font-weight:800;color:#059669;">' + fmt(s.takeHomePay) + '</td>';
+      tbl += '  <td style="text-align:center;"><span class="pill ' + (isPub ? 'pill-approved' : 'pill-pending') + '">' + s.statusSlip + '</span></td>';
+      tbl += '  <td>';
+      tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
+      tbl += '      <button type="button" class="hris-tbl-btn edit" onclick="editExistingPayslip(' + i + ')">✏️ Edit</button>';
+      tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="deleteExistingPayslip(\'' + s.idSlip + '\')">🗑️</button>';
+      tbl += '    </div>';
+      tbl += '  </td>';
+      tbl += '</tr>';
+    }
+
+    tbl += '</tbody></table></div>';
+    listCont.innerHTML = tbl;
+  }
+
+  function editExistingPayslip(idx) {
+    var s = _cachedPayrollPeriodSlips[idx];
+    if (!s) return;
+    switchPayrollInputSubTab('manual');
+    var setZeroOrVal = function(id, numVal) {
+      var el = document.getElementById(id);
+      if (el) el.value = (Number(numVal) > 0) ? Number(numVal) : '';
+    };
+    document.getElementById('singleSlipUserId').value = s.idUser;
+    setZeroOrVal('inpGajiPokok', s.gajiPokok);
+    setZeroOrVal('inpTunjJabatan', s.tunjanganJabatan);
+    setZeroOrVal('inpTunjOps', s.tunjanganOperasional);
+    setZeroOrVal('inpUpahLembur', s.upahLembur);
+    setZeroOrVal('inpReimburseSPJ', s.reimburseSPJ);
+    setZeroOrVal('inpBonusLain', s.bonusLainnya);
+    setZeroOrVal('inpPotPPh21', s.potonganPPh21);
+    setZeroOrVal('inpPotBPJSKes', s.potonganBPJSKes);
+    setZeroOrVal('inpPotBPJSTK', s.potonganBPJSTK);
+    setZeroOrVal('inpPotTelat', s.potonganTelatAlpa);
+    setZeroOrVal('inpPotLain', s.potonganLainnya);
+    document.getElementById('inpStatusSlip').value = s.statusSlip;
+    document.getElementById('inpCatatanHRD').value = (s.catatanHRD && s.catatanHRD !== '-') ? s.catatanHRD : '';
+    recalcSingleSlipPreview();
+    showToast('Data slip gaji ' + s.nama + ' dimuat ke form edit.', 'success');
+  }
+
+  function deleteExistingPayslip(idSlip) {
+    callServer('deletePayslipRecord', idSlip, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadPayrollAdminWorkspace();
+      } else {
+        showToast(res ? res.message : 'Gagal menghapus slip gaji', 'error');
+      }
+    });
+  }
+
+  function autoFillOperationalToPayslip() {
+    var uid = document.getElementById('singleSlipUserId').value;
+    var mVal = document.getElementById('payrollAdminMonthSelect').value;
+    var yVal = document.getElementById('payrollAdminYearSelect').value;
+    if (!uid) return;
+
+    showToast('Menarik data lembur SPL & klaim SPJ Approved...', 'success');
+    callServer('getOperationalPayrollHelper', { userId: uid, month: mVal, year: yVal }, function(res) {
+      if (res && res.success) {
+        document.getElementById('inpReimburseSPJ').value = (Number(res.totalReimburseSPJ) > 0) ? res.totalReimburseSPJ : '';
+        recalcSingleSlipPreview();
+        showToast('Reimburse SPJ Approved terisi (Rp ' + Number(res.totalReimburseSPJ || 0).toLocaleString('id-ID') + '). Total Lembur Approved: ' + (res.totalJamLembur || 0) + ' jam.', 'success');
+      }
+    });
+  }
+
+  /**
+   * Menghitung & mengisi otomatis PPh 21, BPJS Kesehatan, dan BPJS Ketenagakerjaan
+   * murni dari Gaji Pokok (tidak ikut berubah saat input tunjangan/lembur/bonus)
+   */
+  function applyAutoDeductionsToManualForm(showNotif) {
+    var gPokok = parseFloat(document.getElementById('inpGajiPokok').value) || 0;
+    var ded = computeIndonesiaPayrollDeductionsClient(gPokok);
+
+    document.getElementById('inpPotPPh21').value = (ded.pph21 > 0) ? ded.pph21 : '';
+    document.getElementById('inpPotBPJSKes').value = (ded.bpjsKes > 0) ? ded.bpjsKes : '';
+    document.getElementById('inpPotBPJSTK').value = (ded.bpjsTK > 0) ? ded.bpjsTK : '';
+
+    recalcSingleSlipPreview();
+    if (showNotif) {
+      showToast('Potongan PPh 21, BPJS Kesehatan (1%) & BPJS TK (JHT 2% + JP 1%) dihitung otomatis dari Gaji Pokok.', 'success');
+    }
+  }
+
+  function onPayrollGajiPokokChanged() {
+    applyAutoDeductionsToManualForm(false);
+  }
+
+  function recalcSingleSlipPreview() {
+    var val = function(id) { return parseFloat(document.getElementById(id).value) || 0; };
+    var totalIn = val('inpGajiPokok') + val('inpTunjJabatan') + val('inpTunjOps') + val('inpUpahLembur') + val('inpReimburseSPJ') + val('inpBonusLain');
+    var totalOut = val('inpPotPPh21') + val('inpPotBPJSKes') + val('inpPotBPJSTK') + val('inpPotTelat') + val('inpPotLain');
+    var thp = Math.max(0, totalIn - totalOut);
+    var el = document.getElementById('singleSlipLiveTHP');
+    if (el) el.innerText = 'Rp ' + thp.toLocaleString('id-ID');
+  }
+
+  function handleSaveSinglePayslip() {
+    var btn = document.getElementById('btnSaveSingleSlip');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Slip Gaji...</span>';
+
+    var numOrZero = function(id) {
+      var raw = document.getElementById(id).value;
+      return (raw === '' || raw === null || raw === undefined) ? 0 : (parseFloat(raw) || 0);
+    };
+
+    var payload = {
+      userId: document.getElementById('singleSlipUserId').value,
+      month: document.getElementById('payrollAdminMonthSelect').value,
+      year: document.getElementById('payrollAdminYearSelect').value,
+      gajiPokok: numOrZero('inpGajiPokok'),
+      tunjanganJabatan: numOrZero('inpTunjJabatan'),
+      tunjanganOperasional: numOrZero('inpTunjOps'),
+      upahLembur: numOrZero('inpUpahLembur'),
+      reimburseSPJ: numOrZero('inpReimburseSPJ'),
+      bonusLainnya: numOrZero('inpBonusLain'),
+      potonganPPh21: numOrZero('inpPotPPh21'),
+      potonganBPJSKes: numOrZero('inpPotBPJSKes'),
+      potonganBPJSTK: numOrZero('inpPotBPJSTK'),
+      potonganTelatAlpa: numOrZero('inpPotTelat'),
+      potonganLainnya: numOrZero('inpPotLain'),
+      statusSlip: document.getElementById('inpStatusSlip').value,
+      catatanHRD: document.getElementById('inpCatatanHRD').value
+    };
+
+    callServer('saveSinglePayslip', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Slip Gaji Karyawan</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadPayrollAdminWorkspace();
+      } else {
+        showToast(res ? res.message : 'Gagal menyimpan slip gaji', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Slip Gaji Karyawan</span>';
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     C. UNDUH TEMPLATE EXCEL & IMPORT MASSAL FILE EXCEL (.XLSX / .CSV)
+     -------------------------------------------------------------------------- */
+  function downloadPayrollExcelTemplate() {
+    var mVal = document.getElementById('payrollAdminMonthSelect').value;
+    var yVal = document.getElementById('payrollAdminYearSelect').value;
+
+    var headers = [
+      'ID_User', 'Nama_Karyawan', 'Divisi', 'Jabatan',
+      'Gaji_Pokok', 'Tunjangan_Jabatan', 'Tunjangan_Operasional',
+      'Upah_Lembur', 'Reimburse_SPJ', 'Bonus_Lainnya',
+      'Potongan_PPh21', 'Potongan_BPJS_Kes', 'Potongan_BPJS_TK',
+      'Potongan_Telat_Alpa', 'Potongan_Lainnya', 'Catatan_HRD'
+    ];
+
+    var sheetData = [headers];
+    var emps = _cachedPayrollTemplateEmps || [];
+    for (var i = 0; i < emps.length; i++) {
+      var e = emps[i];
+      sheetData.push([
+        e.idUser,
+        e.nama,
+        e.role,
+        e.jabatan,
+        '',
+        '',
+        '',
+        '',
+        e.reimburseSPJ || '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        e.jamLemburApproved > 0 ? ('Lembur Approved: ' + e.jamLemburApproved + ' jam') : '-'
+      ]);
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(sheetData);
+      XLSX.utils.book_append_sheet(wb, ws, 'Payroll_' + mVal + '_' + yVal);
+      XLSX.writeFile(wb, 'Template_Payroll_PT_Petir_' + yVal + '_' + mVal + '.xlsx');
+      showToast('Template Excel (.xlsx) siap diisi berhasil diunduh! Kolom PPh 21 & BPJS otomatis terhitung saat upload.', 'success');
+    } else {
+      var csv = '\uFEFF' + sheetData.map(function(r) {
+        return r.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Template_Payroll_PT_Petir_' + yVal + '_' + mVal + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Template Payroll (.csv) berhasil diunduh!', 'success');
+    }
+  }
+
+  function handlePayrollExcelFileSelected(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === 'undefined') {
+      showToast('Library pembaca Excel sedang dimuat, silakan coba beberapa detik lagi.', 'error');
+      return;
+    }
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        var data = new Uint8Array(e.target.result);
+        var workbook = XLSX.read(data, { type: 'array' });
+        var firstSheetName = workbook.SheetNames[0];
+        var worksheet = workbook.Sheets[firstSheetName];
+        var rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+        if (!rawJson || rawJson.length === 0) {
+          showToast('File Excel kosong atau format kolom tidak terbaca.', 'error');
+          return;
+        }
+
+        _parsedExcelBulkRows = rawJson.map(function(r) {
+          var getRawCol = function(keys) {
+            for (var k = 0; k < keys.length; k++) {
+              if (r[keys[k]] !== undefined && r[keys[k]] !== null && String(r[keys[k]]).trim() !== '') {
+                return r[keys[k]];
+              }
+            }
+            return '';
+          };
+          var parseNum = function(raw) {
+            if (raw === '' || raw === null || raw === undefined) return 0;
+            if (typeof raw === 'number') return Math.round(raw) || 0;
+            var cleaned = String(raw).replace(/[^0-9.-]/g, '');
+            return Math.round(parseFloat(cleaned)) || 0;
+          };
+
+          var gPokok = parseNum(getRawCol(['Gaji_Pokok', 'Gaji Pokok', 'gajiPokok']));
+          var tJab = parseNum(getRawCol(['Tunjangan_Jabatan', 'Tunjangan Jabatan', 'tunjanganJabatan']));
+          var tOps = parseNum(getRawCol(['Tunjangan_Operasional', 'Tunjangan Operasional', 'tunjanganOperasional']));
+          var uLem = parseNum(getRawCol(['Upah_Lembur', 'Upah Lembur', 'upahLembur']));
+          var rSpj = parseNum(getRawCol(['Reimburse_SPJ', 'Reimburse SPJ', 'reimburseSPJ']));
+          var bonus = parseNum(getRawCol(['Bonus_Lainnya', 'Bonus Lainnya', 'bonusLainnya']));
+
+          var rawPph = getRawCol(['Potongan_PPh21', 'Potongan PPh21', 'potonganPPh21']);
+          var rawBpjsK = getRawCol(['Potongan_BPJS_Kes', 'Potongan BPJS Kes', 'potonganBPJSKes']);
+          var rawBpjsT = getRawCol(['Potongan_BPJS_TK', 'Potongan BPJS TK', 'potonganBPJSTK']);
+
+          var pPph = parseNum(rawPph);
+          var pBpjsK = parseNum(rawBpjsK);
+          var pBpjsT = parseNum(rawBpjsT);
+
+          // Jika di Excel dikosongkan / 0 dan Gaji Pokok > 0, otomatis hitung murni dari Gaji Pokok
+          var autoDed = computeIndonesiaPayrollDeductionsClient(gPokok);
+          if ((rawPph === '' || pPph === 0) && gPokok > 0) pPph = autoDed.pph21;
+          if ((rawBpjsK === '' || pBpjsK === 0) && gPokok > 0) pBpjsK = autoDed.bpjsKes;
+          if ((rawBpjsT === '' || pBpjsT === 0) && gPokok > 0) pBpjsT = autoDed.bpjsTK;
+
+          var pTelat = parseNum(getRawCol(['Potongan_Telat_Alpa', 'Potongan Telat Alpa', 'potonganTelatAlpa']));
+          var pLain = parseNum(getRawCol(['Potongan_Lainnya', 'Potongan Lainnya', 'potonganLainnya']));
+
+          var totalIn = gPokok + tJab + tOps + uLem + rSpj + bonus;
+          var totalOut = pPph + pBpjsK + pBpjsT + pTelat + pLain;
+
+          return {
+            idUser: String(getRawCol(['ID_User', 'ID User', 'idUser']) || '').trim(),
+            nama: String(getRawCol(['Nama_Karyawan', 'Nama Karyawan', 'Nama', 'nama']) || '').trim(),
+            gajiPokok: gPokok,
+            tunjanganJabatan: tJab,
+            tunjanganOperasional: tOps,
+            upahLembur: uLem,
+            reimburseSPJ: rSpj,
+            bonusLainnya: bonus,
+            potonganPPh21: pPph,
+            potonganBPJSKes: pBpjsK,
+            potonganBPJSTK: pBpjsT,
+            potonganTelatAlpa: pTelat,
+            potonganLainnya: pLain,
+            catatanHRD: String(getRawCol(['Catatan_HRD', 'Catatan HRD', 'catatanHRD']) || '-').trim(),
+            totalPenerimaan: totalIn,
+            totalPotongan: totalOut,
+            takeHomePay: Math.max(0, totalIn - totalOut)
+          };
+        });
+
+        renderBulkExcelPreviewTable();
+        showToast('File Excel terbaca! Potongan PPh 21 & BPJS otomatis terhitung dari Gaji Pokok.', 'success');
+      } catch (err) {
+        showToast('Gagal membaca file Excel: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderBulkExcelPreviewTable() {
+    var wrap = document.getElementById('payrollExcelPreviewContainer');
+    var tblWrap = document.getElementById('payrollExcelPreviewTableWrap');
+    var titleEl = document.getElementById('payrollExcelPreviewTitle');
+    if (!wrap || !tblWrap) return;
+
+    wrap.style.display = 'block';
+    if (titleEl) titleEl.innerText = '📊 Pratinjau ' + _parsedExcelBulkRows.length + ' Baris Data Excel (PPh 21 & BPJS Otomatis)';
+
+    var fmt = function(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); };
+    var tbl = '<div class="hris-table-wrap" style="max-height: 250px;">';
+    tbl += '<table class="hris-excel-table">';
+    tbl += '<thead><tr>';
+    tbl += '  <th>ID User</th>';
+    tbl += '  <th>Nama</th>';
+    tbl += '  <th style="text-align:right;">Gaji Pokok</th>';
+    tbl += '  <th style="text-align:right;">PPh 21</th>';
+    tbl += '  <th style="text-align:right;">BPJS Kes</th>';
+    tbl += '  <th style="text-align:right;">BPJS TK</th>';
+    tbl += '  <th style="text-align:right;">Total Terima</th>';
+    tbl += '  <th style="text-align:right;">Total Potongan</th>';
+    tbl += '  <th style="text-align:right;">Take Home Pay</th>';
+    tbl += '</tr></thead><tbody>';
+
+    for (var i = 0; i < _parsedExcelBulkRows.length; i++) {
+      var r = _parsedExcelBulkRows[i];
+      tbl += '<tr>';
+      tbl += '  <td><code class="hris-code-id">' + (r.idUser || '-') + '</code></td>';
+      tbl += '  <td><strong>' + (r.nama || '-') + '</strong></td>';
+      tbl += '  <td style="text-align:right;">' + fmt(r.gajiPokok) + '</td>';
+      tbl += '  <td style="text-align:right;color:#b45309;">' + fmt(r.potonganPPh21) + '</td>';
+      tbl += '  <td style="text-align:right;color:#0369a1;">' + fmt(r.potonganBPJSKes) + '</td>';
+      tbl += '  <td style="text-align:right;color:#0369a1;">' + fmt(r.potonganBPJSTK) + '</td>';
+      tbl += '  <td style="text-align:right;">' + fmt(r.totalPenerimaan) + '</td>';
+      tbl += '  <td style="text-align:right;color:#dc2626;">-' + fmt(r.totalPotongan) + '</td>';
+      tbl += '  <td style="text-align:right;font-weight:800;color:#059669;">' + fmt(r.takeHomePay) + '</td>';
+      tbl += '</tr>';
+    }
+
+    tbl += '</tbody></table></div>';
+    tblWrap.innerHTML = tbl;
+  }
+
+  function submitBulkExcelPayroll() {
+    if (!_parsedExcelBulkRows || _parsedExcelBulkRows.length === 0) {
+      showToast('Belum ada data Excel yang siap diunggah.', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btnConfirmBulkImport');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengimpor Data ke Database...</span>';
+
+    var payload = {
+      month: document.getElementById('payrollAdminMonthSelect').value,
+      year: document.getElementById('payrollAdminYearSelect').value,
+      statusSlip: document.getElementById('payrollBulkStatusSelect').value,
+      rows: _parsedExcelBulkRows
+    };
+
+    callServer('importBulkPayslips', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan & Terbitkan Seluruh Slip Gaji</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('payrollExcelFileInput').value = '';
+        document.getElementById('payrollExcelPreviewContainer').style.display = 'none';
+        _parsedExcelBulkRows = [];
+        loadPayrollAdminWorkspace();
+      } else {
+        showToast(res ? res.message : 'Gagal mengimpor file Excel Payroll', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan & Terbitkan Seluruh Slip Gaji</span>';
+    });
+  }
+</script>
