@@ -1,0 +1,953 @@
+<!-- ==========================================================================
+     MODUL MODALS (1/7): PRESENSI KAMERA GPS CEPAT & KOREKSI PRESENSI
+     File: modal_presensi.html (Fast 540px Capture & Instant Submit Feedback)
+     ========================================================================== -->
+
+<!-- MODAL 1: PRESENSI SELFIE LIVE, GEOFENCING & WATERMARK OTOMATIS -->
+<div class="modal-overlay" id="presenceModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <h3>Presensi Geofencing GPS</h3>
+      <button class="close-modal-btn" onclick="closePresenceModal()">✕</button>
+    </div>
+
+    <div class="camera-box" id="cameraBoxArea" onclick="handleCameraBoxClick()">
+      <video id="webcamVideo" autoplay playsinline webkit-playsinline muted></video>
+      <img id="capturedPhotoPreview" alt="Foto Presensi & OCR Watermark">
+      <canvas id="photoCanvas" style="display: none;"></canvas>
+
+      <div class="face-scanner-hud" id="faceScannerHUD">
+        <div class="face-scan-line"></div>
+      </div>
+
+      <div class="camera-dark-fallback" id="cameraDarkFallback">
+        <div class="camera-dark-fallback-icon">📷</div>
+        <div class="camera-dark-fallback-title">Ketuk untuk Ambil Foto</div>
+        <div class="camera-dark-fallback-desc">Kamera live browser terhalang iFrame. Ketuk kotak ini untuk mengaktifkan kamera perangkat langsung.</div>
+      </div>
+
+      <div class="face-status-indicator" id="faceStatusIndicator">📷 Menyiapkan Kamera Depan...</div>
+    </div>
+
+    <input type="file" id="nativeCameraFallback" accept="image/*" capture="user" style="display: none;" onchange="handleNativeCaptureFallback(event)">
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <button type="button" class="btn-submit" onclick="submitAttendanceProcess('IN')" id="btnAbsenMasuk" disabled>
+        <span>Absen Masuk</span>
+      </button>
+      <button type="button" class="btn-submit" style="background: linear-gradient(135deg, #ef4444, #b91c1c);" onclick="submitAttendanceProcess('OUT')" id="btnAbsenKeluar" disabled>
+        <span>Absen Pulang</span>
+      </button>
+    </div>
+
+    <div style="text-align: center; margin-top: 10px;">
+      <a href="javascript:void(0)" onclick="triggerNativeFallback()" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">
+        Kamera live tidak muncul? Gunakan Kamera Bawaan HP
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 8: KOREKSI PRESENSI (LUPA CHECKOUT / KENDALA LAPANGAN - SEMUA ROLE) -->
+<div class="modal-overlay" id="koreksiAbsensiModal">
+  <div class="modal-sheet" style="max-width: 550px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Koreksi Presensi</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Perbaikan lupa Check Out atau kendala sinyal lapangan</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('koreksiAbsensiModal')">✕</button>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnKoreksiForm" onclick="switchKoreksiAbsensiTab('form')">Ajukan Koreksi</button>
+      <button type="button" class="tab-item" id="tabBtnKoreksiList" onclick="switchKoreksiAbsensiTab('list')">Riwayat Koreksi</button>
+    </div>
+
+    <div id="koreksiFormContainer">
+      <div id="koreksiQuotaBanner" style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; font-weight: 700; color: #0369a1; display: flex; align-items: center; justify-content: space-between;">
+        <span>📊 Kuota Koreksi Bulan Ini</span>
+        <span id="koreksiQuotaCounter">Memuat kuota...</span>
+      </div>
+
+      <form id="koreksiAbsensiForm" onsubmit="event.preventDefault(); handleKoreksiAbsensiSubmit();">
+        <div class="form-group">
+          <label>Pilih Log Presensi Bermasalah (Opsional)</label>
+          <select id="koreksiRefAbsensi" class="form-control" onchange="onSelectKoreksiRefAbsensi()">
+            <option value="-">Memuat daftar log presensi...</option>
+          </select>
+          <small style="font-size: 11px; color: var(--text-muted);">Pilih log berstatus "Belum Checkout" untuk mengisi otomatis, atau pilih tanggal manual di bawah</small>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Tanggal Presensi</label>
+            <input type="date" id="koreksiTanggal" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Jenis Koreksi</label>
+            <select id="koreksiJenis" class="form-control" required>
+              <option value="Check Out">Absen Pulang (Check Out)</option>
+              <option value="Check In">Absen Masuk (Check In)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Jam Sebenarnya (WIB)</label>
+          <input type="time" id="koreksiJamBaru" class="form-control" required>
+        </div>
+
+        <div class="form-group">
+          <label>Alasan / Kendala Lapangan</label>
+          <textarea id="koreksiAlasan" class="form-control" rows="3" placeholder="Contoh: Lupa menekan tombol Absen Pulang setelah selesai shift / sinyal hilang di area basement..." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Foto Bukti Pendukung (Opsional)</label>
+          <input type="file" id="koreksiFotoFile" class="form-control" accept="image/*">
+          <small style="font-size: 11px; color: var(--text-muted);">Lampirkan foto lokasi kerja / serah terima shift jika ada</small>
+        </div>
+
+        <button type="submit" id="btnSubmitKoreksi" class="btn-submit" style="margin-top: 8px;">
+          <span>🕒 Kirim Pengajuan Koreksi</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="koreksiListContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat koreksi presensi...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA MODALS (1/7): KAMERA CEPAT 540PX, GPS & KOREKSI PRESENSI
+     ========================================================================== */
+
+  function openPresenceModal() {
+    var modalEl = document.getElementById('presenceModal');
+    modalEl.classList.remove('inline-desktop-mode', 'is-closing');
+    if (modalEl.parentNode !== document.body) document.body.appendChild(modalEl);
+    var sheet = modalEl.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.classList.remove('is-closing', 'is-dragging');
+      sheet.style.transform = '';
+    }
+    modalEl.style.backgroundColor = '';
+    modalEl.classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+
+    fetchGPSLocation();
+    startLiveCamera();
+    loadDashboardData();
+  }
+
+  function closePresenceModal() {
+    stopCameraStream();
+    if (AppState.cameraTimeoutTimer) {
+      clearTimeout(AppState.cameraTimeoutTimer);
+      AppState.cameraTimeoutTimer = null;
+    }
+    closeModal('presenceModal');
+  }
+
+  function handleCameraBoxClick() {
+    var preview = document.getElementById('capturedPhotoPreview');
+    if (preview && preview.style.display === 'block') {
+      retakePhoto();
+      return;
+    }
+    var fallback = document.getElementById('cameraDarkFallback');
+    if (fallback && fallback.classList.contains('active')) {
+      triggerNativeFallback();
+      return;
+    }
+    var video = document.getElementById('webcamVideo');
+    if (video && video.style.display !== 'none' && video.videoWidth > 0) {
+      takeSnapshot();
+    }
+  }
+
+  function showCameraDarkFallback() {
+    stopCameraStream();
+    var video = document.getElementById('webcamVideo');
+    var hud = document.getElementById('faceScannerHUD');
+    var status = document.getElementById('faceStatusIndicator');
+    var fallback = document.getElementById('cameraDarkFallback');
+
+    if (video) video.style.display = 'none';
+    if (hud) hud.style.display = 'none';
+    if (fallback) fallback.classList.add('active');
+    if (status) {
+      status.style.display = 'block';
+      status.innerHTML = '📷 Ketuk Kotak untuk Buka Kamera HP';
+    }
+  }
+
+  function startLiveCamera() {
+    stopCameraStream();
+    var video = document.getElementById('webcamVideo');
+    var preview = document.getElementById('capturedPhotoPreview');
+    var hud = document.getElementById('faceScannerHUD');
+    var status = document.getElementById('faceStatusIndicator');
+    var fallback = document.getElementById('cameraDarkFallback');
+
+    preview.style.display = 'none';
+    if (fallback) fallback.classList.remove('active');
+    video.style.display = 'block';
+    hud.style.display = 'flex';
+    hud.classList.remove('face-detected');
+    status.style.display = 'block';
+    status.innerHTML = '📷 Menyiapkan Kamera Depan...';
+
+    AppState.capturedBase64 = null;
+    updateAttendanceButtonsState();
+
+    if (AppState.cameraTimeoutTimer) clearTimeout(AppState.cameraTimeoutTimer);
+    AppState.cameraTimeoutTimer = setTimeout(function() {
+      if (!video.srcObject || video.videoWidth === 0) {
+        showCameraDarkFallback();
+      }
+    }, 3500);
+
+    var constraints = {
+      video: {
+        facingMode: 'user',
+        width: { ideal: 640 },
+        height: { ideal: 480 }
+      },
+      audio: false
+    };
+
+    function onStreamSuccess(stream) {
+      if (AppState.cameraTimeoutTimer) {
+        clearTimeout(AppState.cameraTimeoutTimer);
+        AppState.cameraTimeoutTimer = null;
+      }
+      AppState.cameraStream = stream;
+      video.srcObject = stream;
+      video.setAttribute('playsinline', '');
+      video.setAttribute('webkit-playsinline', '');
+      video.muted = true;
+
+      video.onloadedmetadata = function() {
+        video.play().then(function() {
+          hud.classList.add('face-detected');
+          status.innerHTML = '✅ Kamera Siap — Ketuk Layar untuk Jepret';
+        }).catch(function() {
+          showCameraDarkFallback();
+        });
+      };
+    }
+
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia(constraints)
+        .then(onStreamSuccess)
+        .catch(function() {
+          navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+            .then(onStreamSuccess)
+            .catch(function() {
+              showCameraDarkFallback();
+            });
+        });
+    } else {
+      showCameraDarkFallback();
+    }
+  }
+
+  function stopCameraStream() {
+    if (AppState.faceDetectionInterval) {
+      clearInterval(AppState.faceDetectionInterval);
+      AppState.faceDetectionInterval = null;
+    }
+    if (AppState.cameraStream) {
+      try {
+        AppState.cameraStream.getTracks().forEach(function(track) {
+          track.stop();
+        });
+      } catch (e) {}
+      AppState.cameraStream = null;
+    }
+  }
+
+  /**
+   * Single-Pass Fast Capture (540px, kualitas 68% -> ~45 KB)
+   */
+  function takeSnapshot() {
+    var video = document.getElementById('webcamVideo');
+    var preview = document.getElementById('capturedPhotoPreview');
+    var canvas = document.getElementById('photoCanvas');
+    var hud = document.getElementById('faceScannerHUD');
+    var fallback = document.getElementById('cameraDarkFallback');
+    var status = document.getElementById('faceStatusIndicator');
+
+    if (!video || !video.videoWidth || !video.videoHeight) {
+      triggerNativeFallback();
+      return;
+    }
+
+    try {
+      video.pause();
+    } catch (e) {}
+
+    var maxDim = 540;
+    var srcW = video.videoWidth;
+    var srcH = video.videoHeight;
+    var targetW = srcW;
+    var targetH = srcH;
+
+    if (srcW > maxDim || srcH > maxDim) {
+      if (srcW > srcH) {
+        targetH = Math.round((srcH * maxDim) / srcW);
+        targetW = maxDim;
+      } else {
+        targetW = Math.round((srcW * maxDim) / srcH);
+        targetH = maxDim;
+      }
+    }
+
+    canvas.width = targetW;
+    canvas.height = targetH;
+    var ctx = canvas.getContext('2d');
+
+    ctx.save();
+    ctx.translate(targetW, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, targetW, targetH);
+    ctx.restore();
+
+    burnWatermark(canvas, ctx, targetW, targetH);
+
+    var compressedBase64 = canvas.toDataURL('image/jpeg', 0.68);
+    AppState.capturedBase64 = compressedBase64;
+
+    preview.src = compressedBase64;
+    preview.style.display = 'block';
+    video.style.display = 'none';
+    if (fallback) fallback.classList.remove('active');
+
+    stopCameraStream();
+
+    hud.classList.add('face-detected');
+    status.innerHTML = '✅ Foto & OCR Siap (Ketuk Foto untuk Ulang)';
+
+    updateAttendanceButtonsState();
+    showToast('Foto & OCR Digital siap dikirim!', 'success');
+  }
+
+  function retakePhoto() {
+    startLiveCamera();
+  }
+
+  function burnWatermark(canvas, ctx, width, height) {
+    var bannerHeight = Math.max(82, Math.round(height * 0.25));
+    var startY = height - bannerHeight;
+
+    var gradient = ctx.createLinearGradient(0, startY, 0, height);
+    gradient.addColorStop(0, "rgba(7, 78, 100, 0.90)");
+    gradient.addColorStop(1, "rgba(4, 30, 40, 0.98)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, startY, width, bannerHeight);
+
+    ctx.fillStyle = "#00ffaa";
+    ctx.fillRect(0, startY, width, 2);
+
+    var fontSize = Math.max(10, Math.round(width * 0.028));
+    var smallFontSize = Math.max(8.5, Math.round(fontSize * 0.88));
+    var paddingX = 10;
+    var lineGap = Math.round(bannerHeight / 4.4);
+
+    var userTitle = (AppState.user ? AppState.user.nama + " [" + AppState.user.role + " - " + (AppState.user.jabatan || 'PT. Petir') + "]" : "Karyawan PT. Petir");
+    ctx.fillStyle = "#00ffaa";
+    ctx.font = "bold " + fontSize + "px Arial, sans-serif";
+    ctx.fillText("⚡ [OCR-SCAN] " + userTitle, paddingX, startY + 15);
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var dateStr = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                  pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "normal " + smallFontSize + "px Arial, sans-serif";
+    ctx.fillText("🕒 WAKTU: " + dateStr + " WIB", paddingX, startY + 15 + lineGap);
+
+    var latStr = AppState.currentLat ? AppState.currentLat.toFixed(6) : "0.000000";
+    var lonStr = AppState.currentLong ? AppState.currentLong.toFixed(6) : "0.000000";
+    var accStr = AppState.currentAccuracy ? " (±" + Math.round(AppState.currentAccuracy) + "m)" : "";
+    ctx.fillText("📍 GPS: " + latStr + ", " + lonStr + accStr, paddingX, startY + 15 + (lineGap * 2));
+
+    var locText = AppState.nearestOfficeText || "Lokasi Kantor Terdekat";
+    var verifyToken = "VER-" + pad(now.getHours()) + pad(now.getMinutes()) + "-" + Math.floor(1000 + Math.random() * 9000);
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText("🏢 " + locText + " | " + verifyToken, paddingX, startY + 15 + (lineGap * 3));
+  }
+
+  function optimizeAndCompressImage(sourceCanvas, callback) {
+    var maxDimension = 540;
+    var srcW = sourceCanvas.width;
+    var srcH = sourceCanvas.height;
+    var targetW = srcW;
+    var targetH = srcH;
+
+    if (srcW > maxDimension || srcH > maxDimension) {
+      if (srcW > srcH) {
+        targetH = Math.round((srcH * maxDimension) / srcW);
+        targetW = maxDimension;
+      } else {
+        targetW = Math.round((srcW * maxDimension) / srcH);
+        targetH = maxDimension;
+      }
+    }
+
+    var optCanvas = document.createElement('canvas');
+    optCanvas.width = targetW;
+    optCanvas.height = targetH;
+    var optCtx = optCanvas.getContext('2d');
+    optCtx.drawImage(sourceCanvas, 0, 0, targetW, targetH);
+
+    var compressedData = optCanvas.toDataURL('image/jpeg', 0.68);
+    callback(compressedData);
+  }
+
+  function triggerNativeFallback() {
+    var inp = document.getElementById('nativeCameraFallback');
+    if (inp) {
+      inp.value = '';
+      inp.click();
+    }
+  }
+
+  function handleNativeCaptureFallback(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var maxDim = 540;
+        var targetW = img.width;
+        var targetH = img.height;
+        if (targetW > maxDim || targetH > maxDim) {
+          if (targetW > targetH) {
+            targetH = Math.round((targetH * maxDim) / targetW);
+            targetW = maxDim;
+          } else {
+            targetW = Math.round((targetW * maxDim) / targetH);
+            targetH = maxDim;
+          }
+        }
+
+        var canvas = document.getElementById('photoCanvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        burnWatermark(canvas, ctx, targetW, targetH);
+
+        var compressedData = canvas.toDataURL('image/jpeg', 0.68);
+        AppState.capturedBase64 = compressedData;
+
+        var preview = document.getElementById('capturedPhotoPreview');
+        var video = document.getElementById('webcamVideo');
+        var fallback = document.getElementById('cameraDarkFallback');
+
+        preview.src = compressedData;
+        preview.style.display = 'block';
+        video.style.display = 'none';
+        if (fallback) fallback.classList.remove('active');
+
+        stopCameraStream();
+        document.getElementById('faceStatusIndicator').innerHTML = '✅ OCR Terverifikasi (Ketuk Foto untuk Ulang)';
+        updateAttendanceButtonsState();
+        showToast('Foto perangkat siap dikirim!', 'success');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* --------------------------------------------------------------------------
+     2. MULTI-OFFICE GEOFENCING GPS (SILENT) & ATURAN 9 JAM KERJA
+     -------------------------------------------------------------------------- */
+  function fetchGPSLocation() {
+    if (!navigator.geolocation) {
+      AppState.currentLat = 0;
+      AppState.currentLong = 0;
+      AppState.nearestOfficeText = 'Browser Tidak Mendukung GPS';
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        AppState.currentLat = pos.coords.latitude;
+        AppState.currentLong = pos.coords.longitude;
+        AppState.currentAccuracy = pos.coords.accuracy;
+        computeNearestOfficeSilently(pos.coords.latitude, pos.coords.longitude);
+      },
+      function() {
+        AppState.currentLat = 0;
+        AppState.currentLong = 0;
+        AppState.currentAccuracy = null;
+        AppState.nearestOfficeText = 'GPS Tidak Terkunci (Luar Area)';
+      },
+      { enableHighAccuracy: true, timeout: 6000, maximumAge: 15000 }
+    );
+  }
+
+  function computeNearestOfficeSilently(lat, lon) {
+    var list = AppState.officeLocations;
+    if (!list || list.length === 0) {
+      AppState.nearestOfficeText = 'GPS: ' + lat.toFixed(5) + ', ' + lon.toFixed(5);
+      return;
+    }
+
+    var minDistance = 99999999;
+    var nearest = null;
+
+    for (var i = 0; i < list.length; i++) {
+      var d = calcDistanceMeters(lat, lon, list[i].latitude, list[i].longitude);
+      if (d < minDistance) {
+        minDistance = d;
+        nearest = list[i];
+      }
+    }
+
+    var isInside = (minDistance <= nearest.radius);
+    AppState.nearestOfficeText = nearest.namaLokasi + (isInside ? " [Dalam Radius " + minDistance + "m]" : " [Luar Radius " + minDistance + "m]");
+  }
+
+  function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+    var R = 6371000;
+    var dLat = (lat2 - lat1) * Math.PI / 180;
+    var dLon = (lon2 - lon1) * Math.PI / 180;
+    var a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+            Math.sin(dLon/2) * Math.sin(dLon/2);
+    var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+    return Math.round(R * c);
+  }
+
+  function parseClientIndoDateTime(dateTimeStr) {
+    if (!dateTimeStr) return null;
+    var parts = dateTimeStr.trim().split(' ');
+    if (parts.length < 2) return null;
+    var dParts = parts[0].split('/');
+    var tParts = parts[1].split(':');
+    if (dParts.length < 3 || tParts.length < 2) return null;
+
+    var day = parseInt(dParts[0], 10);
+    var month = parseInt(dParts[1], 10) - 1;
+    var year = parseInt(dParts[2], 10);
+    var hour = parseInt(tParts[0], 10);
+    var minute = parseInt(tParts[1], 10);
+    var second = tParts.length >= 3 ? parseInt(tParts[2], 10) : 0;
+
+    return new Date(year, month, day, hour, minute, second);
+  }
+
+  function updateAttendanceButtonsState() {
+    var btnIn = document.getElementById('btnAbsenMasuk');
+    var btnOut = document.getElementById('btnAbsenKeluar');
+    if (!btnIn || !btnOut) return;
+
+    if (!AppState.capturedBase64) {
+      btnIn.disabled = true;
+      btnOut.disabled = true;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    var isSuperAdmin = (AppState.user && AppState.user.role === 'Super Admin');
+    if (isSuperAdmin) {
+      btnIn.disabled = false;
+      btnOut.disabled = false;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    if (!AppState.todayCheckInFull) {
+      btnIn.disabled = false;
+      btnIn.innerHTML = '<span>Absen Masuk</span>';
+      btnOut.disabled = true;
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    if (AppState.todayCheckInFull && !AppState.todayCheckOutFull) {
+      btnIn.disabled = true;
+      btnIn.innerHTML = '<span>Sudah Masuk</span>';
+
+      var checkInDt = parseClientIndoDateTime(AppState.todayCheckInFull);
+      if (checkInDt && !isNaN(checkInDt.getTime())) {
+        var minOutDt = new Date(checkInDt.getTime() + MIN_WORK_HOURS_MS);
+        if (Date.now() < minOutDt.getTime()) {
+          var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+          var minTimeStr = pad(minOutDt.getHours()) + ':' + pad(minOutDt.getMinutes());
+          btnOut.disabled = true;
+          btnOut.innerHTML = '<span>Pulang Min. ' + minTimeStr + '</span>';
+          return;
+        }
+      }
+
+      btnOut.disabled = false;
+      btnOut.innerHTML = '<span>Absen Pulang</span>';
+      return;
+    }
+
+    btnIn.disabled = true;
+    btnIn.innerHTML = '<span>Sudah Masuk</span>';
+    btnOut.disabled = true;
+    btnOut.innerHTML = '<span>Sudah Pulang</span>';
+  }
+
+  function submitAttendanceProcess(type) {
+    if (!AppState.capturedBase64) {
+      showToast('Wajib mengambil foto selfie terlebih dahulu!', 'error');
+      return;
+    }
+
+    var isSuperAdmin = (AppState.user && AppState.user.role === 'Super Admin');
+    if (!isSuperAdmin && type === 'OUT') {
+      if (!AppState.todayCheckInFull) {
+        showToast('Anda belum melakukan Absen Masuk hari ini.', 'error');
+        return;
+      }
+      var checkInDt = parseClientIndoDateTime(AppState.todayCheckInFull);
+      if (checkInDt && !isNaN(checkInDt.getTime())) {
+        var minOutDt = new Date(checkInDt.getTime() + MIN_WORK_HOURS_MS);
+        if (Date.now() < minOutDt.getTime()) {
+          var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+          var minTimeStr = pad(minOutDt.getHours()) + ':' + pad(minOutDt.getMinutes());
+          showToast('Terikat kerja 9 jam! Anda baru dapat Absen Pulang mulai pukul ' + minTimeStr + ' WIB.', 'error');
+          updateAttendanceButtonsState();
+          return;
+        }
+      }
+    }
+
+    var btnIn = document.getElementById('btnAbsenMasuk');
+    var btnOut = document.getElementById('btnAbsenKeluar');
+    btnIn.disabled = true;
+    btnOut.disabled = true;
+    if (type === 'IN') {
+      btnIn.innerHTML = '<span class="spinner"></span> <span>Mencatat Masuk...</span>';
+    } else {
+      btnOut.innerHTML = '<span class="spinner"></span> <span>Mencatat Pulang...</span>';
+    }
+
+    var payload = {
+      userId: AppState.user.id,
+      nama: AppState.user.nama,
+      role: AppState.user.role,
+      type: type,
+      latitude: AppState.currentLat || 0,
+      longitude: AppState.currentLong || 0,
+      photoBase64: AppState.capturedBase64
+    };
+
+    callServer('submitPresensi', payload, function(res) {
+      if (res && res.success) {
+        var now = new Date();
+        var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+        var nowTime = pad(now.getHours()) + ':' + pad(now.getMinutes());
+        var fullNowStr = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                         pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+        if (type === 'IN') {
+          document.getElementById('statMasuk').innerText = nowTime;
+          document.getElementById('presenceStatusBadge').innerText = 'Sudah Masuk';
+          AppState.todayCheckInFull = fullNowStr;
+        } else {
+          document.getElementById('statKeluar').innerText = nowTime;
+          document.getElementById('presenceStatusBadge').innerText = 'Sudah Pulang';
+          AppState.todayCheckOutFull = fullNowStr;
+        }
+
+        showToast(res.message, 'success');
+        closePresenceModal();
+        loadDashboardData();
+      } else {
+        updateAttendanceButtonsState();
+        showToast((res ? res.message : 'Gagal presensi'), 'error');
+      }
+    }, function() {
+      updateAttendanceButtonsState();
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     3. KOREKSI PRESENSI (LUPA CHECKOUT / KENDALA LAPANGAN - SEMUA ROLE)
+     -------------------------------------------------------------------------- */
+  var _userKoreksiRefLogs = [];
+  var _userKoreksiQuotaInfo = { usedCount: 0, maxLimit: 7, remaining: 7, isLimitReached: false };
+
+  function getClientMaxKoreksiLimit(role) {
+    if (role === 'Driver' || role === 'Security') return 3;
+    if (role === 'Staff') return 7;
+    return 99;
+  }
+
+  function openKoreksiAbsensiModal() {
+    var modalEl = document.getElementById('koreksiAbsensiModal');
+    modalEl.classList.remove('inline-desktop-mode', 'is-closing');
+    if (modalEl.parentNode !== document.body) document.body.appendChild(modalEl);
+    var sheet = modalEl.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.classList.remove('is-closing', 'is-dragging');
+      sheet.style.transform = '';
+    }
+    modalEl.style.backgroundColor = '';
+    modalEl.classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+    switchKoreksiAbsensiTab('form');
+  }
+
+  function switchKoreksiAbsensiTab(tab) {
+    var formCont = document.getElementById('koreksiFormContainer');
+    var listCont = document.getElementById('koreksiListContainer');
+    var btnForm = document.getElementById('tabBtnKoreksiForm');
+    var btnList = document.getElementById('tabBtnKoreksiList');
+
+    if (tab === 'form') {
+      formCont.style.display = 'block';
+      listCont.style.display = 'none';
+      btnForm.classList.add('active');
+      btnList.classList.remove('active');
+      loadKoreksiQuotaAndLogs();
+    } else {
+      formCont.style.display = 'none';
+      listCont.style.display = 'block';
+      btnForm.classList.remove('active');
+      btnList.classList.add('active');
+      loadUserKoreksiAbsensiList();
+    }
+  }
+
+  function updateKoreksiQuotaBannerUI(quota) {
+    var banner = document.getElementById('koreksiQuotaBanner');
+    var counter = document.getElementById('koreksiQuotaCounter');
+    var submitBtn = document.getElementById('btnSubmitKoreksi');
+    if (!banner || !counter || !AppState.user) return;
+
+    var role = AppState.user.role;
+    var maxLim = (quota && quota.maxLimit !== undefined) ? quota.maxLimit : getClientMaxKoreksiLimit(role);
+    var used = (quota && quota.usedCount !== undefined) ? quota.usedCount : 0;
+    var isReached = (role !== 'Super Admin') && (used >= maxLim);
+
+    _userKoreksiQuotaInfo = {
+      usedCount: used,
+      maxLimit: maxLim,
+      remaining: Math.max(0, maxLim - used),
+      isLimitReached: isReached
+    };
+
+    if (role === 'Super Admin') {
+      banner.style.background = '#f0fdfa';
+      banner.style.borderColor = '#99f6e4';
+      banner.style.color = '#0f766e';
+      counter.innerText = 'Super Admin (Tanpa Batas)';
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>🕒 Kirim Pengajuan Koreksi</span>';
+      }
+      return;
+    }
+
+    if (isReached) {
+      banner.style.background = '#fef2f2';
+      banner.style.borderColor = '#fecaca';
+      banner.style.color = '#b91c1c';
+      counter.innerText = 'Habis (' + used + ' / ' + maxLim + ' Kali)';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>🚫 Batas Koreksi (' + maxLim + 'x) Tercapai</span>';
+      }
+    } else {
+      banner.style.background = '#f0f9ff';
+      banner.style.borderColor = '#bae6fd';
+      banner.style.color = '#0369a1';
+      counter.innerText = 'Terpakai ' + used + ' / ' + maxLim + ' Kali (Sisa ' + (maxLim - used) + ')';
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>🕒 Kirim Pengajuan Koreksi</span>';
+      }
+    }
+  }
+
+  function loadKoreksiQuotaAndLogs() {
+    if (!AppState.user) return;
+    updateKoreksiQuotaBannerUI({ usedCount: 0, maxLimit: getClientMaxKoreksiLimit(AppState.user.role) });
+
+    callServer('getKoreksiAbsensiList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      if (res && res.quotaInfo) {
+        updateKoreksiQuotaBannerUI(res.quotaInfo);
+      }
+    });
+
+    loadKoreksiReferenceLogs();
+  }
+
+  function indoDateToIsoInput(indoDateTimeStr) {
+    if (!indoDateTimeStr) return '';
+    var datePart = indoDateTimeStr.split(' ')[0];
+    var parts = datePart.split('/');
+    if (parts.length === 3) {
+      return parts[2] + '-' + ('0' + parts[1]).slice(-2) + '-' + ('0' + parts[0]).slice(-2);
+    }
+    return '';
+  }
+
+  function loadKoreksiReferenceLogs() {
+    var sel = document.getElementById('koreksiRefAbsensi');
+    if (!sel || !AppState.user) return;
+
+    sel.innerHTML = '<option value="-">-- Input Tanggal Manual (Kendala Sinyal / Belum Tercatat) --</option>';
+
+    var reqPayload = {
+      page: 1,
+      limit: 60,
+      filterRole: AppState.user.role,
+      requestingRole: AppState.user.role,
+      filterDate: 'ALL'
+    };
+
+    callServer('getAttendanceMonitoring', reqPayload, function(res) {
+      var allLogs = (res && res.data) ? res.data : [];
+      var myLogs = allLogs.filter(function(item) {
+        return item.idUser === AppState.user.id;
+      });
+      _userKoreksiRefLogs = myLogs;
+
+      var opts = '<option value="-">-- Input Tanggal Manual (Kendala Sinyal / Belum Tercatat) --</option>';
+      for (var i = 0; i < myLogs.length; i++) {
+        var lg = myLogs[i];
+        var baseDt = lg.waktuMasuk || lg.waktuKeluar || '';
+        var dateLabel = baseDt ? baseDt.split(' ')[0] : '-';
+        var inTxt = lg.waktuMasuk ? extractTimeOnly(lg.waktuMasuk) : '--:--';
+        var outTxt = lg.waktuKeluar ? extractTimeOnly(lg.waktuKeluar) : 'Belum Checkout';
+        var tag = (!lg.waktuKeluar || !lg.waktuMasuk) ? '⚠️ ' : '• ';
+        opts += '<option value="' + lg.idAbsensi + '">' + tag + dateLabel + ' (In: ' + inTxt + ' | Out: ' + outTxt + ')</option>';
+      }
+      sel.innerHTML = opts;
+    });
+  }
+
+  function onSelectKoreksiRefAbsensi() {
+    var selVal = document.getElementById('koreksiRefAbsensi').value;
+    if (!selVal || selVal === '-') return;
+
+    for (var i = 0; i < _userKoreksiRefLogs.length; i++) {
+      var lg = _userKoreksiRefLogs[i];
+      if (lg.idAbsensi === selVal) {
+        var baseDt = lg.waktuMasuk || lg.waktuKeluar || '';
+        var isoDate = indoDateToIsoInput(baseDt);
+        if (isoDate) {
+          document.getElementById('koreksiTanggal').value = isoDate;
+        }
+        if (!lg.waktuKeluar || lg.waktuKeluar.trim() === '') {
+          document.getElementById('koreksiJenis').value = 'Check Out';
+          document.getElementById('koreksiJamBaru').value = '17:00';
+        } else if (!lg.waktuMasuk || lg.waktuMasuk.trim() === '') {
+          document.getElementById('koreksiJenis').value = 'Check In';
+          document.getElementById('koreksiJamBaru').value = '08:30';
+        }
+        break;
+      }
+    }
+  }
+
+  function handleKoreksiAbsensiSubmit() {
+    if (_userKoreksiQuotaInfo && _userKoreksiQuotaInfo.isLimitReached) {
+      showToast('Batas maksimal koreksi presensi bulan ini (' + _userKoreksiQuotaInfo.maxLimit + ' kali) untuk role ' + AppState.user.role + ' sudah tercapai!', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btnSubmitKoreksi');
+    var tglVal = document.getElementById('koreksiTanggal').value;
+    var jamVal = document.getElementById('koreksiJamBaru').value;
+    var alasanVal = document.getElementById('koreksiAlasan').value.trim();
+
+    if (!tglVal || !jamVal || !alasanVal) {
+      showToast('Tanggal presensi, jam sebenarnya, dan alasan wajib diisi!', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengirim Koreksi...</span>';
+
+    var sendKoreksiPayload = function(photoB64) {
+      var payload = {
+        idAbsensi: document.getElementById('koreksiRefAbsensi').value || '-',
+        userId: AppState.user.id,
+        nama: AppState.user.nama,
+        role: AppState.user.role,
+        tanggalAbsen: tglVal,
+        jenisKoreksi: document.getElementById('koreksiJenis').value,
+        jamBaru: jamVal,
+        alasan: alasanVal,
+        photoBase64: photoB64 || ''
+      };
+
+      callServer('submitKoreksiAbsensi', payload, function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🕒 Kirim Pengajuan Koreksi</span>';
+        if (res && res.success) {
+          showToast(res.message, 'success');
+          document.getElementById('koreksiAbsensiForm').reset();
+          switchKoreksiAbsensiTab('list');
+        } else {
+          showToast(res ? res.message : 'Gagal mengirim pengajuan koreksi', 'error');
+        }
+      }, function() {
+        btn.disabled = false;
+        btn.innerHTML = '<span>🕒 Kirim Pengajuan Koreksi</span>';
+      });
+    };
+
+    var fileInp = document.getElementById('koreksiFotoFile');
+    var file = fileInp && fileInp.files && fileInp.files[0];
+
+    if (file && typeof compressImageFileToBase64 === 'function') {
+      compressImageFileToBase64(file, 540, 0.68, function(compressedB64) {
+        sendKoreksiPayload(compressedB64);
+      });
+    } else {
+      sendKoreksiPayload('');
+    }
+  }
+
+  function loadUserKoreksiAbsensiList() {
+    var cont = document.getElementById('koreksiListContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat koreksi presensi...</p>';
+
+    callServer('getKoreksiAbsensiList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Belum ada riwayat pengajuan koreksi presensi.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>Koreksi ' + it.jenisKoreksi + ' • ' + it.tanggalAbsen + '</strong>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d6b88;">Jam Koreksi: ' + it.jamBaru + ' WIB <span style="font-weight: 400; color: var(--text-muted);">(' + it.idKoreksi + ')</span></div>';
+        html += '  <div style="font-size: 12px; margin: 4px 0;">Alasan: ' + it.alasan + '</div>';
+        if (it.fotoBukti && it.fotoBukti !== '-') {
+          html += '  <a href="' + it.fotoBukti + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Foto Bukti</a>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+</script>
