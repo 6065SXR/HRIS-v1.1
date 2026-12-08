@@ -1,0 +1,313 @@
+<!-- ==========================================================================
+     MODUL MODALS (4/4): PANEL KANAN MANAJEMEN KARYAWAN & AKUN REKANAN (HRIS)
+     File: modal_akun_admin.html
+     ========================================================================== -->
+
+<!-- PANEL KANAN INLINE: MANAJEMEN KARYAWAN & HRIS SUPER ADMIN -->
+<section class="admin-inline-workspace" id="adminWorkspaceView" style="display: none;">
+  <div class="admin-workspace-header">
+    <div>
+      <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Manajemen Karyawan & Akun Rekanan</h3>
+      <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kelola master karyawan, lokasi penempatan klien, akun rekanan & persetujuan</p>
+    </div>
+    <button type="button" class="btn-back-home-hris" onclick="closeAdminWorkspace()">
+      <span>← Kembali ke Beranda</span>
+    </button>
+  </div>
+
+  <div class="tab-bar" style="overflow-x: auto;">
+    <button type="button" class="tab-item active" onclick="switchAdminTab('users')">
+      Karyawan & Klien <span class="admin-tab-badge" id="adminTabBadgeUsers"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('monitoring')">
+      Presensi <span class="admin-tab-badge" id="adminTabBadgePresensi"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('approvalIzin')">
+      Cuti <span class="admin-tab-badge" id="adminTabBadgeCuti"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('approvalSPJ')">
+      SPJ <span class="admin-tab-badge" id="adminTabBadgeSPJ"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('checkpoint')">
+      Checkpoint <span class="admin-tab-badge" id="adminTabBadgeCheckpoint"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('koreksi')">
+      Koreksi <span class="admin-tab-badge" id="adminTabBadgeKoreksi"></span>
+    </button>
+    <button type="button" class="tab-item" onclick="switchAdminTab('tukarShift')">
+      Tukar Shift <span class="admin-tab-badge" id="adminTabBadgeTukarShift"></span>
+    </button>
+  </div>
+
+  <!-- TAB 1: KARYAWAN & AKUN REKANAN -->
+  <div id="tabAdminUsers">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <input type="text" id="adminUserSearchInput" class="form-control hris-filter-input" placeholder="🔍 Cari nama, username, penempatan klien..." oninput="renderAdminUsersView()">
+        <select id="adminUserRoleFilter" class="form-control hris-filter-select" onchange="renderAdminUsersView()">
+          <option value="All">Semua Divisi / Role</option>
+          <option value="Driver">Driver</option>
+          <option value="Security">Security</option>
+          <option value="Staff">Staff</option>
+          <option value="Rekanan">Rekanan (Client)</option>
+          <option value="Super Admin">Super Admin</option>
+        </select>
+        <select id="adminUserStatusFilter" class="form-control hris-filter-select" onchange="renderAdminUsersView()">
+          <option value="All">Semua Status</option>
+          <option value="Aktif">Aktif</option>
+          <option value="Nonaktif">Nonaktif</option>
+        </select>
+      </div>
+
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewUsersTable" onclick="switchAdminSubViewMode('users', 'table')">📊 Tabel</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewUsersCard" onclick="switchAdminSubViewMode('users', 'card')">🗂️ Kartu</button>
+        </div>
+        <button type="button" class="btn-export-excel" style="padding: 9px 12px; font-size: 12px;" onclick="exportEmployeesToExcel()" title="Download seluruh data karyawan ke Excel">
+          <span>📥 Export</span>
+        </button>
+        <button type="button" id="btnToggleImportEmployee" class="btn-export-pdf" style="padding: 9px 12px; font-size: 12px; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;" onclick="toggleAdminImportEmployeeBox()" title="Upload banyak karyawan via file Excel">
+          <span>📤 Import</span>
+        </button>
+        <button type="button" id="btnToggleAddEmployee" class="btn-submit" style="width: auto; padding: 9px 14px; font-size: 12px; white-space: nowrap;" onclick="toggleAdminEmployeeForm()">
+          <span>+ Tambah Akun</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- PANEL IMPORT MASSAL KARYAWAN VIA EXCEL / CSV -->
+    <div id="adminUserImportCard" class="list-item-card" style="display: none; background: #eff6ff; border-color: #bfdbfe; margin-bottom: 14px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
+        <strong style="font-size: 13px; color: #1d4ed8;">📤 Import Massal Data Karyawan / Rekanan (Excel / CSV)</strong>
+        <button type="button" onclick="toggleAdminImportEmployeeBox(false)" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Tutup
+        </button>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #ffffff; border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;">
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #0f172a;">Langkah 1: Unduh Format Template Karyawan & Rekanan</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Gunakan file Excel template ini agar urutan kolom sesuai database</div>
+        </div>
+        <button type="button" class="btn-export-excel" style="padding: 8px 13px; font-size: 12px;" onclick="downloadEmployeeImportTemplate()">
+          <span>📥 Unduh Format Template (.xlsx)</span>
+        </button>
+      </div>
+
+      <div style="background: #ffffff; border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px;">
+        <div style="font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">Langkah 2: Pilih File Excel (.xlsx / .xls / .csv) untuk Diunggah</div>
+        <input type="file" id="adminEmployeeExcelInput" class="form-control" accept=".xlsx,.xls,.csv" onchange="handleEmployeeExcelFileSelected(event)">
+        <small style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 4px;">
+          Urutan kolom: <code>Username</code>, <code>Password</code>, <code>Nama</code>, <code>Role</code> (Driver / Security / Staff / Rekanan / Super Admin), <code>Jabatan</code>, <code>Sisa_Cuti</code>, <code>Status_Akun</code>, <code>Penempatan_Klien</code>
+        </small>
+      </div>
+
+      <div id="adminEmployeeImportPreviewWrap" style="display: none; margin-top: 12px;">
+        <div style="font-size: 12.5px; font-weight: 800; color: #1e3a8a; margin-bottom: 6px;" id="adminEmployeeImportPreviewTitle">Pratinjau Data Import</div>
+        <div id="adminEmployeeImportPreviewTable"></div>
+        <button type="button" id="btnConfirmImportEmployees" class="btn-submit" style="margin-top: 10px;" onclick="submitBulkImportEmployees()">
+          <span>💾 Simpan & Import Semua Akun ke Database</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FORM TAMBAH / EDIT AKUN KARYAWAN ATAU AKUN REKANAN -->
+    <div id="adminUserFormCard" class="list-item-card" style="display: none; background: #f0fdfa; border-color: #99f6e4; margin-bottom: 14px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+        <strong id="empFormModeTitle" style="font-size: 13px; color: #0f766e;">+ Tambah Akun Karyawan / Rekanan Baru</strong>
+        <button type="button" onclick="resetAdminEmployeeForm(true)" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Tutup
+        </button>
+      </div>
+
+      <form id="adminEmployeeForm" onsubmit="event.preventDefault(); handleSaveEmployeeForm();">
+        <input type="hidden" id="empEditId" value="">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Nama Lengkap / Nama Perusahaan Rekanan</label>
+            <input type="text" id="empNama" class="form-control" placeholder="Contoh: Hendra Wijaya / PT. Maju Jaya" required>
+          </div>
+          <div class="form-group">
+            <label>Username Login</label>
+            <input type="text" id="empUsername" class="form-control" placeholder="Contoh: driver2 / client_majujaya" required>
+          </div>
+        </div>
+
+        <div class="form-group" id="empPasswordFieldGroup">
+          <label>Password Awal</label>
+          <input type="text" id="empPassword" class="form-control" placeholder="Minimal 6 karakter (Contoh: Petir@2026)">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Divisi / Role</label>
+            <select id="empRole" class="form-control" required>
+              <option value="Driver">Driver</option>
+              <option value="Security">Security</option>
+              <option value="Staff">Staff</option>
+              <option value="Rekanan">Rekanan (Client View Terbatas)</option>
+              <option value="Super Admin">Super Admin</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Penempatan / Lokasi Klien</label>
+            <select id="empPenempatanKlien" class="form-control" required>
+              <option value="Internal PT. Petir">Internal PT. Petir</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jabatan / Posisi</label>
+            <input type="text" id="empJabatan" class="form-control" placeholder="Contoh: Security Pos / PIC Klien Rekanan" required>
+          </div>
+          <div class="form-group">
+            <label>Kuota Sisa Cuti (Hari)</label>
+            <input type="number" id="empSisaCuti" class="form-control" min="0" max="60" value="12" required>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveEmployee" class="btn-submit" style="margin-top: 4px;">
+          <span>💾 Simpan Data Akun</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="adminUserListContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar pengguna...</p>
+    </div>
+  </div>
+
+  <!-- TAB 2: PRESENSI HARIAN -->
+  <div id="tabAdminMonitoring" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <input type="date" id="adminMonitorDate" class="form-control hris-filter-select" onchange="loadAdminAttendance()" title="Filter Tanggal Presensi">
+        <input type="text" id="adminMonitorSearchInput" class="form-control hris-filter-input" placeholder="🔍 Cari nama karyawan, divisi, wilayah..." oninput="renderAdminAttendanceView()">
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewMonitoringTable" onclick="switchAdminSubViewMode('monitoring', 'table')">📊 Tabel</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewMonitoringCard" onclick="switchAdminSubViewMode('monitoring', 'card')">🗂️ Kartu</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminMonitoringListContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat riwayat presensi...</p>
+    </div>
+  </div>
+
+  <!-- TAB 3: APPROVAL CUTI & IZIN -->
+  <div id="tabAdminApprovalIzin" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <select id="adminIzinStatusFilter" class="form-control hris-filter-select" onchange="renderAdminIzinView()">
+          <option value="All">Semua Status Cuti/Izin</option>
+          <option value="Pending">Menunggu Approval (Pending)</option>
+          <option value="Approved">Disetujui (Approved)</option>
+          <option value="Rejected">Ditolak (Rejected)</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewIzinCard" onclick="switchAdminSubViewMode('approvalIzin', 'card')">🗂️ Kartu</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewIzinTable" onclick="switchAdminSubViewMode('approvalIzin', 'table')">📊 Tabel</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminIzinApprovalContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean cuti...</p>
+    </div>
+  </div>
+
+  <!-- TAB 4: APPROVAL SPJ DINAS -->
+  <div id="tabAdminApprovalSPJ" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <select id="adminSPJStatusFilter" class="form-control hris-filter-select" onchange="renderAdminSPJView()">
+          <option value="All">Semua Status SPJ</option>
+          <option value="Pending">Menunggu Approval (Pending)</option>
+          <option value="Approved">Disetujui (Approved)</option>
+          <option value="Rejected">Ditolak (Rejected)</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewSPJCard" onclick="switchAdminSubViewMode('approvalSPJ', 'card')">🗂️ Kartu</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewSPJTable" onclick="switchAdminSubViewMode('approvalSPJ', 'table')">📊 Tabel</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminSPJApprovalContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPJ...</p>
+    </div>
+  </div>
+
+  <!-- TAB 5: MONITORING CHECKPOINT -->
+  <div id="tabAdminCheckpoint" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <input type="text" id="adminCheckpointSearchInput" class="form-control hris-filter-input" placeholder="🔍 Cari nama petugas, wilayah, catatan..." oninput="renderAdminCheckpointView()">
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewCheckpointCard" onclick="switchAdminSubViewMode('checkpoint', 'card')">🗂️ Kartu</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewCheckpointTable" onclick="switchAdminSubViewMode('checkpoint', 'table')">📊 Tabel</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminCheckpointContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat log checkpoint...</p>
+    </div>
+  </div>
+
+  <!-- TAB 6: APPROVAL KOREKSI PRESENSI -->
+  <div id="tabAdminKoreksi" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <select id="adminKoreksiStatusFilter" class="form-control hris-filter-select" onchange="renderAdminKoreksiView()">
+          <option value="All">Semua Status Koreksi</option>
+          <option value="Pending">Menunggu Approval (Pending)</option>
+          <option value="Approved">Disetujui (Approved)</option>
+          <option value="Rejected">Ditolak (Rejected)</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewKoreksiTable" onclick="switchAdminSubViewMode('koreksi', 'table')">📊 Tabel</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewKoreksiCard" onclick="switchAdminSubViewMode('koreksi', 'card')">🗂️ Kartu</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminKoreksiContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean koreksi presensi...</p>
+    </div>
+  </div>
+
+  <!-- TAB 7: APPROVAL TUKAR / GANTI SHIFT SECURITY -->
+  <div id="tabAdminTukarShift" style="display: none;">
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <select id="adminTukarShiftStatusFilter" class="form-control hris-filter-select" onchange="renderAdminTukarShiftView()">
+          <option value="All">Semua Status Tukar Shift</option>
+          <option value="Pending HRD">Siap Approve HRD (Pending HRD)</option>
+          <option value="Menunggu Rekan">Menunggu Konfirmasi Rekan</option>
+          <option value="Approved">Disetujui HRD (Approved)</option>
+          <option value="Rejected">Ditolak (Rejected)</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="hris-view-toggle">
+          <button type="button" class="hris-toggle-btn active" id="btnViewTukarShiftCard" onclick="switchAdminSubViewMode('tukarShift', 'card')">🗂️ Kartu</button>
+          <button type="button" class="hris-toggle-btn" id="btnViewTukarShiftTable" onclick="switchAdminSubViewMode('tukarShift', 'table')">📊 Tabel</button>
+        </div>
+      </div>
+    </div>
+    <div id="adminTukarShiftContainer">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean tukar shift Security...</p>
+    </div>
+  </div>
+</section>
