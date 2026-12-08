@@ -1,0 +1,1106 @@
+<!-- ==========================================================================
+     MODUL MODALS (2/4): RIWAYAT PRESENSI, ATTENDANCE DETAILS & REKAP E-SLIP
+     File: modal_riwayat_eslip.html
+     ========================================================================== -->
+
+<!-- MODAL 5: RIWAYAT PRESENSI (DIREKTORI KARYAWAN PER DIVISI UNTUK SUPER ADMIN) -->
+<div class="modal-overlay" id="historyModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 19px; font-weight: 800; color: #0f172a;">Riwayat Presensi</h3>
+        <p id="historyModalSubtitle" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ketuk tanggal pada kartu untuk melihat detail lokasi & foto</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <div class="export-btn-group" id="attendanceExportButtons">
+          <button type="button" class="btn-export-excel" onclick="exportAttendanceToExcel()" title="Unduh Rekap Excel / CSV">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg>
+            <span>Excel</span>
+          </button>
+          <button type="button" class="btn-export-pdf" onclick="exportAttendanceToPDF()" title="Cetak / Unduh Laporan PDF">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+            <span>PDF</span>
+          </button>
+        </div>
+        <button class="close-modal-btn" onclick="closeModal('historyModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Role Pill (Hanya Tampil untuk Super Admin) -->
+    <div id="historyRoleFilterContainer" style="display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 10px 0; border-bottom: 1px solid #eef2f6;">
+      <button type="button" class="filter-pill-btn active" data-role="All" onclick="filterHistoryByRole('All', this)">Semua Role</button>
+      <button type="button" class="filter-pill-btn" data-role="Driver" onclick="filterHistoryByRole('Driver', this)">Driver</button>
+      <button type="button" class="filter-pill-btn" data-role="Security" onclick="filterHistoryByRole('Security', this)">Security</button>
+      <button type="button" class="filter-pill-btn" data-role="Staff" onclick="filterHistoryByRole('Staff', this)">Staff</button>
+      <button type="button" class="filter-pill-btn" data-role="Super Admin" onclick="filterHistoryByRole('Super Admin', this)">Admin</button>
+    </div>
+
+    <!-- Dropdown Filter Bulan & Tahun (Aktif untuk Driver, Staff, Security & Semua Akun) -->
+    <div id="historyMonthYearFilterBar" style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; padding: 10px 0 12px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label style="font-size: 11px; margin-bottom: 4px;">Filter Bulan</label>
+        <select id="historyMonthFilter" class="form-control" style="padding: 8px 10px; font-size: 12.5px;" onchange="applyHistoryMonthYearFilter()">
+          <option value="ALL">Semua Bulan</option>
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label style="font-size: 11px; margin-bottom: 4px;">Tahun</label>
+        <select id="historyYearFilter" class="form-control" style="padding: 8px 10px; font-size: 12.5px;" onchange="applyHistoryMonthYearFilter()">
+          <option value="ALL">Semua Tahun</option>
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Kontainer List Riwayat Presensi / Direktori Karyawan per Divisi -->
+    <div id="historyListContainer" style="padding-top: 6px; min-height: 240px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat...</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 5B: ATTENDANCE DETAILS (MUNCUL SAAT TANGGAL DI KARTU PRESENSI DIKLIK) -->
+<div class="modal-overlay" id="attendanceDetailModal" style="z-index: 1220;">
+  <div class="modal-sheet" style="max-width: 520px;">
+    <div class="att-detail-topbar">
+      <button type="button" class="att-detail-back-btn" onclick="closeModal('attendanceDetailModal')" aria-label="Kembali">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
+          <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/>
+        </svg>
+      </button>
+      <h3>Detail Presensi</h3>
+    </div>
+
+    <!-- Kotak Ringkasan Tanggal & Jam -->
+    <div class="att-detail-summary-card">
+      <div class="att-detail-date-line" id="attDetailFullDate">Senin, 7 Desember 2026</div>
+      <div class="att-detail-time-range" id="attDetailTimeRange">08:40 - 18:11</div>
+      <div class="att-detail-emp-sub" id="attDetailEmpInfo">Nama Karyawan • Role</div>
+    </div>
+
+    <!-- BAGIAN CHECK IN -->
+    <div class="att-detail-section">
+      <h4 class="att-detail-section-title">Absen Masuk (Check In)</h4>
+
+      <div class="att-detail-field-label">Lokasi</div>
+      <div class="att-detail-field-value" id="attDetailInLocation">-</div>
+
+      <div class="att-detail-field-label" style="margin-top: 14px;">Foto Bukti</div>
+      <div id="attDetailInImageWrapper"></div>
+    </div>
+
+    <div class="att-detail-divider"></div>
+
+    <!-- BAGIAN CHECK OUT -->
+    <div class="att-detail-section">
+      <h4 class="att-detail-section-title">Absen Pulang (Check Out)</h4>
+
+      <div class="att-detail-field-label">Lokasi</div>
+      <div class="att-detail-field-value" id="attDetailOutLocation">-</div>
+
+      <div class="att-detail-field-label" style="margin-top: 14px;">Foto Bukti</div>
+      <div id="attDetailOutImageWrapper"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 9: REKAP & E-SLIP BULANAN (INTEGRASI KEHADIRAN, LEMBUR SPL & KLAIM SPJ) -->
+<div class="modal-overlay" id="monthlyRecapModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Rekap & E-Slip Bulanan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ringkasan kehadiran, lembur SPL & klaim perjalanan dinas</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-export-pdf" onclick="exportMonthlyRecapToPDF()" title="Cetak / Unduh E-Slip PDF">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+          <span>Cetak PDF</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('monthlyRecapModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Periode Bulan, Tahun & Karyawan (Khusus Super Admin) -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Bulan</label>
+        <select id="recapMonthSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()">
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Tahun</label>
+        <select id="recapYearSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="recapAdminEmployeeFilterRow" style="display: none; padding-top: 10px;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Pilih Karyawan (Super Admin)</label>
+        <select id="recapEmployeeSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadMonthlyRecapReport()"></select>
+      </div>
+    </div>
+
+    <!-- Kontainer Hasil E-Slip -->
+    <div id="monthlyRecapContent" style="padding-top: 14px; min-height: 220px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat ringkasan bulanan...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA MODALS (2/4): RIWAYAT PRESENSI (BAHASA INDONESIA + FILTER BULAN),
+     ATTENDANCE DETAILS, EKSPOR EXCEL/PDF & REKAP E-SLIP BULANAN
+     ========================================================================== */
+
+  var _cachedDivisionEmployees = [];
+  var _selectedHistoryEmployee = null;
+  var _rawFetchedAttendanceData = [];
+  var _currentHistoryNavMeta = null;
+
+  /**
+   * Normalisasi otomatis teks bahasa Inggris dari database ke Bahasa Indonesia
+   * (Menangani nama hari, bulan, status radius, dan status kehadiran)
+   */
+  function normalizeAttendanceTextToIndo(rawText) {
+    if (!rawText) return '';
+    var txt = rawText.toString();
+
+    var replacements = [
+      [/\bSunday\b/gi, 'Minggu'],
+      [/\bMonday\b/gi, 'Senin'],
+      [/\bTuesday\b/gi, 'Selasa'],
+      [/\bWednesday\b/gi, 'Rabu'],
+      [/\bThursday\b/gi, 'Kamis'],
+      [/\bFriday\b/gi, 'Jumat'],
+      [/\bSaturday\b/gi, 'Sabtu'],
+      [/\bSun\b/g, 'Min'],
+      [/\bMon\b/g, 'Sen'],
+      [/\bTue\b/g, 'Sel'],
+      [/\bWed\b/g, 'Rab'],
+      [/\bThu\b/g, 'Kam'],
+      [/\bFri\b/g, 'Jum'],
+      [/\bSat\b/g, 'Sab'],
+      [/\bWeekend\b/gi, 'Akhir Pekan'],
+      [/\bJanuary\b/gi, 'Januari'],
+      [/\bFebruary\b/gi, 'Februari'],
+      [/\bMarch\b/gi, 'Maret'],
+      [/\bMay\b/gi, 'Mei'],
+      [/\bJune\b/gi, 'Juni'],
+      [/\bJuly\b/gi, 'Juli'],
+      [/\bAugust\b/gi, 'Agustus'],
+      [/\bOctober\b/gi, 'Oktober'],
+      [/\bDecember\b/gi, 'Desember'],
+      [/\bOutside Radius\b/gi, 'Luar Area'],
+      [/\bOut of Radius\b/gi, 'Luar Area'],
+      [/\bWithin Radius\b/gi, 'Dalam Radius'],
+      [/\bInside Radius\b/gi, 'Dalam Radius'],
+      [/\bDirect Checkout\b/gi, 'Pulang Langsung'],
+      [/\bNot Checked Out\b/gi, 'Belum Checkout'],
+      [/\bOn Time\b/gi, 'Tepat Waktu'],
+      [/\bPresent\b/gi, 'Hadir'],
+      [/\bLate\b/gi, 'Terlambat'],
+      [/\bhours?\b/gi, 'Jam'],
+      [/\bminutes?\b/gi, 'Menit'],
+      [/\bmins?\b/gi, 'Menit']
+    ];
+
+    for (var i = 0; i < replacements.length; i++) {
+      txt = txt.replace(replacements[i][0], replacements[i][1]);
+    }
+    return txt;
+  }
+
+  /**
+   * Ekstrak komponen tanggal (day, month '01'..'12', year '2026', Date object)
+   * dari berbagai format string tanggal database (dd/MM/yyyy, yyyy-MM-dd, dll.)
+   */
+  function extractDateComponentsFromRecord(dateStr) {
+    if (!dateStr) return null;
+    var clean = normalizeAttendanceTextToIndo(dateStr).trim();
+    var datePart = clean.split(' ')[0];
+
+    if (datePart.indexOf('/') !== -1) {
+      var p = datePart.split('/');
+      if (p.length === 3) {
+        var d = parseInt(p[0], 10);
+        var m = parseInt(p[1], 10);
+        var y = parseInt(p[2], 10);
+        if (!isNaN(d) && !isNaN(m) && !isNaN(y)) {
+          return {
+            day: d,
+            month: ('0' + m).slice(-2),
+            year: y.toString(),
+            dateObj: new Date(y, m - 1, d)
+          };
+        }
+      }
+    } else if (datePart.indexOf('-') !== -1) {
+      var p2 = datePart.split('-');
+      if (p2.length === 3) {
+        var y2 = parseInt(p2[0], 10);
+        var m2 = parseInt(p2[1], 10);
+        var d2 = parseInt(p2[2], 10);
+        if (!isNaN(d2) && !isNaN(m2) && !isNaN(y2)) {
+          return {
+            day: d2,
+            month: ('0' + m2).slice(-2),
+            year: y2.toString(),
+            dateObj: new Date(y2, m2 - 1, d2)
+          };
+        }
+      }
+    }
+
+    var fallbackDt = new Date(clean);
+    if (!isNaN(fallbackDt.getTime())) {
+      return {
+        day: fallbackDt.getDate(),
+        month: ('0' + (fallbackDt.getMonth() + 1)).slice(-2),
+        year: fallbackDt.getFullYear().toString(),
+        dateObj: fallbackDt
+      };
+    }
+    return null;
+  }
+
+  function openHistoryModal() {
+    document.getElementById('historyModal').classList.add('active');
+    var userRole = AppState.user ? AppState.user.role : 'Super Admin';
+    var filterContainer = document.getElementById('historyRoleFilterContainer');
+    var monthBar = document.getElementById('historyMonthYearFilterBar');
+    var mSel = document.getElementById('historyMonthFilter');
+    var ySel = document.getElementById('historyYearFilter');
+    var subtitle = document.getElementById('historyModalSubtitle');
+    _selectedHistoryEmployee = null;
+    _currentHistoryNavMeta = null;
+
+    if (monthBar) monthBar.style.display = 'grid';
+    if (mSel) mSel.value = 'ALL';
+    if (ySel) ySel.value = 'ALL';
+
+    if (userRole === 'Super Admin') {
+      if (filterContainer) filterContainer.style.display = 'flex';
+      var allPills = document.querySelectorAll('#historyRoleFilterContainer .filter-pill-btn');
+      allPills.forEach(function(p) {
+        p.classList.toggle('active', p.getAttribute('data-role') === 'All');
+      });
+      if (subtitle) subtitle.innerText = 'Ketuk tanggal pada kartu untuk melihat detail lokasi & foto';
+      loadUserHistory('All');
+    } else {
+      if (filterContainer) filterContainer.style.display = 'none';
+      if (subtitle) subtitle.innerText = 'Pilih bulan di bawah atau ketuk kartu untuk detail lokasi & foto';
+      loadUserHistory(userRole);
+    }
+  }
+
+  function filterHistoryByRole(role, btnEl) {
+    AppState.currentRoleFilter = role;
+    _selectedHistoryEmployee = null;
+    _currentHistoryNavMeta = null;
+
+    var allPills = document.querySelectorAll('#historyRoleFilterContainer .filter-pill-btn');
+    allPills.forEach(function(p) {
+      if (btnEl) {
+        p.classList.remove('active');
+      } else {
+        p.classList.toggle('active', p.getAttribute('data-role') === role);
+      }
+    });
+    if (btnEl) btnEl.classList.add('active');
+
+    var userRole = AppState.user ? AppState.user.role : 'Super Admin';
+    var monthBar = document.getElementById('historyMonthYearFilterBar');
+
+    if (userRole === 'Super Admin' && role !== 'All') {
+      if (monthBar) monthBar.style.display = 'none';
+      loadDivisionEmployeeDirectory(role);
+    } else {
+      if (monthBar) monthBar.style.display = 'grid';
+      var subtitle = document.getElementById('historyModalSubtitle');
+      if (subtitle) subtitle.innerText = 'Ketuk tanggal pada kartu untuk melihat detail lokasi & foto';
+      loadUserHistory(role);
+    }
+  }
+
+  function loadDivisionEmployeeDirectory(divisionRole) {
+    var container = document.getElementById('historyListContainer');
+    var expBtns = document.getElementById('attendanceExportButtons');
+    var subtitle = document.getElementById('historyModalSubtitle');
+
+    if (expBtns) expBtns.style.display = 'none';
+    if (subtitle) subtitle.innerText = 'Pilih nama karyawan divisi ' + divisionRole + ' untuk melihat riwayat';
+    container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat daftar karyawan ' + divisionRole + '...</p>';
+
+    callServer('getUsersList', null, function(res) {
+      var allUsers = (res && res.data) ? res.data : [];
+      var divUsers = allUsers.filter(function(u) {
+        return u.role === divisionRole;
+      });
+      _cachedDivisionEmployees = divUsers;
+
+      if (divUsers.length === 0) {
+        container.innerHTML = '<div style="text-align:center;padding:36px 14px;color:var(--text-muted);font-size:13px;">Belum ada karyawan terdaftar pada divisi <strong>' + divisionRole + '</strong>.</div>';
+        return;
+      }
+
+      var html = '<div style="margin-bottom: 10px;">';
+      html += '  <input type="text" id="historyEmployeeSearchInput" class="form-control" style="padding: 9px 12px; font-size: 12.5px;" placeholder="🔍 Cari nama karyawan ' + divisionRole + '..." oninput="renderFilteredDivisionDirectory(\'' + divisionRole + '\', this.value)">';
+      html += '</div>';
+      html += '<div id="divisionDirectoryCardsList"></div>';
+      container.innerHTML = html;
+
+      renderFilteredDivisionDirectory(divisionRole, '');
+    }, function() {
+      container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat daftar karyawan.</p>';
+    });
+  }
+
+  function renderFilteredDivisionDirectory(divisionRole, query) {
+    var listWrap = document.getElementById('divisionDirectoryCardsList');
+    if (!listWrap) return;
+
+    var q = (query || '').toLowerCase().trim();
+    var filtered = _cachedDivisionEmployees.filter(function(u) {
+      if (!q) return true;
+      return (u.nama && u.nama.toLowerCase().indexOf(q) !== -1) ||
+             (u.jabatan && u.jabatan.toLowerCase().indexOf(q) !== -1) ||
+             (u.idUser && u.idUser.toLowerCase().indexOf(q) !== -1);
+    });
+
+    if (filtered.length === 0) {
+      listWrap.innerHTML = '<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:12px;">Nama karyawan tidak ditemukan.</div>';
+      return;
+    }
+
+    var html = '<div class="division-dir-list">';
+    for (var i = 0; i < filtered.length; i++) {
+      var emp = filtered[i];
+      var initial = emp.nama ? emp.nama.charAt(0).toUpperCase() : '👤';
+      var isAktif = (emp.statusAkun === 'Aktif');
+      var safeNama = (emp.nama || '').replace(/'/g, "\\'");
+      html += '<div class="division-emp-card" onclick="selectEmployeeForHistory(\'' + emp.idUser + '\', \'' + safeNama + '\', \'' + divisionRole + '\')">';
+      html += '  <div class="division-emp-left">';
+      html += '    <div class="division-emp-avatar">' + initial + '</div>';
+      html += '    <div>';
+      html += '      <div class="division-emp-name">' + emp.nama + '</div>';
+      html += '      <div class="division-emp-sub">' + (emp.jabatan || divisionRole) + ' • <span style="color:' + (isAktif ? '#059669' : '#dc2626') + ';font-weight:700;">' + emp.statusAkun + '</span></div>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '  <div class="division-emp-arrow">Riwayat ➔</div>';
+      html += '</div>';
+    }
+    html += '</div>';
+    listWrap.innerHTML = html;
+  }
+
+  function selectEmployeeForHistory(userId, empNama, divisionRole) {
+    _selectedHistoryEmployee = { idUser: userId, nama: empNama, role: divisionRole };
+    var subtitle = document.getElementById('historyModalSubtitle');
+    if (subtitle) subtitle.innerText = 'Riwayat presensi: ' + empNama + ' (' + divisionRole + ')';
+
+    var monthBar = document.getElementById('historyMonthYearFilterBar');
+    if (monthBar) monthBar.style.display = 'grid';
+
+    var container = document.getElementById('historyListContainer');
+    container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat presensi ' + empNama + '...</p>';
+
+    var reqPayload = {
+      page: 1,
+      limit: 200,
+      filterRole: divisionRole,
+      filterUserId: userId,
+      requestingRole: 'Super Admin',
+      filterDate: 'ALL'
+    };
+
+    callServer('getAttendanceMonitoring', reqPayload, function(res) {
+      var rawData = (res && res.data) ? res.data : [];
+      var empData = rawData.filter(function(item) {
+        return item.idUser === userId;
+      });
+      _rawFetchedAttendanceData = empData;
+      _currentHistoryNavMeta = {
+        backRole: divisionRole,
+        empNama: empNama
+      };
+      applyHistoryMonthYearFilter();
+    }, function() {
+      container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat log presensi karyawan.</p>';
+    });
+  }
+
+  function loadUserHistory(roleFilter) {
+    var userRole = AppState.user ? AppState.user.role : 'Super Admin';
+    var targetRole = (userRole === 'Super Admin') ? (roleFilter || AppState.currentRoleFilter || 'All') : userRole;
+    AppState.currentRoleFilter = targetRole;
+
+    var container = document.getElementById('historyListContainer');
+    container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat riwayat presensi...</p>';
+
+    var reqPayload = {
+      page: 1,
+      limit: 200,
+      filterRole: targetRole,
+      requestingRole: userRole,
+      filterDate: 'ALL'
+    };
+
+    callServer('getAttendanceMonitoring', reqPayload, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      if (userRole !== 'Super Admin' && AppState.user && AppState.user.id) {
+        items = items.filter(function(it) {
+          return it.idUser === AppState.user.id;
+        });
+      }
+      _rawFetchedAttendanceData = items;
+      _currentHistoryNavMeta = null;
+      applyHistoryMonthYearFilter();
+    }, function() {
+      container.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat log presensi.</p>';
+    });
+  }
+
+  /**
+   * Filter daftar riwayat presensi berdasarkan Dropdown Bulan & Tahun terpilih
+   */
+  function applyHistoryMonthYearFilter() {
+    var container = document.getElementById('historyListContainer');
+    if (!container) return;
+
+    var mSel = document.getElementById('historyMonthFilter');
+    var ySel = document.getElementById('historyYearFilter');
+    var selectedMonth = mSel ? mSel.value : 'ALL';
+    var selectedYear = ySel ? ySel.value : 'ALL';
+
+    var filtered = (_rawFetchedAttendanceData || []).filter(function(it) {
+      var baseDate = it.waktuMasuk || it.waktuKeluar || '';
+      var comp = extractDateComponentsFromRecord(baseDate);
+      if (!comp) {
+        return (selectedMonth === 'ALL' && selectedYear === 'ALL');
+      }
+      if (selectedMonth !== 'ALL' && comp.month !== selectedMonth) return false;
+      if (selectedYear !== 'ALL' && comp.year !== selectedYear) return false;
+      return true;
+    });
+
+    renderHistoryPresensi(filtered, container, _currentHistoryNavMeta);
+  }
+
+  function parseDateForAttendanceCard(dateStr) {
+    var dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    var comp = extractDateComponentsFromRecord(dateStr);
+    if (comp && comp.dateObj && !isNaN(comp.dateObj.getTime())) {
+      var dayIdx = comp.dateObj.getDay();
+      var isWk = (dayIdx === 0 || dayIdx === 6);
+      return {
+        dayName: dayNames[dayIdx] || 'Hari',
+        dayNum: (comp.day < 10 ? '0' : '') + comp.day,
+        isWeekend: isWk
+      };
+    }
+    return { dayName: 'Hari', dayNum: '--', isWeekend: false };
+  }
+
+  function formatFullDetailDate(dateStr) {
+    var fullDays = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    var fullMonths = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var comp = extractDateComponentsFromRecord(dateStr);
+    if (comp && comp.dateObj && !isNaN(comp.dateObj.getTime())) {
+      var dt = comp.dateObj;
+      return fullDays[dt.getDay()] + ', ' + dt.getDate() + ' ' + fullMonths[dt.getMonth()] + ' ' + dt.getFullYear();
+    }
+    return normalizeAttendanceTextToIndo(dateStr ? dateStr.split(' ')[0] : '-');
+  }
+
+  function convertDriveUrlToDirectImage(driveUrl) {
+    if (!driveUrl || driveUrl === '-' || driveUrl.trim() === '') return null;
+    var url = driveUrl.trim();
+    if (url.indexOf('data:image/') === 0) {
+      return { primary: url, fallback: url, originalUrl: url };
+    }
+    var fileId = null;
+    var matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+    if (matchD && matchD[1]) {
+      fileId = matchD[1];
+    } else {
+      var matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (matchId && matchId[1]) {
+        fileId = matchId[1];
+      }
+    }
+    if (fileId) {
+      return {
+        primary: 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=w800',
+        fallback: 'https://lh3.googleusercontent.com/d/' + fileId + '=w800',
+        originalUrl: url
+      };
+    }
+    return { primary: url, fallback: url, originalUrl: url };
+  }
+
+  function buildAttendanceImageBoxHtml(photoUrl, altLabel) {
+    var imgObj = convertDriveUrlToDirectImage(photoUrl);
+    if (!imgObj) {
+      return '<div class="att-detail-img-placeholder" title="Tidak ada foto">' +
+             '  <svg viewBox="0 0 24 24" width="32" height="32" fill="#9ca3af"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>' +
+             '</div>';
+    }
+    return '<a href="' + imgObj.originalUrl + '" target="_blank" class="att-detail-img-link" title="Ketuk untuk memperbesar foto">' +
+           '  <img src="' + imgObj.primary + '" alt="' + altLabel + '" class="att-detail-photo-img" ' +
+           '       onerror="if(!this.dataset.tried){this.dataset.tried=\'1\';this.src=\'' + imgObj.fallback + '\';}else{this.parentNode.innerHTML=\'<div class=\\\'att-detail-img-placeholder\\\'><svg viewBox=\\\'0 0 24 24\\\' width=\\\'32\\\' height=\\\'32\\\' fill=\\\'#9ca3af\\\'><path d=\\\'M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z\\\'/></svg></div>\';}">' +
+           '</a>';
+  }
+
+  function openAttendanceDetailModal(index) {
+    var items = AppState.cachedAttendanceData || [];
+    var it = items[index];
+    if (!it) return;
+
+    var baseDate = it.waktuMasuk || it.waktuKeluar || '';
+    var fullDateText = formatFullDetailDate(baseDate);
+    var inTime = extractTimeOnly(it.waktuMasuk).replace(/\s+/g, '');
+    var outTime = extractTimeOnly(it.waktuKeluar).replace(/\s+/g, '');
+
+    document.getElementById('attDetailFullDate').innerText = fullDateText;
+    document.getElementById('attDetailTimeRange').innerText = inTime + ' - ' + outTime;
+    document.getElementById('attDetailEmpInfo').innerText = (it.nama || 'Pengguna') + ' • ' + (it.role || 'Karyawan');
+
+    var wilayahText = (it.lokasiWilayah && it.lokasiWilayah !== '-')
+      ? normalizeAttendanceTextToIndo(it.lokasiWilayah)
+      : 'Lokasi tidak tercatat di database';
+
+    document.getElementById('attDetailInLocation').innerText = it.waktuMasuk ? wilayahText : 'Belum melakukan Absen Masuk';
+    document.getElementById('attDetailInImageWrapper').innerHTML = buildAttendanceImageBoxHtml(it.fotoMasuk, 'Foto Absen Masuk');
+
+    document.getElementById('attDetailOutLocation').innerText = it.waktuKeluar ? wilayahText : 'Belum melakukan Absen Pulang';
+    document.getElementById('attDetailOutImageWrapper').innerHTML = buildAttendanceImageBoxHtml(it.fotoKeluar, 'Foto Absen Pulang');
+
+    document.getElementById('attendanceDetailModal').classList.add('active');
+  }
+
+  function extractTimeOnly(timeStr) {
+    if (!timeStr || timeStr.trim() === '') return '-- : --';
+    var splitSpace = timeStr.trim().split(' ');
+    if (splitSpace.length > 1) {
+      var timePart = splitSpace[1];
+      var timeArr = timePart.split(':');
+      if (timeArr.length >= 2) {
+        return timeArr[0] + ':' + timeArr[1];
+      }
+      return timePart;
+    }
+    return timeStr;
+  }
+
+  function formatMinutesToJamMenit(totalMinutes) {
+    var mins = Math.max(0, Math.round(totalMinutes || 0));
+    if (mins <= 0) return '0 Menit';
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    if (h > 0 && m > 0) return h + ' Jam ' + m + ' Menit';
+    if (h > 0) return h + ' Jam';
+    return m + ' Menit';
+  }
+
+  function getCheckInDiffStatus(timeStr, statusHadirStr) {
+    var t = extractTimeOnly(timeStr);
+    if (t === '-- : --') return null;
+
+    if (statusHadirStr) {
+      var sStr = normalizeAttendanceTextToIndo(statusHadirStr.toString());
+      if (sStr.indexOf('Hadir Tepat Waktu') !== -1 || sStr.indexOf('Tepat Waktu') !== -1) {
+        return { type: 'ontime', text: 'Tepat Waktu' };
+      }
+      if (sStr.indexOf('Terlambat') !== -1) {
+        var jmMatch = sStr.match(/\(([^-)]+)/);
+        if (jmMatch && jmMatch[1]) {
+          var rawDur = jmMatch[1].trim();
+          var legMatch = rawDur.match(/^\+?(\d+)\s*(?:m|Menit)$/i);
+          if (legMatch) {
+            return { type: 'late', text: 'Telat ' + formatMinutesToJamMenit(parseInt(legMatch[1], 10)) };
+          }
+          return { type: 'late', text: 'Telat ' + rawDur };
+        }
+      }
+    }
+
+    var parts = t.split(':');
+    if (parts.length < 2) return null;
+    var h = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+
+    var actualMinutes = h * 60 + m;
+    var targetMinutes = 8 * 60 + 30;
+    var diff = actualMinutes - targetMinutes;
+
+    if (diff > 0) {
+      return { type: 'late', text: 'Telat ' + formatMinutesToJamMenit(diff) };
+    } else {
+      return { type: 'ontime', text: 'Tepat Waktu' };
+    }
+  }
+
+  function getCheckOutDiffStatus(timeStr) {
+    var t = extractTimeOnly(timeStr);
+    if (t === '-- : --') {
+      return { type: 'muted', text: 'Belum Checkout' };
+    }
+    var parts = t.split(':');
+    if (parts.length < 2) return null;
+    var h = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    if (isNaN(h) || isNaN(m)) return null;
+
+    var actualMinutes = h * 60 + m;
+    var targetMinutes = 17 * 60;
+    var diff = targetMinutes - actualMinutes;
+
+    if (diff > 0) {
+      var diffH = Math.floor(diff / 60);
+      var diffM = diff % 60;
+      var text = '-' + (diffH > 0 ? diffH + 'j ' : '') + diffM + 'm Pulang Cepat';
+      return { type: 'early', text: text };
+    } else if (actualMinutes > targetMinutes + 60) {
+      var ot = actualMinutes - targetMinutes;
+      var otH = Math.floor(ot / 60);
+      var otM = ot % 60;
+      return { type: 'ontime', text: '+' + otH + 'j ' + otM + 'm Lembur' };
+    } else {
+      return { type: 'ontime', text: 'Selesai Shift' };
+    }
+  }
+
+  function renderHistoryPresensi(items, container, navMeta) {
+    AppState.cachedAttendanceData = items || [];
+    var expBtns = document.getElementById('attendanceExportButtons');
+    if (expBtns) expBtns.style.display = (items && items.length > 0) ? 'flex' : 'none';
+
+    var headerBannerHtml = '';
+    if (navMeta && navMeta.backRole) {
+      headerBannerHtml += '<div class="history-back-bar">';
+      headerBannerHtml += '  <button type="button" class="history-back-btn" onclick="filterHistoryByRole(\'' + navMeta.backRole + '\')">← Kembali ke Daftar ' + navMeta.backRole + '</button>';
+      headerBannerHtml += '  <span class="history-emp-selected-tag">' + navMeta.empNama + '</span>';
+      headerBannerHtml += '</div>';
+    }
+
+    if (!items || items.length === 0) {
+      var mSel = document.getElementById('historyMonthFilter');
+      var ySel = document.getElementById('historyYearFilter');
+      var mLabel = (mSel && mSel.value !== 'ALL') ? mSel.options[mSel.selectedIndex].text : '';
+      var yLabel = (ySel && ySel.value !== 'ALL') ? ySel.value : '';
+      var periodNote = (mLabel || yLabel) ? (' pada periode <strong>' + [mLabel, yLabel].filter(Boolean).join(' ') + '</strong>') : '';
+      container.innerHTML = headerBannerHtml + '<div style="text-align:center;padding:36px 14px;color:var(--text-muted);font-size:13px;">Belum ada catatan riwayat presensi' + periodNote + '.</div>';
+      return;
+    }
+
+    var html = headerBannerHtml + '<div class="att-feed-list">';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var baseDate = it.waktuMasuk || it.waktuKeluar || '';
+      var parsed = parseDateForAttendanceCard(baseDate);
+      var checkIn = extractTimeOnly(it.waktuMasuk);
+      var checkOut = extractTimeOnly(it.waktuKeluar);
+      var roleName = it.role || 'Karyawan';
+      var empName = it.nama || 'Pengguna';
+
+      var inStatus = getCheckInDiffStatus(it.waktuMasuk, it.statusHadir);
+      var outStatus = getCheckOutDiffStatus(it.waktuKeluar);
+
+      var inBadgeHtml = inStatus ? '<span class="att-diff-badge ' + inStatus.type + '">' + inStatus.text + '</span>' : '';
+      var outBadgeHtml = outStatus ? '<span class="att-diff-badge ' + outStatus.type + '">' + outStatus.text + '</span>' : '';
+
+      var weekendClass = parsed.isWeekend ? ' weekend' : '';
+      var weekendTagHtml = parsed.isWeekend ? '<span class="att-weekend-tag">Akhir Pekan</span>' : '';
+
+      html += '<div class="att-feed-row" onclick="openAttendanceDetailModal(' + i + ')" title="Ketuk untuk lihat detail lokasi & foto">';
+      html += '  <div class="att-date-badge' + weekendClass + '">';
+      html += '    <span class="att-day-name">' + parsed.dayName + '</span>';
+      html += '    <span class="att-day-num">' + parsed.dayNum + '</span>';
+      html +=       weekendTagHtml;
+      html += '  </div>';
+      html += '  <div class="att-feed-content">';
+      html += '    <div class="att-user-meta-line">';
+      html += '      <span class="att-user-name-text">' + empName + '</span>';
+      html += '      <span class="att-user-role-pill">' + roleName + '</span>';
+      html += '    </div>';
+      html += '    <div class="att-times-container">';
+      html += '      <div class="att-time-box">';
+      html += '        <span class="att-time-header">Absen Masuk</span>';
+      html += '        <span class="att-time-digits">' + checkIn + '</span>';
+      html +=           inBadgeHtml;
+      html += '      </div>';
+      html += '      <div class="att-vertical-split"></div>';
+      html += '      <div class="att-time-box">';
+      html += '        <span class="att-time-header">Absen Pulang</span>';
+      html += '        <span class="att-time-digits">' + checkOut + '</span>';
+      html +=           outBadgeHtml;
+      html += '      </div>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '</div>';
+    }
+    html += '</div>';
+
+    container.innerHTML = html;
+  }
+
+  function exportAttendanceToExcel() {
+    var data = AppState.cachedAttendanceData;
+    if (!data || data.length === 0) {
+      showToast('Tidak ada data presensi untuk diekspor.', 'error');
+      return;
+    }
+
+    var csvRows = [];
+    csvRows.push(['No', 'ID Absensi', 'Nama Karyawan', 'Role', 'Tanggal', 'Hari', 'Absen Masuk', 'Status Masuk', 'Absen Pulang', 'Status Keluar', 'Status Kehadiran', 'Wilayah', 'Status Lokasi']);
+
+    for (var i = 0; i < data.length; i++) {
+      var item = data[i];
+      var baseDate = item.waktuMasuk || item.waktuKeluar || '';
+      var parsed = parseDateForAttendanceCard(baseDate);
+      var checkIn = extractTimeOnly(item.waktuMasuk);
+      var checkOut = extractTimeOnly(item.waktuKeluar);
+      var inStat = getCheckInDiffStatus(item.waktuMasuk, item.statusHadir);
+      var outStat = getCheckOutDiffStatus(item.waktuKeluar);
+      var dateOnly = baseDate ? baseDate.split(' ')[0] : '-';
+
+      csvRows.push([
+        (i + 1).toString(),
+        item.idAbsensi || '-',
+        item.nama || '-',
+        item.role || '-',
+        dateOnly,
+        parsed.dayName + (parsed.isWeekend ? ' (Akhir Pekan)' : ''),
+        checkIn,
+        inStat ? inStat.text : '-',
+        checkOut,
+        outStat ? outStat.text : '-',
+        normalizeAttendanceTextToIndo(item.statusHadir || 'Hadir'),
+        normalizeAttendanceTextToIndo(item.lokasiWilayah || '-'),
+        normalizeAttendanceTextToIndo(item.statusRadius || 'Dalam Radius')
+      ]);
+    }
+
+    var csvContent = '\uFEFF';
+    csvRows.forEach(function(row) {
+      var escapedRow = row.map(function(field) {
+        var str = (field === null || field === undefined) ? '' : field.toString();
+        return '"' + str.replace(/"/g, '""') + '"';
+      });
+      csvContent += escapedRow.join(',') + '\r\n';
+    });
+
+    var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var dateStamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+    var empSuffix = _selectedHistoryEmployee ? ('_' + _selectedHistoryEmployee.nama.replace(/\s+/g, '_')) : '';
+    var filename = 'Rekap_Presensi_PT_Petir' + empSuffix + '_' + dateStamp + '.csv';
+
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast('Rekap presensi berhasil diunduh (Excel/CSV)!', 'success');
+  }
+
+  function exportAttendanceToPDF() {
+    var data = AppState.cachedAttendanceData;
+    if (!data || data.length === 0) {
+      showToast('Tidak ada data presensi untuk dicetak.', 'error');
+      return;
+    }
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+    var subjectTitle = _selectedHistoryEmployee
+      ? (' — ' + _selectedHistoryEmployee.nama + ' (' + _selectedHistoryEmployee.role + ')')
+      : '';
+
+    var printHtml = '<!DOCTYPE html><html><head><meta charset="utf-8">';
+    printHtml += '<title>Rekap Presensi - PT. Petir</title>';
+    printHtml += '<style>';
+    printHtml += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 24px; color: #1e293b; }';
+    printHtml += '.header { border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 16px; }';
+    printHtml += '.header h2 { margin: 0 0 4px 0; color: #2563eb; font-size: 20px; }';
+    printHtml += '.header p { margin: 2px 0; font-size: 12px; color: #64748b; }';
+    printHtml += 'table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; }';
+    printHtml += 'th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }';
+    printHtml += 'th { background: #2563eb; color: #ffffff; font-weight: bold; }';
+    printHtml += 'tr:nth-child(even) { background: #f8fafc; }';
+    printHtml += '.badge { font-weight: 600; padding: 2px 6px; border-radius: 4px; font-size: 10px; }';
+    printHtml += '.badge-in { background: #dcfce7; color: #15803d; }';
+    printHtml += '.badge-out { background: #fee2e2; color: #b91c1c; }';
+    printHtml += '.badge-wk { background: #ffedd5; color: #c2410c; }';
+    printHtml += '.footer { margin-top: 24px; font-size: 11px; color: #94a3b8; text-align: right; }';
+    printHtml += '@media print { @page { size: landscape; margin: 15mm; } }';
+    printHtml += '</style></head><body>';
+    printHtml += '<div class="header">';
+    printHtml += '<h2>LAPORAN REKAP PRESENSI KARYAWAN' + subjectTitle + '</h2>';
+    printHtml += '<p><strong>PT. Petir - Sistem Presensi & Operasional Enterprise</strong></p>';
+    printHtml += '<p>Dicetak pada: ' + printTime + ' | Dicetak Oleh: ' + (AppState.user ? AppState.user.nama + ' (' + AppState.user.role + ')' : 'Admin') + '</p>';
+    printHtml += '</div>';
+
+    printHtml += '<table>';
+    printHtml += '<thead><tr>';
+    printHtml += '<th>No</th><th>Tanggal</th><th>Hari</th><th>Nama Karyawan</th><th>Role</th><th>Absen Masuk</th><th>Status Masuk</th><th>Absen Pulang</th><th>Status Keluar</th><th>Status</th><th>Wilayah & Lokasi</th>';
+    printHtml += '</tr></thead><tbody>';
+
+    for (var i = 0; i < data.length; i++) {
+      var it = data[i];
+      var baseDate = it.waktuMasuk || it.waktuKeluar || '';
+      var parsed = parseDateForAttendanceCard(baseDate);
+      var checkIn = extractTimeOnly(it.waktuMasuk);
+      var checkOut = extractTimeOnly(it.waktuKeluar);
+      var inStat = getCheckInDiffStatus(it.waktuMasuk, it.statusHadir);
+      var outStat = getCheckOutDiffStatus(it.waktuKeluar);
+      var dateOnly = baseDate ? baseDate.split(' ')[0] : '-';
+
+      printHtml += '<tr>';
+      printHtml += '<td>' + (i + 1) + '</td>';
+      printHtml += '<td>' + dateOnly + '</td>';
+      printHtml += '<td>' + (parsed.isWeekend ? '<span class="badge badge-wk">' + parsed.dayName + '</span>' : parsed.dayName) + '</td>';
+      printHtml += '<td><strong>' + it.nama + '</strong></td>';
+      printHtml += '<td>' + it.role + '</td>';
+      printHtml += '<td><span class="badge badge-in">' + checkIn + '</span></td>';
+      printHtml += '<td>' + (inStat ? inStat.text : '-') + '</td>';
+      printHtml += '<td><span class="badge badge-out">' + checkOut + '</span></td>';
+      printHtml += '<td>' + (outStat ? outStat.text : '-') + '</td>';
+      printHtml += '<td>' + normalizeAttendanceTextToIndo(it.statusHadir || 'Hadir') + '</td>';
+      printHtml += '<td>' + (it.lokasiWilayah ? normalizeAttendanceTextToIndo(it.lokasiWilayah) + ' - ' : '') + normalizeAttendanceTextToIndo(it.statusRadius || 'Dalam Radius') + '</td>';
+      printHtml += '</tr>';
+    }
+
+    printHtml += '</tbody></table>';
+    printHtml += '<div class="footer">Dokumen resmi dihasilkan secara otomatis oleh Sistem Informasi PT. Petir.</div>';
+    printHtml += '</body></html>';
+
+    var printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(printHtml);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(function() {
+        printWindow.print();
+      }, 500);
+    } else {
+      showToast('Pop-up terblokir. Harap izinkan pop-up pada browser Anda.', 'error');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     7. REKAP & E-SLIP BULANAN (KEHADIRAN, IZIN, LEMBUR SPL & KLAIM SPJ)
+     -------------------------------------------------------------------------- */
+  var _cachedMonthlyRecapData = null;
+
+  function openMonthlyRecapModal() {
+    if (!AppState.user) return;
+    document.getElementById('monthlyRecapModal').classList.add('active');
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var mSel = document.getElementById('recapMonthSelect');
+    var ySel = document.getElementById('recapYearSelect');
+    if (mSel) mSel.value = pad(now.getMonth() + 1);
+    if (ySel) ySel.value = now.getFullYear().toString();
+
+    var adminRow = document.getElementById('recapAdminEmployeeFilterRow');
+    var empSel = document.getElementById('recapEmployeeSelect');
+
+    if (AppState.user.role === 'Super Admin') {
+      if (adminRow) adminRow.style.display = 'block';
+      if (empSel) {
+        empSel.innerHTML = '<option value="' + AppState.user.id + '">' + AppState.user.nama + ' (' + AppState.user.role + ')</option>';
+        callServer('getUsersList', null, function(res) {
+          var users = (res && res.data) ? res.data : [];
+          if (users.length > 0) {
+            var opts = '';
+            for (var i = 0; i < users.length; i++) {
+              opts += '<option value="' + users[i].idUser + '">' + users[i].nama + ' — ' + users[i].role + ' (' + users[i].jabatan + ')</option>';
+            }
+            empSel.innerHTML = opts;
+          }
+          loadMonthlyRecapReport();
+        });
+      }
+    } else {
+      if (adminRow) adminRow.style.display = 'none';
+      loadMonthlyRecapReport();
+    }
+  }
+
+  function loadMonthlyRecapReport() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('monthlyRecapContent');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Menghitung rekap bulanan dari database...</p>';
+
+    var monthVal = document.getElementById('recapMonthSelect').value;
+    var yearVal = document.getElementById('recapYearSelect').value;
+    var targetUserId = AppState.user.id;
+
+    if (AppState.user.role === 'Super Admin') {
+      var empSel = document.getElementById('recapEmployeeSelect');
+      if (empSel && empSel.value) targetUserId = empSel.value;
+    }
+
+    callServer('getMonthlyRecapReport', {
+      userId: targetUserId,
+      month: monthVal,
+      year: yearVal
+    }, function(res) {
+      if (!res || !res.success || !res.recap) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 24px;">' + (res ? res.message : 'Gagal memuat rekap bulanan.') + '</p>';
+        return;
+      }
+
+      var r = res.recap;
+      _cachedMonthlyRecapData = r;
+
+      var html = '<div class="eslip-banner-card">';
+      html += '  <div class="eslip-period-tag">E-SLIP REKAP OPERASIONAL • ' + r.periodeLabel + '</div>';
+      html += '  <div class="eslip-emp-title">' + r.nama + '</div>';
+      html += '  <div class="eslip-emp-meta">' + r.idUser + ' • ' + r.role + ' — ' + r.jabatan + '</div>';
+      html += '</div>';
+
+      html += '<div class="eslip-metrics-grid">';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Total Kehadiran</div>';
+      html += '    <div class="eslip-metric-val">' + r.hariHadir + ' Hari</div>';
+      html += '    <div class="eslip-metric-sub">Terlambat: ' + r.kaliTerlambat + 'x</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Izin / Cuti Disetujui</div>';
+      html += '    <div class="eslip-metric-val">' + r.hariIzin + ' Hari</div>';
+      html += '    <div class="eslip-metric-sub">Sisa Cuti: ' + r.sisaCuti + ' Hari</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">Lembur SPL (Approved)</div>';
+      html += '    <div class="eslip-metric-val">' + r.totalJamLembur + ' Jam</div>';
+      html += '    <div class="eslip-metric-sub">' + r.jumlahSPL + ' Surat Lembur</div>';
+      html += '  </div>';
+      html += '  <div class="eslip-metric-box">';
+      html += '    <div class="eslip-metric-label">SPJ Dinas (Approved)</div>';
+      html += '    <div class="eslip-metric-val">' + r.totalJarakSPJ + ' KM</div>';
+      html += '    <div class="eslip-metric-sub">' + r.jumlahSPJ + ' Perjalanan Dinas</div>';
+      html += '  </div>';
+      html += '</div>';
+
+      html += '<div class="eslip-claim-total-card">';
+      html += '  <div>';
+      html += '    <div style="font-size: 11px; font-weight: 700; color: #065f46; text-transform: uppercase;">Total Pencairan Klaim SPJ (Approved)</div>';
+      html += '    <div style="font-size: 11px; color: #047857;">BBM, Tol, Parkir & Operasional Terverifikasi (' + r.jumlahKlaimApproved + ' Item)</div>';
+      html += '  </div>';
+      html += '  <div style="font-size: 20px; font-weight: 800; color: #064e3b;">Rp ' + Number(r.totalNominalKlaim || 0).toLocaleString('id-ID') + '</div>';
+      html += '</div>';
+
+      if (r.details && r.details.length > 0) {
+        html += '<div style="font-size: 12px; font-weight: 700; color: #0f172a; margin: 12px 0 6px 0;">Rincian Aktivitas Disetujui Bulan Ini:</div>';
+        for (var d = 0; d < r.details.length; d++) {
+          var det = r.details[d];
+          html += '<div class="list-item-card" style="padding: 9px 12px; margin-bottom: 6px;">';
+          html += '  <div style="display:flex;justify-content:space-between;align-items:center;">';
+          html += '    <strong style="font-size:12px;">' + det.judul + '</strong>';
+          html += '    <span class="pill pill-approved">' + det.nilai + '</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' + det.keterangan + '</div>';
+          html += '</div>';
+        }
+      }
+
+      cont.innerHTML = html;
+    });
+  }
+
+  function exportMonthlyRecapToPDF() {
+    var r = _cachedMonthlyRecapData;
+    if (!r) {
+      showToast('Data rekap bulanan belum dimuat.', 'error');
+      return;
+    }
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>E-Slip Rekap Bulanan - ' + r.nama + '</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 28px; color: #1e293b; }';
+    html += '.box { border: 2px solid #2563eb; border-radius: 12px; padding: 20px; max-width: 720px; margin: 0 auto; }';
+    html += '.hdr { border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }';
+    html += '.hdr h2 { margin: 0; color: #2563eb; font-size: 18px; }';
+    html += '.meta { width: 100%; margin-bottom: 16px; font-size: 12px; }';
+    html += '.meta td { padding: 4px 0; }';
+    html += 'table.grid { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }';
+    html += 'table.grid th, table.grid td { border: 1px solid #cbd5e1; padding: 9px 12px; text-align: left; }';
+    html += 'table.grid th { background: #2563eb; color: #ffffff; }';
+    html += '.total-row { background: #ecfdf5; font-weight: bold; color: #065f46; }';
+    html += '.ftr { margin-top: 24px; font-size: 11px; color: #64748b; text-align: right; }';
+    html += '</style></head><body><div class="box">';
+    html += '<div class="hdr"><div><h2>PT. PETIR — E-SLIP REKAP OPERASIONAL</h2><div style="font-size:12px;color:#64748b;">Periode: <strong>' + r.periodeLabel + '</strong></div></div><div style="font-size:22px;">⚡</div></div>';
+    html += '<table class="meta">';
+    html += '<tr><td width="140"><strong>Nama Karyawan</strong></td><td>: ' + r.nama + ' (' + r.idUser + ')</td></tr>';
+    html += '<tr><td><strong>Divisi / Jabatan</strong></td><td>: ' + r.role + ' — ' + r.jabatan + '</td></tr>';
+    html += '<tr><td><strong>Sisa Kuota Cuti</strong></td><td>: ' + r.sisaCuti + ' Hari</td></tr>';
+    html += '</table>';
+    html += '<table class="grid"><thead><tr><th>Komponen Operasional</th><th>Rincian</th><th>Hasil Terverifikasi</th></tr></thead><tbody>';
+    html += '<tr><td>Kehadiran Kerja</td><td>Keterlambatan: ' + r.kaliTerlambat + ' kali</td><td><strong>' + r.hariHadir + ' Hari Hadir</strong></td></tr>';
+    html += '<tr><td>Izin & Cuti</td><td>Status Disetujui (Approved)</td><td><strong>' + r.hariIzin + ' Hari</strong></td></tr>';
+    html += '<tr><td>Lembur Kerja (SPL)</td><td>' + r.jumlahSPL + ' Surat Lembur Disetujui</td><td><strong>' + r.totalJamLembur + ' Jam</strong></td></tr>';
+    html += '<tr><td>Perjalanan Dinas (SPJ)</td><td>' + r.jumlahSPJ + ' Perjalanan Dinas Disetujui</td><td><strong>' + r.totalJarakSPJ + ' KM</strong></td></tr>';
+    html += '<tr class="total-row"><td>Pencairan Klaim SPJ</td><td>' + r.jumlahKlaimApproved + ' Struk BBM/Tol/Operasional Approved</td><td>Rp ' + Number(r.totalNominalKlaim || 0).toLocaleString('id-ID') + '</td></tr>';
+    html += '</tbody></table>';
+    html += '<div class="ftr">Dicetak pada: ' + printTime + ' • Dokumen sah dihasilkan oleh Sistem HRIS PT. Petir</div>';
+    html += '</div></body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up diblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
+  }
+</script>
