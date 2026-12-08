@@ -1,9 +1,9 @@
 <!-- ==========================================================================
-     MODUL KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL & VISITOR LOG)
+     MODUL KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL & TUKAR / GANTI SHIFT)
      File: role_security.html
      ========================================================================== -->
 
-<!-- MODAL: BUKU TAMU DIGITAL (VISITOR MANAGEMENT) -->
+<!-- MODAL 1: BUKU TAMU DIGITAL (VISITOR MANAGEMENT) -->
 <div class="modal-overlay" id="securityVisitorModal">
   <div class="modal-sheet" style="max-width: 560px;">
     <div class="modal-header">
@@ -14,13 +14,11 @@
       <button class="close-modal-btn" onclick="closeModal('securityVisitorModal')">✕</button>
     </div>
 
-    <!-- Tab Pilihan: Catat Tamu Baru vs Tamu Sedang Berada di Lokasi -->
     <div class="tab-bar">
       <button type="button" class="tab-item active" id="tabBtnVisitorForm" onclick="switchSecurityVisitorTab('form')">Catat Tamu Masuk</button>
       <button type="button" class="tab-item" id="tabBtnVisitorList" onclick="switchSecurityVisitorTab('list')">Tamu Aktif di Lokasi</button>
     </div>
 
-    <!-- FORM REGISTRASI TAMU MASUK -->
     <div id="securityVisitorFormContainer">
       <form id="securityVisitorForm" onsubmit="event.preventDefault(); handleSecurityVisitorSubmit();">
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -57,19 +55,95 @@
       </form>
     </div>
 
-    <!-- LIST TAMU AKTIF (SEDANG DI AREA KANTOR) -->
     <div id="securityVisitorListContainer" style="display: none; padding-top: 6px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data tamu...</p>
     </div>
   </div>
 </div>
 
+<!-- MODAL 2: TUKAR / GANTI SHIFT SECURITY (ALUR 3-PIHAK: PEMOHON -> REKAN -> HRD) -->
+<div class="modal-overlay" id="securityTukarShiftModal">
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Tukar / Ganti Shift Security</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Alur persetujuan 3 pihak: Pemohon ➔ Konfirmasi Rekan ➔ Approval HRD</p>
+      </div>
+      <button class="close-modal-btn" onclick="closeModal('securityTukarShiftModal')">✕</button>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnTukarForm" onclick="switchSecurityTukarTab('form')">Ajukan Tukar/Backup</button>
+      <button type="button" class="tab-item" id="tabBtnTukarIncoming" onclick="switchSecurityTukarTab('incoming')">
+        Permintaan Masuk <span class="admin-tab-badge" id="securityIncomingSwapBadge"></span>
+      </button>
+      <button type="button" class="tab-item" id="tabBtnTukarHistory" onclick="switchSecurityTukarTab('history')">Riwayat Saya</button>
+    </div>
+
+    <div id="securityTukarFormContainer">
+      <form id="securityTukarShiftForm" onsubmit="event.preventDefault(); handleSecurityTukarShiftSubmit();">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jenis Pengajuan</label>
+            <select id="tukarJenisPengajuan" class="form-control" onchange="onChangeTukarJenisPengajuan()" required>
+              <option value="Tukar Shift (Swap)">Tukar Shift (Swap Jadwal)</option>
+              <option value="Backup Ganti Jaga (Off-Duty)">Backup Ganti Jaga (Rekan Libur)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Pelaksanaan Shift</label>
+            <input type="date" id="tukarTanggalShift" class="form-control" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Pilih Rekan Security Pengganti</label>
+          <select id="tukarPenggantiSelect" class="form-control" required>
+            <option value="">Memuat daftar personel Security...</option>
+          </select>
+          <small style="font-size: 11px; color: var(--text-muted);">Rekan yang dipilih wajib menyetujui permintaan di akunnya sebelum diteruskan ke HRD</small>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jadwal Shift Anda (Yang Digantikan)</label>
+            <select id="tukarShiftPemohonSelect" class="form-control" required></select>
+          </div>
+          <div class="form-group" id="tukarShiftPenggantiGroup">
+            <label>Jadwal Shift Rekan Pengganti</label>
+            <select id="tukarShiftPenggantiSelect" class="form-control"></select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Alasan Tukar / Ganti Jaga</label>
+          <textarea id="tukarAlasan" class="form-control" rows="3" placeholder="Contoh: Ada keperluan keluarga mendesak sehingga tukar shift Pagi ke Malam dengan rekan..." required></textarea>
+        </div>
+
+        <button type="submit" id="btnSubmitTukarShift" class="btn-submit" style="margin-top: 8px;">
+          <span>🔄 Kirim Permintaan ke Rekan Security</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="securityTukarIncomingContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat permintaan masuk...</p>
+    </div>
+
+    <div id="securityTukarHistoryContainer" style="display: none; padding-top: 6px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat riwayat tukar shift...</p>
+    </div>
+  </div>
+</div>
+
 <script>
   /* ==========================================================================
-     LOGIKA KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL)
+     LOGIKA KHUSUS ROLE: SECURITY (BUKU TAMU DIGITAL & TUKAR / GANTI SHIFT)
      ========================================================================== */
+
   function openSecurityVisitorModal() {
     document.getElementById('securityVisitorModal').classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
     switchSecurityVisitorTab('form');
   }
 
@@ -126,10 +200,10 @@
       });
     };
 
-    if (file) {
-      var reader = new FileReader();
-      reader.onload = function(e) { sendData(e.target.result); };
-      reader.readAsDataURL(file);
+    if (file && typeof compressImageFileToBase64 === 'function') {
+      compressImageFileToBase64(file, 540, 0.68, function(compressedB64) {
+        sendData(compressedB64);
+      });
     } else {
       sendData('');
     }
@@ -177,5 +251,250 @@
         showToast(res ? res.message : 'Gagal checkout tamu', 'error');
       }
     });
+  }
+
+  var _cachedSecurityTukarShiftList = [];
+
+  function openSecurityTukarShiftModal() {
+    if (!AppState.user) return;
+    document.getElementById('securityTukarShiftModal').classList.add('active');
+    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+    loadSecurityPeersAndShifts();
+    loadSecurityTukarShiftData(function() {
+      var pendingIncoming = _cachedSecurityTukarShiftList.filter(function(x) {
+        return x.idPengganti === AppState.user.id && x.statusRekan === 'Menunggu Rekan';
+      });
+      if (pendingIncoming.length > 0) {
+        switchSecurityTukarTab('incoming');
+      } else {
+        switchSecurityTukarTab('form');
+      }
+    });
+  }
+
+  function switchSecurityTukarTab(tab) {
+    var fDiv = document.getElementById('securityTukarFormContainer');
+    var iDiv = document.getElementById('securityTukarIncomingContainer');
+    var hDiv = document.getElementById('securityTukarHistoryContainer');
+
+    var bForm = document.getElementById('tabBtnTukarForm');
+    var bInc = document.getElementById('tabBtnTukarIncoming');
+    var bHist = document.getElementById('tabBtnTukarHistory');
+
+    fDiv.style.display = (tab === 'form') ? 'block' : 'none';
+    iDiv.style.display = (tab === 'incoming') ? 'block' : 'none';
+    hDiv.style.display = (tab === 'history') ? 'block' : 'none';
+
+    bForm.classList.toggle('active', tab === 'form');
+    bInc.classList.toggle('active', tab === 'incoming');
+    bHist.classList.toggle('active', tab === 'history');
+
+    if (tab === 'incoming' || tab === 'history') {
+      loadSecurityTukarShiftData();
+    }
+  }
+
+  function onChangeTukarJenisPengajuan() {
+    var jenis = document.getElementById('tukarJenisPengajuan').value;
+    var grp = document.getElementById('tukarShiftPenggantiGroup');
+    var selPengganti = document.getElementById('tukarShiftPenggantiSelect');
+    if (jenis.indexOf('Backup') !== -1) {
+      if (grp) grp.style.opacity = '0.6';
+      if (selPengganti) {
+        selPengganti.innerHTML = '<option value="Off Duty / Libur">Off Duty / Sedang Libur</option>';
+        selPengganti.disabled = true;
+      }
+    } else {
+      if (grp) grp.style.opacity = '1';
+      if (selPengganti) {
+        selPengganti.disabled = false;
+        var pemohonSel = document.getElementById('tukarShiftPemohonSelect');
+        if (pemohonSel) selPengganti.innerHTML = pemohonSel.innerHTML;
+      }
+    }
+  }
+
+  function loadSecurityPeersAndShifts() {
+    var peerSel = document.getElementById('tukarPenggantiSelect');
+    var sPemohon = document.getElementById('tukarShiftPemohonSelect');
+    var sPengganti = document.getElementById('tukarShiftPenggantiSelect');
+    if (!peerSel || !AppState.user) return;
+
+    peerSel.innerHTML = '<option value="">Memuat daftar rekan Security...</option>';
+    callServer('getSecurityPeersList', AppState.user.id, function(res) {
+      var peers = (res && res.peers) ? res.peers : [];
+      var shifts = (res && res.shifts) ? res.shifts : [];
+
+      if (peers.length === 0) {
+        peerSel.innerHTML = '<option value="">-- Belum ada rekan Security aktif lain --</option>';
+      } else {
+        var pOpts = '<option value="">-- Pilih Rekan Security Pengganti --</option>';
+        for (var i = 0; i < peers.length; i++) {
+          pOpts += '<option value="' + peers[i].idUser + '">' + peers[i].nama + ' (' + peers[i].jabatan + ')</option>';
+        }
+        peerSel.innerHTML = pOpts;
+      }
+
+      var sOpts = '';
+      if (shifts.length === 0) {
+        sOpts = '<option value="Security Shift Pagi">Security Shift Pagi (07:00 - 15:00)</option>' +
+                '<option value="Security Shift Siang">Security Shift Siang (15:00 - 23:00)</option>' +
+                '<option value="Security Shift Malam">Security Shift Malam (23:00 - 07:00)</option>';
+      } else {
+        for (var s = 0; s < shifts.length; s++) {
+          sOpts += '<option value="' + shifts[s].namaShift + '">' + shifts[s].namaShift + ' (' + shifts[s].jamMasuk + ' - ' + shifts[s].jamKeluar + ')</option>';
+        }
+      }
+      if (sPemohon) sPemohon.innerHTML = sOpts;
+      if (sPengganti) sPengganti.innerHTML = sOpts;
+      onChangeTukarJenisPengajuan();
+    });
+  }
+
+  function handleSecurityTukarShiftSubmit() {
+    var btn = document.getElementById('btnSubmitTukarShift');
+    var penggantiId = document.getElementById('tukarPenggantiSelect').value;
+    var tglShift = document.getElementById('tukarTanggalShift').value;
+    var alasan = document.getElementById('tukarAlasan').value.trim();
+
+    if (!penggantiId || !tglShift || !alasan) {
+      showToast('Rekan Security pengganti, tanggal shift, dan alasan wajib diisi!', 'error');
+      return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengirim Permintaan...</span>';
+
+    var payload = {
+      userId: AppState.user.id,
+      namaPemohon: AppState.user.nama,
+      jenisPengajuan: document.getElementById('tukarJenisPengajuan').value,
+      penggantiId: penggantiId,
+      tanggalShift: tglShift,
+      shiftPemohon: document.getElementById('tukarShiftPemohonSelect').value,
+      shiftPengganti: document.getElementById('tukarShiftPenggantiSelect').value,
+      alasan: alasan
+    };
+
+    callServer('submitTukarShift', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🔄 Kirim Permintaan ke Rekan Security</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('securityTukarShiftForm').reset();
+        onChangeTukarJenisPengajuan();
+        switchSecurityTukarTab('history');
+      } else {
+        showToast(res ? res.message : 'Gagal mengirim permintaan tukar shift', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🔄 Kirim Permintaan ke Rekan Security</span>';
+    });
+  }
+
+  function loadSecurityTukarShiftData(callback) {
+    if (!AppState.user) return;
+    callServer('getTukarShiftList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      _cachedSecurityTukarShiftList = (res && res.data) ? res.data : [];
+
+      var incomingPending = _cachedSecurityTukarShiftList.filter(function(x) {
+        return x.idPengganti === AppState.user.id && x.statusRekan === 'Menunggu Rekan';
+      });
+      var badge = document.getElementById('securityIncomingSwapBadge');
+      if (badge) {
+        if (incomingPending.length > 0) {
+          badge.innerText = incomingPending.length;
+          badge.style.display = 'inline-block';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+
+      renderSecurityIncomingSwaps();
+      renderSecurityHistorySwaps();
+      if (callback) callback();
+    });
+  }
+
+  function renderSecurityIncomingSwaps() {
+    var cont = document.getElementById('securityTukarIncomingContainer');
+    if (!cont || !AppState.user) return;
+
+    var incoming = _cachedSecurityTukarShiftList.filter(function(x) {
+      return x.idPengganti === AppState.user.id;
+    });
+
+    if (incoming.length === 0) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada permintaan tukar / ganti shift yang ditujukan kepada Anda.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < incoming.length; i++) {
+      var it = incoming[i];
+      var isWaiting = (it.statusRekan === 'Menunggu Rekan');
+      var pClass = (it.statusRekan === 'Disetujui Rekan') ? 'pill-approved' : (it.statusRekan === 'Ditolak Rekan' ? 'pill-rejected' : 'pill-pending');
+
+      html += '<div class="list-item-card" style="' + (isWaiting ? 'background:#fffbeb;border-color:#fde68a;' : '') + '">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>Dari: ' + it.namaPemohon + ' (' + it.jenisPengajuan + ')</strong>';
+      html += '    <span class="pill ' + pClass + '">' + it.statusRekan + '</span>';
+      html += '  </div>';
+      html += '  <div style="font-size:12px;font-weight:700;color:#0d6b88;">Tgl Shift: ' + it.tanggalShift + '</div>';
+      html += '  <div style="font-size:12px;margin:3px 0;">Shift Pemohon: <strong>' + it.shiftPemohon + '</strong> ➔ Shift Anda: <strong>' + it.shiftPengganti + '</strong></div>';
+      html += '  <div style="font-size:12px;color:var(--text-muted);">Alasan: ' + it.alasan + '</div>';
+      html += '  <div style="font-size:11px;margin-top:4px;font-weight:700;color:#475569;">Status Approval HRD: ' + it.statusHRD + '</div>';
+
+      if (isWaiting) {
+        html += '  <div style="display:flex;gap:8px;margin-top:10px;">';
+        html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;" onclick="respondIncomingTukarShift(\'' + it.idTukar + '\', \'Setuju\')">✅ Terima & Bersedia Ganti</button>';
+        html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;background:#ef4444;" onclick="respondIncomingTukarShift(\'' + it.idTukar + '\', \'Tolak\')">❌ Tolak</button>';
+        html += '  </div>';
+      }
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+  }
+
+  function respondIncomingTukarShift(idTukar, action) {
+    callServer('respondTukarShiftPeer', {
+      idTukar: idTukar,
+      userId: AppState.user.id,
+      action: action
+    }, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadSecurityTukarShiftData();
+      } else {
+        showToast(res ? res.message : 'Gagal memproses respons', 'error');
+      }
+    });
+  }
+
+  function renderSecurityHistorySwaps() {
+    var cont = document.getElementById('securityTukarHistoryContainer');
+    if (!cont || !AppState.user) return;
+
+    if (_cachedSecurityTukarShiftList.length === 0) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada riwayat pengajuan tukar / ganti shift.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < _cachedSecurityTukarShiftList.length; i++) {
+      var it = _cachedSecurityTukarShiftList[i];
+      var hrdClass = (it.statusHRD === 'Approved') ? 'pill-approved' : (it.statusHRD === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>' + it.jenisPengajuan + ' • ' + it.tanggalShift + '</strong>';
+      html += '    <span class="pill ' + hrdClass + '">HRD: ' + it.statusHRD + '</span>';
+      html += '  </div>';
+      html += '  <div style="font-size:12px;">Pemohon: <strong>' + it.namaPemohon + '</strong> (' + it.shiftPemohon + ') ⇄ Pengganti: <strong>' + it.namaPengganti + '</strong> (' + it.shiftPengganti + ')</div>';
+      html += '  <div style="font-size:11.5px;color:#0d6b88;font-weight:700;margin-top:3px;">Konfirmasi Rekan: ' + it.statusRekan + '</div>';
+      html += '  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Alasan: ' + it.alasan + '</div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
   }
 </script>
