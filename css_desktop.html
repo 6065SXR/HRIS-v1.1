@@ -1,0 +1,739 @@
+<style>
+  /* ==========================================================================
+     MODUL STYLING (4/4): FULLSCREEN DESKTOP, SOFT LIGHT SIDEBAR & TABEL EXCEL
+     File: css_desktop.html (Tema: Clean Light & Royal Blue SaaS)
+     ========================================================================== */
+
+  /* ==========================================================================
+     PANEL KANAN INLINE WORKSPACE (MANAJEMEN KARYAWAN HRIS - ALL VIEWPORTS)
+     ========================================================================== */
+  .admin-inline-workspace {
+    background: var(--card-white);
+    border-radius: var(--radius-lg);
+    padding: 18px 16px;
+    box-shadow: var(--shadow-card);
+    margin-bottom: 24px;
+    border: 1px solid var(--border-color);
+  }
+
+  .admin-workspace-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .btn-back-home-hris {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #eff6ff;
+    color: #2563eb;
+    border: 1px solid #bfdbfe;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.18s ease;
+  }
+
+  .btn-back-home-hris:hover {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+  }
+
+  /* Tombol Kembali ke Beranda pada Sub-Menu Administrasi (Default Sembunyi di Mobile) */
+  .desktop-inline-back-btn {
+    display: none;
+  }
+
+  /* ==========================================================================
+     STYLING TABEL EXCEL HRIS & TOOLBAR PANEL SUPER ADMIN (ALL VIEWPORTS)
+     ========================================================================== */
+  .admin-tab-badge {
+    display: none;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 10px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+
+  .tab-item.active .admin-tab-badge {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .hris-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+
+  .hris-toolbar-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .hris-filter-input {
+    padding: 8px 12px !important;
+    font-size: 12.5px !important;
+    background: #ffffff !important;
+    min-width: 190px;
+    flex: 1;
+  }
+
+  .hris-filter-select {
+    padding: 8px 10px !important;
+    font-size: 12.5px !important;
+    background: #ffffff !important;
+    width: auto !important;
+    min-width: 135px;
+  }
+
+  .hris-toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hris-view-toggle {
+    display: inline-flex;
+    background: #e2e8f0;
+    border-radius: 10px;
+    padding: 3px;
+  }
+
+  .hris-toggle-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .hris-toggle-btn.active {
+    background: #ffffff;
+    color: #2563eb;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.08);
+  }
+
+  /* Wrapper & Tabel Ala Excel */
+  .hris-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  }
+
+  .hris-excel-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+    text-align: left;
+  }
+
+  .hris-excel-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+    font-size: 11.5px;
+    letter-spacing: 0.2px;
+    padding: 11px 12px;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1.5px solid #cbd5e1;
+    white-space: nowrap;
+  }
+
+  .hris-excel-table thead th:last-child {
+    border-right: none;
+  }
+
+  .hris-excel-table tbody tr {
+    border-bottom: 1px solid #f1f5f9;
+    transition: background-color 0.14s ease;
+  }
+
+  .hris-excel-table tbody tr:nth-child(even) {
+    background-color: #fafbfc;
+  }
+
+  .hris-excel-table tbody tr:hover {
+    background-color: #eff6ff;
+  }
+
+  .hris-excel-table tbody td {
+    padding: 10px 12px;
+    color: #1e293b;
+    border-right: 1px solid #f1f5f9;
+    vertical-align: middle;
+  }
+
+  .hris-excel-table tbody td:last-child {
+    border-right: none;
+  }
+
+  .hris-inline-drawer-row td {
+    background: #fffbeb !important;
+    border-top: 1px dashed #f59e0b;
+    border-bottom: 1px solid #f59e0b;
+  }
+
+  .hris-code-id {
+    background: #eff6ff;
+    color: #1d4ed8;
+    padding: 2px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    font-family: monospace;
+  }
+
+  .hris-tbl-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+  }
+
+  .hris-tbl-btn {
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .hris-tbl-btn.edit {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
+  }
+  .hris-tbl-btn.edit:hover {
+    background: #2563eb;
+    color: #ffffff;
+  }
+
+  .hris-tbl-btn.warn {
+    background: #fffbeb;
+    color: #b45309;
+    border-color: #fde68a;
+  }
+  .hris-tbl-btn.warn:hover {
+    background: #d97706;
+    color: #ffffff;
+  }
+
+  .hris-tbl-btn.success {
+    background: #ecfdf5;
+    color: #047857;
+    border-color: #a7f3d0;
+  }
+  .hris-tbl-btn.success:hover {
+    background: #059669;
+    color: #ffffff;
+  }
+
+  .hris-tbl-btn.danger {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
+  }
+  .hris-tbl-btn.danger:hover {
+    background: #dc2626;
+    color: #ffffff;
+  }
+
+  /* Grid Kartu 2-Kolom (Mobile 1 Kolom, Desktop 2 Kolom) */
+  .hris-card-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  /* ==========================================================================
+     FULLSCREEN DESKTOP VIEWPORT & SOFT LIGHT SIDEBAR (>= 1024px)
+     ========================================================================== */
+  @media (min-width: 1024px) {
+    body {
+      background-color: #f8fafc;
+      align-items: stretch;
+      padding: 0;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .app-viewport {
+      max-width: 100%;
+      width: 100vw;
+      height: 100vh;
+      min-height: 100vh;
+      flex-direction: row;
+      border-radius: 0;
+      overflow: hidden;
+      box-shadow: none;
+      padding-bottom: 0;
+    }
+
+    /* Soft Light Desktop Sidebar */
+    .desktop-sidebar {
+      display: flex;
+      flex-direction: column;
+      width: 274px;
+      height: 100vh;
+      background: #f3f5f8;
+      color: #1e293b;
+      padding: 20px 14px;
+      flex-shrink: 0;
+      border-right: 1px solid #e2e8f0;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 0 6px;
+    }
+
+    .sidebar-brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      font-size: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .sidebar-brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+    }
+
+    .sidebar-brand-sub {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .sidebar-user-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .sidebar-user-card .avatar-circle {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #2563eb;
+    }
+
+    .sidebar-user-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .sidebar-user-card .role-badge {
+      background: #eff6ff;
+      color: #2563eb;
+      font-size: 10px;
+      padding: 2px 8px;
+      font-weight: 700;
+    }
+
+    .sidebar-nav {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .sidebar-nav::-webkit-scrollbar {
+      width: 4px;
+    }
+    .sidebar-nav::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    /* Sub-Menu Collapsible Group Styling */
+    .sidebar-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .sidebar-group-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 11px;
+      border-radius: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s ease;
+    }
+
+    .sidebar-group-toggle:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .sidebar-group.open .sidebar-group-toggle {
+      background: rgba(255, 255, 255, 0.72);
+      border-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .sidebar-group-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      white-space: nowrap;
+    }
+
+    .sidebar-group-title svg {
+      width: 17px;
+      height: 17px;
+      color: #2563eb;
+      flex-shrink: 0;
+    }
+
+    .sidebar-group-arrow {
+      font-size: 13px;
+      color: #64748b;
+      transition: transform 0.2s ease;
+    }
+
+    .sidebar-group.open .sidebar-group-arrow {
+      transform: rotate(180deg);
+      color: #2563eb;
+    }
+
+    .sidebar-submenu {
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      margin-top: 4px;
+      margin-left: 13px;
+      padding-left: 10px;
+      border-left: 1.5px solid #cbd5e1;
+    }
+
+    .sidebar-group.open .sidebar-submenu {
+      display: flex;
+      animation: sidebarSubExpand 0.18s ease-out forwards;
+    }
+
+    @keyframes sidebarSubExpand {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .sidebar-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: none;
+      border: 1px solid transparent;
+      color: #475569;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.18s ease;
+      width: 100%;
+    }
+
+    .sidebar-submenu .sidebar-nav-btn {
+      padding: 8px 11px;
+      font-size: 12.5px;
+      gap: 10px;
+    }
+
+    .sidebar-nav-btn svg {
+      width: 18px;
+      height: 18px;
+      color: #64748b;
+      flex-shrink: 0;
+      transition: color 0.18s ease;
+    }
+
+    .sidebar-submenu .sidebar-nav-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .sidebar-nav-btn:hover {
+      background: rgba(255, 255, 255, 0.78);
+      color: #0f172a;
+    }
+
+    .sidebar-nav-btn:hover svg {
+      color: #2563eb;
+    }
+
+    .sidebar-nav-btn.active {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      color: #0f172a;
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    .sidebar-nav-btn.active svg {
+      color: #2563eb;
+    }
+
+    .sidebar-footer {
+      padding-top: 12px;
+      margin-top: 8px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .logout-btn:hover {
+      background: #fef2f2 !important;
+      color: #dc2626 !important;
+      border-color: #fecaca !important;
+    }
+
+    .logout-btn:hover svg {
+      color: #dc2626 !important;
+    }
+
+    /* Main Desktop Content Wrapper */
+    .main-body-container {
+      flex: 1;
+      height: 100vh;
+      overflow-y: auto;
+      background: #f8fafc;
+    }
+
+    /* Clean Light Top Header di Desktop */
+    .top-header {
+      background: #ffffff;
+      color: #0f172a;
+      padding: 22px 36px 24px 36px;
+      border-bottom: 1px solid #e2e8f0;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+    }
+
+    .top-header .avatar-circle {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #2563eb;
+    }
+
+    .top-header .greeting-sub {
+      color: #64748b;
+      opacity: 1;
+    }
+
+    .top-header .user-name-title {
+      color: #0f172a;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .top-header .role-badge {
+      background: #2563eb;
+      color: #ffffff;
+      padding: 5px 12px;
+      font-size: 11.5px;
+    }
+
+    .top-header .header-attendance-meta h2 {
+      color: #0f172a;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .top-header .header-attendance-meta p {
+      color: #64748b;
+      opacity: 1;
+      font-size: 12.5px;
+    }
+
+    .desktop-time-pill {
+      display: inline-block;
+    }
+
+    .main-content {
+      padding: 24px 36px 36px 36px;
+      margin-top: 0;
+    }
+
+    .admin-inline-workspace {
+      padding: 24px 26px;
+    }
+
+    .hris-table-wrap {
+      max-height: 62vh;
+      overflow-y: auto;
+    }
+
+    /* 4 Kolom Stat Card di Desktop */
+    .stat-grid {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      padding: 20px;
+      min-height: 108px;
+      background: #ffffff;
+    }
+
+    .stat-val {
+      font-size: 26px;
+    }
+
+    /* 5 Kolom Menu Layanan di Desktop */
+    .feature-grid {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .feature-item {
+      padding: 18px 12px;
+    }
+
+    .desktop-action-btn-row {
+      display: block;
+    }
+
+    /* Bottom Nav Otomatis Disembunyikan di Desktop */
+    .bottom-nav {
+      display: none !important;
+    }
+
+    /* Sembunyikan Drag Handle Mobile di Desktop */
+    .modal-drag-handle-bar {
+      display: none !important;
+    }
+
+    /* Modals Menjadi Center Dialog di Desktop (Kecuali Mode Panel Kanan Inline) */
+    .modal-overlay {
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-sheet {
+      border-radius: 20px !important;
+      max-width: 560px;
+      padding-top: 24px !important;
+      transform: scale(0.95);
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .modal-overlay.active .modal-sheet {
+      transform: scale(1);
+    }
+
+    /* ========================================================================
+       MODE PANEL KANAN INLINE UNTUK SUB-MENU ADMINISTRASI & SISTEM DESKTOP
+       ======================================================================== */
+    .modal-overlay.inline-desktop-mode {
+      position: static !important;
+      inset: auto !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      display: block !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      padding: 0 !important;
+      z-index: 1 !important;
+    }
+
+    .modal-overlay.inline-desktop-mode .modal-sheet {
+      max-width: 100% !important;
+      width: 100% !important;
+      max-height: none !important;
+      overflow: visible !important;
+      transform: none !important;
+      border-radius: var(--radius-lg) !important;
+      border: 1px solid var(--border-color) !important;
+      box-shadow: var(--shadow-card) !important;
+      padding: 24px 26px !important;
+      margin-bottom: 24px;
+    }
+
+    .modal-overlay.inline-desktop-mode .close-modal-btn {
+      display: none !important;
+    }
+
+    .modal-overlay.inline-desktop-mode .desktop-inline-back-btn {
+      display: inline-flex !important;
+    }
+
+    .hris-card-grid-2 {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+  }
+</style>
