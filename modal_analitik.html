@@ -1,0 +1,306 @@
+<!-- ==========================================================================
+     MODUL MODALS (6/6): DASHBOARD ANALITIK KEDISIPLINAN & BONUS KERAJINAN
+     File: modal_analitik.html
+     ========================================================================== -->
+
+<div class="modal-overlay" id="disciplineAnalyticsModal">
+  <div class="modal-sheet" style="max-width: 840px; max-height: 92vh;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Analitik Kedisiplinan & Bonus Kerajinan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Perbandingan divisi, kandidat Zero Late & Early Warning keterlambatan</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-export-pdf" id="btnPrintAnalyticsPDF" onclick="exportDisciplineAnalyticsToPDF()" style="display: none;" title="Cetak Laporan Analitik PDF">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-4 11H9v-5h6v5zm4-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm1-9H4v4h16V3z"/></svg>
+          <span>Cetak PDF</span>
+        </button>
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('disciplineAnalyticsModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('disciplineAnalyticsModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- Filter Bulan & Tahun -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid #eef2f6;">
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Periode Bulan</label>
+        <select id="analyticsMonthSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadDisciplineAnalyticsData()">
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 0;">
+        <label>Tahun</label>
+        <select id="analyticsYearSelect" class="form-control" style="padding: 9px 10px; font-size: 13px;" onchange="loadDisciplineAnalyticsData()">
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Kontainer Hasil Analitik -->
+    <div id="disciplineAnalyticsContent" style="padding-top: 14px; min-height: 260px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Menganalisis data kedisiplinan karyawan...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA DASHBOARD ANALITIK KEDISIPLINAN & BONUS KERAJINAN (HRIS)
+     ========================================================================== */
+  var _cachedDisciplineAnalytics = null;
+  var _currentAnalyticsSubTab = 'zeroLate';
+
+  function openDisciplineAnalyticsModal() {
+    openDesktopInlineAdminPanel('disciplineAnalyticsModal', 'sidebarMenuAnalitik');
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var mSel = document.getElementById('analyticsMonthSelect');
+    var ySel = document.getElementById('analyticsYearSelect');
+    if (mSel) mSel.value = pad(now.getMonth() + 1);
+    if (ySel) ySel.value = now.getFullYear().toString();
+
+    _currentAnalyticsSubTab = 'zeroLate';
+    loadDisciplineAnalyticsData();
+  }
+
+  function loadDisciplineAnalyticsData() {
+    var cont = document.getElementById('disciplineAnalyticsContent');
+    var btnPdf = document.getElementById('btnPrintAnalyticsPDF');
+    if (btnPdf) btnPdf.style.display = 'none';
+    _cachedDisciplineAnalytics = null;
+
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Menghitung metrik kedisiplinan & akumulasi keterlambatan...</p>';
+
+    var mVal = document.getElementById('analyticsMonthSelect').value;
+    var yVal = document.getElementById('analyticsYearSelect').value;
+
+    callServer('getDisciplineAnalyticsReport', { month: mVal, year: yVal }, function(res) {
+      if (!res || !res.success) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 24px;">' + (res ? res.message : 'Gagal memuat analitik kedisiplinan.') + '</p>';
+        return;
+      }
+
+      _cachedDisciplineAnalytics = res;
+      if (btnPdf) btnPdf.style.display = 'inline-flex';
+      renderDisciplineAnalyticsView();
+    });
+  }
+
+  function switchAnalyticsSubTab(tabKey) {
+    _currentAnalyticsSubTab = tabKey;
+    renderDisciplineAnalyticsView();
+  }
+
+  function renderDisciplineAnalyticsView() {
+    var cont = document.getElementById('disciplineAnalyticsContent');
+    var data = _cachedDisciplineAnalytics;
+    if (!cont || !data) return;
+
+    var s = data.summary || {};
+    var divs = data.divisions || [];
+
+    // 1. Kartu Ringkasan Eksekutif (4 Kolom)
+    var html = '<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 14px;">';
+    html += '  <div class="eslip-metric-box" style="background:#f0f9ff;border-color:#bae6fd;">';
+    html += '    <div class="eslip-metric-label">Karyawan Aktif</div>';
+    html += '    <div class="eslip-metric-val" style="color:#0369a1;">' + (s.totalKaryawanAktif || 0) + ' Orang</div>';
+    html += '    <div class="eslip-metric-sub">Total Hadir: ' + (s.totalHadir || 0) + ' Hari</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box" style="background:#ecfdf5;border-color:#a7f3d0;">';
+    html += '    <div class="eslip-metric-label">🏆 Zero Late (Bonus)</div>';
+    html += '    <div class="eslip-metric-val" style="color:#059669;">' + (s.jumlahZeroLate || 0) + ' Orang</div>';
+    html += '    <div class="eslip-metric-sub">0x Terlambat Bulan Ini</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box" style="background:#fffbeb;border-color:#fde68a;">';
+    html += '    <div class="eslip-metric-label">Total Akumulasi Telat</div>';
+    html += '    <div class="eslip-metric-val" style="color:#b45309;font-size:16px;">' + (s.totalDurasiTelatText || '0 Menit') + '</div>';
+    html += '    <div class="eslip-metric-sub">Frekuensi: ' + (s.totalTerlambat || 0) + ' Kali</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box" style="background:#fef2f2;border-color:#fecaca;">';
+    html += '    <div class="eslip-metric-label">⚠️ Early Warning</div>';
+    html += '    <div class="eslip-metric-val" style="color:#dc2626;">' + (s.jumlahEarlyWarning || 0) + ' Orang</div>';
+    html += '    <div class="eslip-metric-sub">Terlambat ≥ 3x / Bulan</div>';
+    html += '  </div>';
+    html += '</div>';
+
+    // 2. Perbandingan Kedisiplinan per Divisi
+    html += '<div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📊 Perbandingan Kedisiplinan per Divisi (' + data.periodeLabel + ')</div>';
+    html += '<div class="hris-table-wrap" style="margin-bottom: 16px;">';
+    html += '  <table class="hris-excel-table">';
+    html += '    <thead><tr>';
+    html += '      <th>Divisi / Role</th>';
+    html += '      <th style="text-align:center;">Anggota</th>';
+    html += '      <th style="text-align:center;">Total Hadir</th>';
+    html += '      <th style="text-align:center;">Kandidat Zero Late</th>';
+    html += '      <th style="text-align:center;">Frekuensi Telat</th>';
+    html += '      <th>Akumulasi Durasi Telat</th>';
+    html += '      <th style="text-align:center;">Early Warning</th>';
+    html += '    </tr></thead><tbody>';
+
+    for (var d = 0; d < divs.length; d++) {
+      var dv = divs[d];
+      html += '<tr>';
+      html += '  <td><strong>' + dv.role + '</strong></td>';
+      html += '  <td style="text-align:center;">' + dv.totalKaryawan + ' Org</td>';
+      html += '  <td style="text-align:center;font-weight:700;color:#0d6b88;">' + dv.totalHadir + ' Hr</td>';
+      html += '  <td style="text-align:center;"><span class="pill pill-approved">' + dv.zeroLateCount + ' Org</span></td>';
+      html += '  <td style="text-align:center;">' + dv.totalTerlambat + 'x</td>';
+      html += '  <td style="font-weight:700;color:' + (dv.totalMenitTelat > 0 ? '#b45309' : '#059669') + ';">' + dv.totalDurasiTelatText + '</td>';
+      html += '  <td style="text-align:center;"><span class="pill ' + (dv.earlyWarningCount > 0 ? 'pill-rejected' : 'pill-approved') + '">' + dv.earlyWarningCount + ' Org</span></td>';
+      html += '</tr>';
+    }
+    html += '    </tbody></table></div>';
+
+    // 3. Sub-Tab Rincian Kandidat Bonus Kerajinan vs Early Warning vs Semua Karyawan
+    var zList = data.zeroLateCandidates || [];
+    var ewList = data.earlyWarnings || [];
+    var allList = data.allEmployees || [];
+
+    html += '<div class="tab-bar" style="margin-bottom: 12px;">';
+    html += '  <button type="button" class="tab-item ' + (_currentAnalyticsSubTab === 'zeroLate' ? 'active' : '') + '" onclick="switchAnalyticsSubTab(\'zeroLate\')">🏆 Bonus Kerajinan (' + zList.length + ')</button>';
+    html += '  <button type="button" class="tab-item ' + (_currentAnalyticsSubTab === 'earlyWarning' ? 'active' : '') + '" onclick="switchAnalyticsSubTab(\'earlyWarning\')">⚠️ Early Warning (' + ewList.length + ')</button>';
+    html += '  <button type="button" class="tab-item ' + (_currentAnalyticsSubTab === 'all' ? 'active' : '') + '" onclick="switchAnalyticsSubTab(\'all\')">📋 Rekap Semua (' + allList.length + ')</button>';
+    html += '</div>';
+
+    if (_currentAnalyticsSubTab === 'zeroLate') {
+      if (zList.length === 0) {
+        html += '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:20px;">Belum ada karyawan dengan catatan kehadiran 0 terlambat pada periode ini.</p>';
+      } else {
+        html += '<div class="hris-card-grid-2">';
+        for (var z = 0; z < zList.length; z++) {
+          var zc = zList[z];
+          html += '<div class="list-item-card" style="margin-bottom:0;background:#f0fdf4;border-color:#bbf7d0;">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>🏆 ' + zc.nama + '</strong>';
+          html += '    <span class="pill pill-approved">Zero Late (0x)</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;color:#065f46;font-weight:700;">' + zc.role + ' — ' + zc.jabatan + '</div>';
+          html += '  <div style="font-size:11.5px;color:var(--text-muted);margin-top:3px;">Hadir: <strong>' + zc.hariHadir + ' Hari</strong> | Lembur Approved: <strong>' + zc.jamLembur + ' Jam</strong></div>';
+          html += '  <div style="margin-top:8px;">';
+          html += '    <button type="button" class="btn-export-excel" style="width:100%;justify-content:center;" onclick="closeModal(\'disciplineAnalyticsModal\'); openSlipGajiModal(\'admin\');">💵 Input Bonus ke E-Slip Gaji</button>';
+          html += '  </div>';
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+    } else if (_currentAnalyticsSubTab === 'earlyWarning') {
+      if (ewList.length === 0) {
+        html += '<p style="text-align:center;font-size:12px;color:#059669;font-weight:600;padding:20px;">✅ Tidak ada karyawan yang masuk kategori Early Warning (≥ 3x terlambat) bulan ini.</p>';
+      } else {
+        html += '<div class="hris-card-grid-2">';
+        for (var w = 0; w < ewList.length; w++) {
+          var ew = ewList[w];
+          html += '<div class="list-item-card" style="margin-bottom:0;background:#fef2f2;border-color:#fecaca;">';
+          html += '  <div class="list-item-header">';
+          html += '    <strong>⚠️ ' + ew.nama + '</strong>';
+          html += '    <span class="pill pill-rejected">Telat ' + ew.kaliTerlambat + 'x</span>';
+          html += '  </div>';
+          html += '  <div style="font-size:12px;color:#991b1b;font-weight:700;">Akumulasi Telat: ' + ew.totalDurasiTelatText + '</div>';
+          html += '  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">' + ew.role + ' • Hadir: ' + ew.hariHadir + ' Hari | Izin: ' + ew.hariIzin + ' Hari</div>';
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+    } else {
+      html += '<div class="hris-table-wrap">';
+      html += '  <table class="hris-excel-table">';
+      html += '    <thead><tr>';
+      html += '      <th>No</th><th>Nama Karyawan</th><th>Divisi</th><th style="text-align:center;">Hadir</th><th style="text-align:center;">Kali Telat</th><th>Akumulasi Durasi Telat</th><th style="text-align:center;">Status Evaluasi</th>';
+      html += '    </tr></thead><tbody>';
+
+      for (var a = 0; a < allList.length; a++) {
+        var emp = allList[a];
+        var evalBadge = '<span class="pill pill-pending">Normal</span>';
+        if (emp.kaliTerlambat >= 3) {
+          evalBadge = '<span class="pill pill-rejected">⚠️ Early Warning</span>';
+        } else if (emp.hariHadir > 0 && emp.kaliTerlambat === 0) {
+          evalBadge = '<span class="pill pill-approved">🏆 Zero Late</span>';
+        }
+
+        html += '<tr>';
+        html += '  <td>' + (a + 1) + '</td>';
+        html += '  <td><strong>' + emp.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + emp.jabatan + '</div></td>';
+        html += '  <td><span class="att-user-role-pill">' + emp.role + '</span></td>';
+        html += '  <td style="text-align:center;font-weight:700;">' + emp.hariHadir + ' Hr</td>';
+        html += '  <td style="text-align:center;font-weight:700;color:' + (emp.kaliTerlambat > 0 ? '#dc2626' : '#059669') + ';">' + emp.kaliTerlambat + 'x</td>';
+        html += '  <td style="font-weight:700;color:' + (emp.totalMenitTerlambat > 0 ? '#b45309' : '#059669') + ';">' + emp.totalDurasiTelatText + '</td>';
+        html += '  <td style="text-align:center;">' + evalBadge + '</td>';
+        html += '</tr>';
+      }
+      html += '    </tbody></table></div>';
+    }
+
+    cont.innerHTML = html;
+  }
+
+  function exportDisciplineAnalyticsToPDF() {
+    var data = _cachedDisciplineAnalytics;
+    if (!data) {
+      showToast('Data analitik belum dimuat.', 'error');
+      return;
+    }
+
+    var s = data.summary || {};
+    var allList = data.allEmployees || [];
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Analitik Kedisiplinan - ' + data.periodeLabel + '</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 24px; color: #1e293b; }';
+    html += '.hdr { border-bottom: 2px solid #0d6b88; padding-bottom: 10px; margin-bottom: 14px; }';
+    html += '.hdr h2 { margin: 0; color: #0d6b88; font-size: 18px; }';
+    html += '.sum { display: flex; gap: 12px; margin-bottom: 16px; font-size: 12px; }';
+    html += '.sum-box { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; background: #f8fafc; }';
+    html += 'table { width: 100%; border-collapse: collapse; font-size: 11px; }';
+    html += 'th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; }';
+    html += 'th { background: #0d6b88; color: #ffffff; }';
+    html += 'tr:nth-child(even) { background: #f8fafc; }';
+    html += '</style></head><body>';
+    html += '<div class="hdr"><h2>LAPORAN ANALITIK KEDISIPLINAN & REKOMENDASI BONUS KERAJINAN</h2>';
+    html += '<div style="font-size:12px;color:#64748b;">PT. Petir • Periode: <strong>' + data.periodeLabel + '</strong> • Dicetak: ' + printTime + '</div></div>';
+    html += '<div class="sum">';
+    html += '  <div class="sum-box">Karyawan Aktif: <strong>' + s.totalKaryawanAktif + ' Orang</strong></div>';
+    html += '  <div class="sum-box">Kandidat Zero Late: <strong>' + s.jumlahZeroLate + ' Orang</strong></div>';
+    html += '  <div class="sum-box">Total Akumulasi Telat: <strong>' + s.totalDurasiTelatText + ' (' + s.totalTerlambat + 'x)</strong></div>';
+    html += '  <div class="sum-box">Early Warning (≥3x): <strong>' + s.jumlahEarlyWarning + ' Orang</strong></div>';
+    html += '</div>';
+    html += '<table><thead><tr><th>No</th><th>Nama Karyawan</th><th>Divisi</th><th>Jabatan</th><th>Hadir</th><th>Kali Telat</th><th>Akumulasi Durasi Telat</th><th>Rekomendasi HRIS</th></tr></thead><tbody>';
+
+    for (var i = 0; i < allList.length; i++) {
+      var e = allList[i];
+      var rek = (e.kaliTerlambat >= 3) ? 'Early Warning (Pembinaan)' : ((e.hariHadir > 0 && e.kaliTerlambat === 0) ? 'Kandidat Bonus Kerajinan' : 'Normal');
+      html += '<tr><td>' + (i + 1) + '</td><td><strong>' + e.nama + '</strong></td><td>' + e.role + '</td><td>' + e.jabatan + '</td><td>' + e.hariHadir + ' Hari</td><td>' + e.kaliTerlambat + 'x</td><td>' + e.totalDurasiTelatText + '</td><td>' + rek + '</td></tr>';
+    }
+    html += '</tbody></table></body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up diblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
+  }
+</script>
