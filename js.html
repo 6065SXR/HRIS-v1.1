@@ -1,497 +1,881 @@
 <script>
   /* ==========================================================================
-     MODUL JAVASCRIPT INTI (CORE ENGINE): ARSITEKTUR MODULAR PT. PETIR
+     MODUL LOGIKA UTAMA: STATE, AUTENTIKASI, HAK AKSES ROLE, DASHBOARD,
+                         SINGLE-OPEN SIDEBAR ACCORDION & FAST IMAGE COMPRESSOR
      File: js.html
-     Fungsi: State Management, Server Caller, Autentikasi, Dashboard & Backdrop Close
      ========================================================================== */
 
-  var REMEMBER_STORAGE_KEY = 'PETIR_SESSION_AUTH_V1';
-  var MIN_WORK_HOURS_MS = 9 * 60 * 60 * 1000; // Ketentuan kerja minimal 9 jam (540 menit)
-
-  /* --------------------------------------------------------------------------
-     1. STATE MANAGEMENT & CORE SERVER CALLER
-     -------------------------------------------------------------------------- */
   var AppState = {
     user: null,
-    currentLat: null,
-    currentLong: null,
-    currentAccuracy: null,
-    capturedBase64: null,
-    cachedAttendanceData: [],
-    currentRoleFilter: 'All',
     officeLocations: [],
+    currentLat: 0,
+    currentLong: 0,
+    currentAccuracy: null,
     nearestOfficeText: '',
+    capturedBase64: null,
     cameraStream: null,
-    faceModel: null,
-    isFaceDetected: false,
-    faceDetectionInterval: null,
     cameraTimeoutTimer: null,
-    todayCheckInFull: null,
-    todayCheckOutFull: null
+    faceModel: null,
+    faceDetectionInterval: null,
+    isFaceDetected: false,
+    todayCheckInFull: '',
+    todayCheckOutFull: '',
+    currentRoleFilter: 'All',
+    cachedAttendanceData: []
   };
 
-  /**
-   * Helper Server Call yang aman dengan fallback Safe Preview Canvas
-   */
-  function callServer(fnName, args, onSuccess, onError) {
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      var runner = google.script.run
-        .withSuccessHandler(function(res) { if (onSuccess) onSuccess(res); })
-        .withFailureHandler(function(err) {
-          showToast('Error Server: ' + err.message, 'error');
-          if (onError) onError(err);
-        });
-      
-      if (typeof runner[fnName] === 'function') {
-        if (args !== undefined && args !== null) {
-          runner[fnName](args);
-        } else {
-          runner[fnName]();
-        }
-      } else {
-        showToast('Fungsi backend ' + fnName + ' tidak ditemukan.', 'error');
-      }
-    } else {
-      // Safe Preview Canvas Mock
-      setTimeout(function() {
-        var mockUsers = [
-          { idUser: 'USR-0001', username: 'admin', nama: 'Budi Santoso', role: 'Super Admin', jabatan: 'Head of HR', sisaCuti: '12', statusAkun: 'Aktif' },
-          { idUser: 'USR-0002', username: 'driver1', nama: 'Jamaludin', role: 'Driver', jabatan: 'Operasional Logistik', sisaCuti: '12', statusAkun: 'Aktif' },
-          { idUser: 'USR-0003', username: 'security1', nama: 'Agus Salim', role: 'Security', jabatan: 'Komandan Regu', sisaCuti: '12', statusAkun: 'Aktif' },
-          { idUser: 'USR-0004', username: 'staff1', nama: 'Rina Permata', role: 'Staff', jabatan: 'Finance & Ops Staff', sisaCuti: '12', statusAkun: 'Aktif' }
-        ];
+  var MIN_WORK_HOURS_MS = 9 * 60 * 60 * 1000;
+  var SESSION_STORAGE_KEY = 'pt_petir_hris_session_v1';
+  var SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+  var _desktopClockTimer = null;
 
-        if (fnName === 'loginUser') {
-          onSuccess({
-            success: true,
-            user: { id: 'USR-0001', username: 'admin', nama: 'Budi Santoso', role: 'Super Admin', jabatan: 'Head of HR', sisaCuti: 12 }
-          });
-        } else if (fnName === 'getUsersList') {
-          onSuccess({ success: true, data: mockUsers });
-        } else if (fnName === 'getShiftsList') {
-          onSuccess({
-            success: true,
-            data: [
-              { idShift: 'SHF-001', namaShift: 'Security Shift Pagi', roleTarget: 'Security', jamMasuk: '07:00', jamKeluar: '15:00', toleransiMenit: '15' },
-              { idShift: 'SHF-004', namaShift: 'Staff Office Reguler', roleTarget: 'Staff', jamMasuk: '08:30', jamKeluar: '17:00', toleransiMenit: '15' },
-              { idShift: 'SHF-005', namaShift: 'Driver Operasional Dinas', roleTarget: 'Driver', jamMasuk: '08:00', jamKeluar: '17:00', toleransiMenit: '30' }
-            ]
-          });
-        } else if (fnName === 'getOfficeLocations') {
-          onSuccess({
-            success: true,
-            data: [
-              { idLokasi: 'LOK-0001', namaLokasi: 'Kantor Pusat Jakarta', latitude: -6.2088, longitude: 106.8456, radius: 150 },
-              { idLokasi: 'LOK-0002', namaLokasi: 'Kantor Cabang Bandung', latitude: -6.9175, longitude: 107.6191, radius: 200 },
-              { idLokasi: 'LOK-0003', namaLokasi: 'Gudang Logistik Cakung', latitude: -6.1834, longitude: 106.9452, radius: 250 },
-              { idLokasi: 'LOK-0004', namaLokasi: 'Pos Operasional Karawang', latitude: -6.3082, longitude: 107.2885, radius: 150 }
-            ]
-          });
-        } else if (fnName === 'getDashboardStats') {
-          onSuccess({
-            success: true,
-            stats: { masuk: '08:59', keluar: '--:--', terlambat: '1 Kali', totalKehadiran: '21 Hari', sisaCuti: 12, waktuMasukFull: '', waktuKeluarFull: '', adminSummary: { totalUsers: 4, pendingCuti: 1, pendingSPJ: 1 } }
-          });
-        } else if (fnName === 'getApprovedSPJForDriver') {
-          onSuccess({
-            success: true,
-            data: [
-              { idSPJ: 'SPJ-20261204-0001', kotaAsal: 'Jakarta', kotaTujuan: 'Bandung', jarakKM: '165', tanggalJalan: '2026-12-04', keperluan: 'Pengiriman Logistik' }
-            ]
-          });
-        } else if (fnName === 'getAttendanceMonitoring') {
-          var mockList = [
-            { idAbsensi: 'ABS-001', idUser: 'USR-0002', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '04/12/2026 13:36:00', waktuKeluar: '', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Roxy - Jakarta Barat)', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
-            { idAbsensi: 'ABS-002', idUser: 'USR-0002', nama: 'Jamaludin', role: 'Driver', waktuMasuk: '30/10/2026 14:03:00', waktuKeluar: '30/10/2026 15:29:00', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Margadana - Tegal)', statusRadius: 'Dalam Radius', statusHadir: 'Terlambat' },
-            { idAbsensi: 'ABS-003', idUser: 'USR-0003', nama: 'Agus Salim', role: 'Security', waktuMasuk: '28/10/2026 08:25:00', waktuKeluar: '28/10/2026 18:03:00', fotoMasuk: '-', fotoKeluar: '-', lokasiWilayah: '(Cakung - Jakarta Timur)', statusRadius: 'Dalam Radius', statusHadir: 'Hadir Tepat Waktu' }
-          ];
-          var reqRole = (args && args.filterRole) ? args.filterRole : 'All';
-          var reqUserId = (args && args.filterUserId) ? args.filterUserId : '';
-          var filteredMock = mockList.filter(function(m) {
-            if (reqRole !== 'All' && m.role !== reqRole) return false;
-            if (reqUserId && m.idUser !== reqUserId) return false;
-            return true;
-          });
-          onSuccess({ success: true, data: filteredMock });
-        } else if (fnName === 'getMonthlyRecapReport') {
-          var targetId = (args && args.userId) ? args.userId : 'USR-0001';
-          var targetEmp = mockUsers.filter(function(u) { return u.idUser === targetId; })[0] || mockUsers[0];
-          onSuccess({
-            success: true,
-            recap: {
-              periodeLabel: (args && args.month ? args.month : '12') + ' / ' + (args && args.year ? args.year : '2026'),
-              idUser: targetEmp.idUser,
-              nama: targetEmp.nama,
-              role: targetEmp.role,
-              jabatan: targetEmp.jabatan,
-              sisaCuti: parseInt(targetEmp.sisaCuti, 10) || 12,
-              hariHadir: 21,
-              kaliTerlambat: 1,
-              hariIzin: 0,
-              totalJamLembur: 4.5,
-              jumlahSPL: 2,
-              totalJarakSPJ: 165,
-              jumlahSPJ: 1,
-              totalNominalKlaim: 250000,
-              jumlahKlaimApproved: 1,
-              details: [
-                { judul: 'SPJ Dinas: Jakarta ➔ Bandung', nilai: '165 KM', keterangan: 'Tgl 2026-12-04 (SPJ-20261204-0001) — Pengiriman Logistik' }
-              ]
-            }
-          });
-        } else {
-          if (onSuccess) onSuccess({ success: true, message: 'Operasi berhasil dieksekusi.', data: [] });
-        }
-      }, 350);
+  /* --------------------------------------------------------------------------
+     0. HELPER KOMPRESI GAMBAR CEPAT GLOBAL (540PX / 68% -> ~40-60 KB)
+     -------------------------------------------------------------------------- */
+  function compressImageFileToBase64(file, maxDim, quality, callback) {
+    if (!file) {
+      if (callback) callback('');
+      return;
     }
+    var targetMax = maxDim || 540;
+    var targetQuality = quality || 0.68;
+
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var img = new Image();
+      img.onload = function() {
+        var w = img.width;
+        var h = img.height;
+        if (w > targetMax || h > targetMax) {
+          if (w > h) {
+            h = Math.round((h * targetMax) / w);
+            w = targetMax;
+          } else {
+            w = Math.round((w * targetMax) / h);
+            h = targetMax;
+          }
+        }
+        var canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        var compressed = canvas.toDataURL('image/jpeg', targetQuality);
+        if (callback) callback(compressed);
+      };
+      img.onerror = function() {
+        if (callback) callback(e.target.result || '');
+      };
+      img.src = e.target.result;
+    };
+    reader.onerror = function() {
+      if (callback) callback('');
+    };
+    reader.readAsDataURL(file);
   }
 
+  /* --------------------------------------------------------------------------
+     1. NOTIFIKASI TOAST & BRIDGE SERVER GOOGLE APPS SCRIPT
+     -------------------------------------------------------------------------- */
   function showToast(message, type) {
     var container = document.getElementById('toastContainer');
     if (!container) return;
+
     var toast = document.createElement('div');
-    toast.className = 'custom-toast ' + (type === 'error' ? 'error' : 'success');
-    toast.innerHTML = (type === 'error' ? '⚠️ ' : '✅ ') + message;
+    toast.className = 'custom-toast ' + (type || 'success');
+    var icon = (type === 'error') ? '⚠️' : '✅';
+    toast.innerHTML = '<span>' + icon + '</span><span>' + message + '</span>';
     container.appendChild(toast);
-    setTimeout(function() { toast.remove(); }, 4000);
+
+    setTimeout(function() {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.25s ease';
+      setTimeout(function() {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 260);
+    }, 3400);
+  }
+
+  function callServer(funcName, payload, onSuccess, onError) {
+    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+      showToast('Koneksi server Google Apps Script tidak tersedia.', 'error');
+      if (onError) onError(new Error('No google.script.run'));
+      return;
+    }
+
+    var runner = google.script.run
+      .withSuccessHandler(function(res) {
+        if (onSuccess) onSuccess(res);
+      })
+      .withFailureHandler(function(err) {
+        console.error('Server Error (' + funcName + '):', err);
+        showToast('Gagal terhubung ke server: ' + (err && err.message ? err.message : 'Timeout'), 'error');
+        if (onError) onError(err);
+      });
+
+    if (payload !== null && payload !== undefined) {
+      runner[funcName](payload);
+    } else {
+      runner[funcName]();
+    }
   }
 
   /* --------------------------------------------------------------------------
-     2. BACKDROP CLICK / TAP OUTSIDE UNTUK MENUTUP SEMUA POPUP (ALL USERS)
-     -------------------------------------------------------------------------- */
-  var _backdropDownTarget = null;
-
-  document.addEventListener('mousedown', function(e) {
-    _backdropDownTarget = e.target;
-  });
-
-  document.addEventListener('touchstart', function(e) {
-    _backdropDownTarget = e.target;
-  }, { passive: true });
-
-  document.addEventListener('click', function(e) {
-    if (e.target && e.target.classList && e.target.classList.contains('modal-overlay')) {
-      if (_backdropDownTarget === e.target) {
-        if (e.target.id === 'presenceModal' && typeof closePresenceModal === 'function') {
-          closePresenceModal();
-        } else if (e.target.id) {
-          closeModal(e.target.id);
-        } else {
-          e.target.classList.remove('active');
-        }
-      }
-    }
-    _backdropDownTarget = null;
-  });
-
-  /* --------------------------------------------------------------------------
-     3. AUTENTIKASI: REMEMBER ME 7 HARI, SHOW/HIDE PASSWORD, AUTO FOCUS & ENTER
+     2. AUTENTIKASI LOGIN, REMEMBER ME (7 HARI) & LOGOUT
      -------------------------------------------------------------------------- */
   function togglePasswordVisibility() {
     var pwdInput = document.getElementById('loginPassword');
-    var iconOpen = document.getElementById('eyeIconOpen');
-    var iconClosed = document.getElementById('eyeIconClosed');
+    var eyeOpen = document.getElementById('eyeIconOpen');
+    var eyeClosed = document.getElementById('eyeIconClosed');
     if (!pwdInput) return;
 
     if (pwdInput.type === 'password') {
       pwdInput.type = 'text';
-      if (iconOpen) iconOpen.style.display = 'none';
-      if (iconClosed) iconClosed.style.display = 'block';
+      if (eyeOpen) eyeOpen.style.display = 'none';
+      if (eyeClosed) eyeClosed.style.display = 'block';
     } else {
       pwdInput.type = 'password';
-      if (iconOpen) iconOpen.style.display = 'block';
-      if (iconClosed) iconClosed.style.display = 'none';
+      if (eyeOpen) eyeOpen.style.display = 'block';
+      if (eyeClosed) eyeClosed.style.display = 'none';
     }
   }
 
-  function checkRememberedSession() {
+  function toggleProfilePwdInput(inputId) {
+    var el = document.getElementById(inputId);
+    if (!el) return;
+    el.type = (el.type === 'password') ? 'text' : 'password';
+  }
+
+  function saveUserSession(userObj, remember) {
     try {
-      var raw = localStorage.getItem(REMEMBER_STORAGE_KEY);
-      if (!raw) return false;
-      var session = JSON.parse(raw);
-      if (session && session.user && session.expiresAt) {
-        if (Date.now() < session.expiresAt) {
-          applyUserSession(session.user);
-          showToast('Selamat datang kembali, ' + session.user.nama + '! (Sesi Aktif)', 'success');
-          return true;
-        } else {
-          localStorage.removeItem(REMEMBER_STORAGE_KEY);
-        }
+      if (!remember) {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        return;
       }
+      var record = {
+        user: userObj,
+        expiresAt: Date.now() + SESSION_DURATION_MS
+      };
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(record));
+    } catch (e) {}
+  }
+
+  function restoreUserSession() {
+    try {
+      var raw = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (!raw) return false;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.user || !parsed.expiresAt || Date.now() > parsed.expiresAt) {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+        return false;
+      }
+      initializeAppAfterLogin(parsed.user);
+      return true;
     } catch (e) {
-      console.warn('Gagal membaca sesi lokal:', e);
+      return false;
     }
-    return false;
-  }
-
-  function initAuthEventListeners() {
-    var isAutoLogged = checkRememberedSession();
-    if (isAutoLogged) return;
-
-    var uInput = document.getElementById('loginUsername');
-    var pInput = document.getElementById('loginPassword');
-
-    if (uInput) {
-      setTimeout(function() {
-        uInput.focus();
-      }, 300);
-
-      uInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          if (pInput) {
-            pInput.focus();
-          } else {
-            handleLoginSubmit();
-          }
-        }
-      });
-    }
-
-    if (pInput) {
-      pInput.addEventListener('keydown', function(e) {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          handleLoginSubmit();
-        }
-      });
-    }
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initAuthEventListeners);
-  } else {
-    initAuthEventListeners();
   }
 
   function handleLoginSubmit() {
-    var uEl = document.getElementById('loginUsername');
-    var pEl = document.getElementById('loginPassword');
-    var remEl = document.getElementById('rememberMeCheck');
+    var username = document.getElementById('loginUsername').value.trim();
+    var password = document.getElementById('loginPassword').value.trim();
+    var remember = document.getElementById('rememberMeCheck') ? document.getElementById('rememberMeCheck').checked : true;
     var btn = document.getElementById('loginBtn');
-    
-    if (!uEl || !pEl || !btn) return;
 
-    var u = uEl.value.trim();
-    var p = pEl.value.trim();
-    var isRemember = remEl ? remEl.checked : true;
-
-    if (!u) {
-      showToast('Harap masukkan username atau email.', 'error');
-      uEl.focus();
+    if (!username || !password) {
+      showToast('Username dan password wajib diisi.', 'error');
       return;
     }
-    if (!p) {
-      showToast('Harap masukkan kata sandi Anda.', 'error');
-      pEl.focus();
-      return;
-    }
-    
+
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> <span>Memverifikasi...</span>';
+    btn.innerHTML = '<span class="spinner"></span> <span>Memverifikasi Akun...</span>';
 
-    if (typeof google === 'undefined' || (google && !google.script)) {
-      setTimeout(function() {
-        btn.disabled = false;
-        btn.innerHTML = '<span>Masuk Sistem</span>';
-        var mockUser = { id: 'USR-0001', username: u, nama: 'Budi Santoso', role: 'Super Admin', jabatan: 'Head of HR', sisaCuti: 12 };
-        if (isRemember) saveUserSessionToStorage(mockUser);
-        applyUserSession(mockUser);
-      }, 400);
-      return;
-    }
-
-    google.script.run
-      .withSuccessHandler(function(realRes) {
-        btn.disabled = false;
-        btn.innerHTML = '<span>Masuk Sistem</span>';
-        if (realRes && realRes.success) {
-          if (isRemember) {
-            saveUserSessionToStorage(realRes.user);
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Masuk Sistem</span>';
+          if (res && res.success && res.user) {
+            saveUserSession(res.user, remember);
+            initializeAppAfterLogin(res.user);
+            showToast('Selamat datang, ' + res.user.nama + '!', 'success');
           } else {
-            try { localStorage.removeItem(REMEMBER_STORAGE_KEY); } catch (e) {}
+            showToast(res ? res.message : 'Login gagal.', 'error');
           }
-          applyUserSession(realRes.user);
-          showToast('Selamat datang di PT. Petir, ' + realRes.user.nama + '!', 'success');
-        } else {
-          showToast(realRes ? realRes.message : 'Kredensial tidak valid.', 'error');
-          pEl.value = '';
-          pEl.focus();
-        }
-      })
-      .withFailureHandler(function(err) {
-        btn.disabled = false;
-        btn.innerHTML = '<span>Masuk Sistem</span>';
-        showToast('Koneksi gagal: ' + err.message, 'error');
-      }).loginUser(u, p);
-  }
-
-  function saveUserSessionToStorage(user) {
-    try {
-      var sessionPayload = {
-        user: user,
-        expiresAt: Date.now() + (7 * 24 * 60 * 60 * 1000)
-      };
-      localStorage.setItem(REMEMBER_STORAGE_KEY, JSON.stringify(sessionPayload));
-    } catch (e) {
-      console.warn('Gagal menyimpan sesi Remember Me:', e);
+        })
+        .withFailureHandler(function(err) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>Masuk Sistem</span>';
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .loginUser(username, password);
     }
   }
 
-  function applyUserSession(user) {
+  function handleLogout() {
+    if (typeof stopCameraStream === 'function') {
+      stopCameraStream();
+    }
+    AppState.user = null;
+    try {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch (e) {}
+
+    var overlays = document.querySelectorAll('.modal-overlay');
+    overlays.forEach(function(ov) {
+      ov.classList.remove('active', 'is-closing', 'inline-desktop-mode');
+      if (ov.parentNode !== document.body) {
+        document.body.appendChild(ov);
+      }
+    });
+    syncBodyModalScrollLock();
+
+    document.getElementById('appViewport').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'flex';
+    document.getElementById('loginForm').reset();
+    showToast('Anda telah keluar dari sistem.', 'success');
+  }
+
+  /* --------------------------------------------------------------------------
+     3. INISIALISASI DASHBOARD & PENGATURAN HAK AKSES TIAP ROLE
+     -------------------------------------------------------------------------- */
+  function initializeAppAfterLogin(user) {
     AppState.user = user;
+
     document.getElementById('authScreen').style.display = 'none';
     document.getElementById('appViewport').style.display = 'flex';
-    
+
+    var hour = new Date().getHours();
+    var greet = (hour < 11) ? 'Selamat Pagi,' : ((hour < 15) ? 'Selamat Siang,' : ((hour < 18) ? 'Selamat Sore,' : 'Selamat Malam,'));
+    document.getElementById('greetingTime').innerText = greet;
     document.getElementById('userNameTitle').innerText = user.nama;
     document.getElementById('userRoleBadge').innerText = user.role;
-    document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + user.sisaCuti;
 
     var sbName = document.getElementById('sidebarUserName');
     var sbRole = document.getElementById('sidebarUserRole');
     if (sbName) sbName.innerText = user.nama;
     if (sbRole) sbRole.innerText = user.role;
 
-    setupRoleSpecificMenus(user.role);
-    loadDashboardData();
-    fetchOffices();
-    initFaceDetector();
-    startDesktopClock();
-  }
+    var avatarEmoji = '👤';
+    if (user.role === 'Driver') avatarEmoji = '🚛';
+    else if (user.role === 'Security') avatarEmoji = '👮';
+    else if (user.role === 'Super Admin') avatarEmoji = '🛡️';
+    else if (user.role === 'Rekanan') avatarEmoji = '🏢';
+    document.getElementById('userAvatarEmoji').innerText = avatarEmoji;
 
-  function toggleSidebarGroup(groupId) {
-    var groupEl = document.getElementById(groupId);
-    if (!groupEl) return;
-    groupEl.classList.toggle('open');
+    startDesktopClock();
+    setupRoleSpecificMenus(user.role);
+
+    if (user.role === 'Rekanan') {
+      if (typeof initRekananPortalView === 'function') {
+        initRekananPortalView();
+      }
+    } else {
+      fetchOffices();
+      loadDashboardData();
+      if (typeof loadDashboardAnnouncements === 'function') {
+        loadDashboardAnnouncements();
+      }
+    }
   }
 
   function setupRoleSpecificMenus(role) {
-    var isSuperAdmin = (role === 'Super Admin');
-    var isDriver = (role === 'Driver' || isSuperAdmin);
-    var isSecurity = (role === 'Security' || isSuperAdmin);
-    var isStaff = (role === 'Staff' || isSuperAdmin);
-    var canCheckpoint = (role === 'Driver' || role === 'Security' || isSuperAdmin);
+    var isRekanan = (role === 'Rekanan');
+    var isAdmin = (role === 'Super Admin');
+    var isDriver = (role === 'Driver');
+    var isSecurity = (role === 'Security');
+    var isStaff = (role === 'Staff');
 
-    var showSPJ = isDriver || isStaff;
-    setElementDisplay('menuSPJ', showSPJ);
-    setElementDisplay('sidebarMenuSPJ', showSPJ);
-    setElementDisplay('menuDriverKlaim', isDriver);
-    setElementDisplay('sidebarMenuKlaimSPJ', isDriver);
+    var homeView = document.getElementById('homeDashboardView');
+    var rekView = document.getElementById('rekananWorkspaceView');
+    var adminInlineView = document.getElementById('adminWorkspaceView');
 
-    setElementDisplay('menuSecurityVisitor', isSecurity);
-    setElementDisplay('sidebarMenuVisitor', isSecurity);
+    if (adminInlineView) adminInlineView.style.display = 'none';
 
-    setElementDisplay('menuCheckpoint', canCheckpoint);
-    setElementDisplay('sidebarMenuCheckpoint', canCheckpoint);
+    if (isRekanan) {
+      if (homeView) homeView.style.display = 'none';
+      if (rekView) rekView.style.display = 'block';
 
-    setElementDisplay('menuStaffLembur', isStaff);
-    setElementDisplay('sidebarMenuLembur', isStaff);
+      document.getElementById('topHeaderMainTitle').innerText = 'Portal Monitoring Rekanan';
+      document.getElementById('topHeaderSubTitle').innerText = 'Pemantauan kedisiplinan, shift & aktivitas personel PT. Petir di lokasi Anda.';
 
-    setElementDisplay('menuAdminLokasi', isSuperAdmin);
-    setElementDisplay('sidebarMenuLokasi', isSuperAdmin);
-    setElementDisplay('menuAdminShift', isSuperAdmin);
-    setElementDisplay('sidebarMenuShift', isSuperAdmin);
-    setElementDisplay('menuAdminClaims', isSuperAdmin);
-    setElementDisplay('sidebarMenuApprovalClaims', isSuperAdmin);
-    setElementDisplay('menuAdmin', isSuperAdmin);
-    setElementDisplay('sidebarMenuAdmin', isSuperAdmin);
+      var sbHomeLabel = document.getElementById('sidebarHomeLabel');
+      if (sbHomeLabel) sbHomeLabel.innerText = 'Monitoring Lokasi';
 
-    // Tampilkan grup induk sub-menu hanya jika role memiliki minimal 1 item di dalamnya
-    var hasOperasionalMenu = showSPJ || isDriver || isSecurity || canCheckpoint || isStaff;
-    var sbGroupOps = document.getElementById('sidebarGroupOperasional');
-    if (sbGroupOps) sbGroupOps.style.display = hasOperasionalMenu ? 'flex' : 'none';
+      var hideGroups = ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional', 'sidebarGroupHRD', 'sidebarGroupPengaturan'];
+      hideGroups.forEach(function(gid) {
+        var el = document.getElementById(gid);
+        if (el) el.style.display = 'none';
+      });
 
-    var sbGroupAdm = document.getElementById('sidebarGroupAdmin');
-    if (sbGroupAdm) sbGroupAdm.style.display = isSuperAdmin ? 'flex' : 'none';
-  }
-
-  function setElementDisplay(id, show) {
-    var el = document.getElementById(id);
-    if (el) el.style.display = show ? 'flex' : 'none';
-  }
-
-  function handleLogout() {
-    stopCameraStream();
-    AppState.user = null;
-    AppState.todayCheckInFull = null;
-    AppState.todayCheckOutFull = null;
-    try {
-      localStorage.removeItem(REMEMBER_STORAGE_KEY);
-    } catch (e) {
-      console.warn('Gagal menghapus sesi Remember Me:', e);
+      var botLayanan = document.getElementById('botNavLayananBtn');
+      var botCam = document.getElementById('botNavCameraBtn');
+      var botRiwayat = document.getElementById('botNavRiwayatBtn');
+      if (botLayanan) botLayanan.style.display = 'none';
+      if (botCam) botCam.style.display = 'none';
+      if (botRiwayat) botRiwayat.style.display = 'none';
+      return;
     }
-    document.getElementById('profileModal').classList.remove('active');
-    document.getElementById('appViewport').style.display = 'none';
-    document.getElementById('authScreen').style.display = 'flex';
-    document.getElementById('loginForm').reset();
-    showToast('Anda telah keluar dari aplikasi.', 'success');
-    var uInput = document.getElementById('loginUsername');
-    if (uInput) setTimeout(function() { uInput.focus(); }, 200);
+
+    if (homeView) homeView.style.display = 'block';
+    if (rekView) rekView.style.display = 'none';
+
+    document.getElementById('topHeaderMainTitle').innerText = 'Kehadiran Anda';
+    document.getElementById('topHeaderSubTitle').innerText = 'Presensi kamera selfie GPS dengan pencocokan otomatis jadwal roster & shift.';
+
+    var sbHomeLbl = document.getElementById('sidebarHomeLabel');
+    if (sbHomeLbl) sbHomeLbl.innerText = 'Beranda Utama';
+
+    var botLayanan2 = document.getElementById('botNavLayananBtn');
+    var botCam2 = document.getElementById('botNavCameraBtn');
+    var botRiwayat2 = document.getElementById('botNavRiwayatBtn');
+    if (botLayanan2) botLayanan2.style.display = 'flex';
+    if (botCam2) botCam2.style.display = 'flex';
+    if (botRiwayat2) botRiwayat2.style.display = 'flex';
+
+    ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional'].forEach(function(gid) {
+      var el = document.getElementById(gid);
+      if (el) el.style.display = 'flex';
+    });
+
+    var setElShow = function(id, visible, displayType) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = visible ? (displayType || 'flex') : 'none';
+    };
+
+    setElShow('menuSPJ', (isDriver || isStaff || isAdmin), 'flex');
+    setElShow('sidebarMenuSPJ', (isDriver || isStaff || isAdmin), 'flex');
+
+    setElShow('menuDriverTripTracking', (isDriver || isAdmin), 'flex');
+    setElShow('sidebarMenuDriverTracking', (isDriver || isAdmin), 'flex');
+    setElShow('menuDriverKlaim', (isDriver || isAdmin), 'flex');
+    setElShow('sidebarMenuKlaimSPJ', (isDriver || isAdmin), 'flex');
+
+    setElShow('menuSecurityVisitor', (isSecurity || isAdmin), 'flex');
+    setElShow('sidebarMenuVisitor', (isSecurity || isAdmin), 'flex');
+    setElShow('menuSecurityTukarShift', (isSecurity || isAdmin), 'flex');
+    setElShow('sidebarMenuTukarShift', (isSecurity || isAdmin), 'flex');
+
+    setElShow('menuCheckpoint', (isDriver || isSecurity || isAdmin), 'flex');
+    setElShow('sidebarMenuCheckpoint', (isDriver || isSecurity || isAdmin), 'flex');
+
+    setElShow('menuStaffLembur', (isStaff || isAdmin), 'flex');
+    setElShow('sidebarMenuLembur', (isStaff || isAdmin), 'flex');
+
+    setElShow('sidebarGroupHRD', isAdmin, 'flex');
+    setElShow('sidebarGroupPengaturan', isAdmin, 'flex');
+
+    var adminMenuIds = [
+      'sidebarMenuAdmin', 'sidebarMenuPayrollAdmin', 'sidebarMenuKPIAdmin',
+      'sidebarMenuAnalitik', 'sidebarMenuApprovalClaims',
+      'sidebarMenuPengumuman', 'sidebarMenuLokasi', 'sidebarMenuShift', 'sidebarMenuRosterAdmin',
+      'menuAdminPengumuman', 'menuAdminLokasi', 'menuAdminShift',
+      'menuAdminClaims', 'menuAdminAnalitik', 'menuAdmin'
+    ];
+    adminMenuIds.forEach(function(mid) {
+      setElShow(mid, isAdmin, 'flex');
+    });
   }
 
   /* --------------------------------------------------------------------------
-     4. LIVE CLOCK, DASHBOARD HELPERS & NAVIGASI UMUM
+     4. NAVIGASI SIDEBAR SINGLE-OPEN ACCORDION, PANEL INLINE & JAM REAL-TIME
      -------------------------------------------------------------------------- */
   function startDesktopClock() {
-    setInterval(function() {
-      var pill = document.getElementById('desktopTimePill');
-      if (pill) {
-        var now = new Date();
-        var dateStr = now.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
-        var timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        pill.innerHTML = '🕒 ' + dateStr + ', ' + timeStr + ' WIB';
-      }
-    }, 1000);
+    var pill = document.getElementById('desktopTimePill');
+    if (!pill) return;
+
+    if (_desktopClockTimer) clearInterval(_desktopClockTimer);
+    var updateClock = function() {
+      var now = new Date();
+      var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+      var days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      pill.innerText = '🕒 ' + days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' +
+        now.getFullYear() + ' • ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' WIB';
+    };
+    updateClock();
+    _desktopClockTimer = setInterval(updateClock, 1000);
   }
 
+  /**
+   * Single-Open Accordion: Saat salah satu grup menu diklik,
+   * otomatis menutup seluruh grup menu lain yang tidak diklik.
+   */
+  function toggleSidebarGroup(groupId) {
+    var targetGrp = document.getElementById(groupId);
+    if (!targetGrp) return;
+
+    var isAlreadyOpen = targetGrp.classList.contains('open');
+    var allGroups = document.querySelectorAll('.sidebar-group');
+    allGroups.forEach(function(g) {
+      g.classList.remove('open');
+    });
+
+    if (!isAlreadyOpen) {
+      targetGrp.classList.add('open');
+    }
+  }
+
+  function activateSidebarMenuAndParentGroup(menuBtnId) {
+    var allBtns = document.querySelectorAll('.sidebar-nav-btn');
+    allBtns.forEach(function(b) { b.classList.remove('active'); });
+
+    var targetBtn = document.getElementById(menuBtnId);
+    var parentGrp = targetBtn ? targetBtn.closest('.sidebar-group') : null;
+
+    var allGroups = document.querySelectorAll('.sidebar-group');
+    allGroups.forEach(function(g) {
+      if (g !== parentGrp) {
+        g.classList.remove('open');
+      }
+    });
+
+    if (targetBtn) {
+      targetBtn.classList.add('active');
+      if (parentGrp) {
+        parentGrp.classList.add('open');
+      }
+    }
+  }
+
+  function switchNavTab(tab) {
+    if (tab === 'home') {
+      closeAllDesktopInlinePanels(false);
+      var adminWorkspace = document.getElementById('adminWorkspaceView');
+      if (adminWorkspace) adminWorkspace.style.display = 'none';
+
+      if (AppState.user && AppState.user.role === 'Rekanan') {
+        var rekView = document.getElementById('rekananWorkspaceView');
+        if (rekView) rekView.style.display = 'block';
+        if (typeof loadClientMonitoringData === 'function') loadClientMonitoringData();
+      } else {
+        var homeView = document.getElementById('homeDashboardView');
+        if (homeView) homeView.style.display = 'block';
+      }
+
+      activateSidebarMenuAndParentGroup('sidebarMenuHome');
+
+      var botBtns = document.querySelectorAll('.bottom-nav .nav-btn');
+      botBtns.forEach(function(b) { b.classList.remove('active'); });
+      var botHome = document.getElementById('botNavHomeBtn');
+      if (botHome) botHome.classList.add('active');
+    }
+  }
+
+  function closeAllDesktopInlinePanels(skipResetNav) {
+    var host = document.getElementById('adminSubmenuInlineHost');
+    if (host) {
+      var inlineModals = host.querySelectorAll('.modal-overlay');
+      inlineModals.forEach(function(m) {
+        m.classList.remove('inline-desktop-mode', 'active', 'is-closing');
+        document.body.appendChild(m);
+      });
+    }
+
+    if (!skipResetNav) {
+      var homeView = document.getElementById('homeDashboardView');
+      if (homeView && (!AppState.user || AppState.user.role !== 'Rekanan')) {
+        homeView.style.display = 'block';
+      }
+      activateSidebarMenuAndParentGroup('sidebarMenuHome');
+    }
+  }
+
+  function openDesktopInlineAdminPanel(modalId, sidebarBtnId) {
+    var modalEl = document.getElementById(modalId);
+    if (!modalEl) return;
+
+    var isDesktop = (window.innerWidth >= 1024);
+    if (isDesktop) {
+      closeAllDesktopInlinePanels(true);
+      var homeView = document.getElementById('homeDashboardView');
+      var adminWorkspace = document.getElementById('adminWorkspaceView');
+      var host = document.getElementById('adminSubmenuInlineHost');
+
+      if (homeView) homeView.style.display = 'none';
+      if (adminWorkspace) adminWorkspace.style.display = 'none';
+
+      if (host && modalEl.parentNode !== host) {
+        host.appendChild(modalEl);
+      }
+      modalEl.classList.remove('is-closing');
+      modalEl.classList.add('inline-desktop-mode', 'active');
+
+      if (sidebarBtnId) {
+        activateSidebarMenuAndParentGroup(sidebarBtnId);
+      }
+
+      var mainScroll = document.querySelector('.main-body-container');
+      if (mainScroll) mainScroll.scrollTop = 0;
+    } else {
+      modalEl.classList.remove('inline-desktop-mode', 'is-closing');
+      if (modalEl.parentNode !== document.body) {
+        document.body.appendChild(modalEl);
+      }
+      var sheet = modalEl.querySelector('.modal-sheet');
+      if (sheet) {
+        sheet.classList.remove('is-closing', 'is-dragging');
+        sheet.style.transform = '';
+      }
+      modalEl.style.backgroundColor = '';
+      modalEl.classList.add('active');
+      syncBodyModalScrollLock();
+    }
+  }
+
+  function closeModal(modalId) {
+    if (modalId === 'presenceModal' && typeof stopCameraStream === 'function') {
+      stopCameraStream();
+    }
+
+    var el = document.getElementById(modalId);
+    if (!el) return;
+
+    if (el.classList.contains('inline-desktop-mode')) {
+      el.classList.remove('inline-desktop-mode', 'active', 'is-closing');
+      document.body.appendChild(el);
+
+      var homeView = document.getElementById('homeDashboardView');
+      if (homeView) homeView.style.display = 'block';
+      activateSidebarMenuAndParentGroup('sidebarMenuHome');
+
+      var mainScroll = document.querySelector('.main-body-container');
+      if (mainScroll) mainScroll.scrollTop = 0;
+      return;
+    }
+
+    var isMobile = (window.innerWidth < 1024);
+    var sheet = el.querySelector('.modal-sheet');
+
+    if (isMobile && el.classList.contains('active') && sheet && !el.classList.contains('is-closing')) {
+      el.classList.add('is-closing');
+      sheet.classList.remove('is-dragging');
+      sheet.classList.add('is-closing');
+
+      setTimeout(function() {
+        el.classList.remove('active', 'is-closing');
+        el.style.backgroundColor = '';
+        sheet.classList.remove('is-closing', 'is-ready');
+        sheet.style.transform = '';
+        syncBodyModalScrollLock();
+      }, 270);
+    } else {
+      el.classList.remove('active', 'is-closing');
+      el.style.backgroundColor = '';
+      if (sheet) {
+        sheet.classList.remove('is-closing', 'is-dragging', 'is-ready');
+        sheet.style.transform = '';
+      }
+      syncBodyModalScrollLock();
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     5. DATA DASHBOARD & MASTER LOKASI KANTOR
+     -------------------------------------------------------------------------- */
   function fetchOffices() {
     callServer('getOfficeLocations', null, function(res) {
-      if (res && res.success) {
+      if (res && res.success && res.data) {
         AppState.officeLocations = res.data;
       }
     });
   }
 
   function loadDashboardData() {
+    if (!AppState.user || AppState.user.role === 'Rekanan') return;
+
+    callServer('getDashboardStats', AppState.user.id, function(res) {
+      if (!res || !res.success || !res.stats) return;
+      var st = res.stats;
+
+      document.getElementById('statMasuk').innerText = st.masuk || '--:--';
+      document.getElementById('statKeluar').innerText = st.keluar || '--:--';
+      document.getElementById('statTerlambat').innerText = st.terlambat || '0x';
+      document.getElementById('statKehadiran').innerText = st.totalKehadiran || '0 Hari';
+      document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + st.sisaCuti;
+
+      AppState.user.sisaCuti = st.sisaCuti;
+      AppState.todayCheckInFull = st.waktuMasukFull || '';
+      AppState.todayCheckOutFull = st.waktuKeluarFull || '';
+
+      var badge = document.getElementById('presenceStatusBadge');
+      var desc = document.getElementById('presenceStatusDesc');
+      if (st.waktuMasukFull && st.waktuKeluarFull) {
+        badge.className = 'pill pill-approved';
+        badge.innerText = 'Selesai Hari Ini';
+        desc.innerText = 'Presensi masuk (' + st.masuk + ') dan pulang (' + st.keluar + ') hari ini telah tercatat lengkap.';
+      } else if (st.waktuMasukFull) {
+        badge.className = 'pill pill-pending';
+        badge.innerText = 'Sedang Bertugas';
+        desc.innerText = 'Anda sudah Absen Masuk pukul ' + st.masuk + ' WIB. Jangan lupa melakukan Absen Pulang setelah jam kerja selesai.';
+      } else {
+        badge.className = 'pill pill-approved';
+        badge.innerText = 'Siap Presensi';
+        desc.innerText = 'Buka kamera presensi untuk verifikasi selfie dan perekaman watermark koordinat GPS ke lokasi terdekat.';
+      }
+
+      if (typeof updateAttendanceButtonsState === 'function') {
+        updateAttendanceButtonsState();
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     6. MANAJEMEN PROFIL LENGKAP & GANTI PASSWORD MANDIRI KARYAWAN
+     -------------------------------------------------------------------------- */
+  function openProfileModal() {
     if (!AppState.user) return;
-    if (typeof google !== 'undefined' && google.script && google.script.run) {
-      google.script.run.withSuccessHandler(function(res) {
-        if (res && res.success) {
-          var s = res.stats;
-          document.getElementById('statMasuk').innerText = s.masuk || '--:--';
-          document.getElementById('statKeluar').innerText = s.keluar || '--:--';
-          document.getElementById('statTerlambat').innerText = s.terlambat || '0 Kali';
-          document.getElementById('statKehadiran').innerText = s.totalKehadiran || '0 Hari';
-          document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + s.sisaCuti;
-          AppState.user.sisaCuti = s.sisaCuti;
+    var modalEl = document.getElementById('profileModal');
+    modalEl.classList.remove('inline-desktop-mode', 'is-closing');
+    if (modalEl.parentNode !== document.body) {
+      document.body.appendChild(modalEl);
+    }
+    var sheet = modalEl.querySelector('.modal-sheet');
+    if (sheet) {
+      sheet.classList.remove('is-closing', 'is-dragging');
+      sheet.style.transform = '';
+    }
+    modalEl.style.backgroundColor = '';
+    modalEl.classList.add('active');
+    syncBodyModalScrollLock();
 
-          AppState.todayCheckInFull = s.waktuMasukFull || null;
-          AppState.todayCheckOutFull = s.waktuKeluarFull || null;
+    document.getElementById('profNama').innerText = AppState.user.nama || '-';
+    document.getElementById('profJabatan').innerText = AppState.user.jabatan || '-';
+    document.getElementById('profRole').innerText = AppState.user.role || '-';
+    document.getElementById('profPenempatan').innerText = AppState.user.penempatanKlien || 'Internal PT. Petir';
 
-          if (AppState.todayCheckInFull && !AppState.todayCheckOutFull) {
-            document.getElementById('presenceStatusBadge').innerText = 'Sudah Masuk';
-          } else if (AppState.todayCheckInFull && AppState.todayCheckOutFull) {
-            document.getElementById('presenceStatusBadge').innerText = 'Sudah Pulang';
-          }
+    var cutiWrap = document.getElementById('profCutiWrap');
+    if (AppState.user.role === 'Rekanan') {
+      if (cutiWrap) cutiWrap.style.display = 'none';
+    } else {
+      if (cutiWrap) cutiWrap.style.display = 'inline';
+      document.getElementById('profCuti').innerText = (AppState.user.sisaCuti || 0) + ' Hari';
+    }
 
-          updateAttendanceButtonsState();
-        }
-      }).getDashboardStats(AppState.user.id, AppState.user.role);
+    switchProfileModalTab('info');
+
+    fillProfileFormFields(AppState.user);
+    callServer('getUserFullProfile', AppState.user.id, function(res) {
+      if (res && res.success && res.profile) {
+        AppState.user = Object.assign({}, AppState.user, res.profile);
+        fillProfileFormFields(AppState.user);
+        document.getElementById('profPenempatan').innerText = AppState.user.penempatanKlien || 'Internal PT. Petir';
+      }
+    });
+  }
+
+  function fillProfileFormFields(u) {
+    if (!u) return;
+    document.getElementById('profNoHp').value = u.noHp || '';
+    document.getElementById('profNikKtp').value = u.nikKtp || '';
+    document.getElementById('profNpwp').value = u.npwp || '';
+    document.getElementById('profNamaBank').value = u.namaBank || '';
+    document.getElementById('profNoRekening').value = u.noRekening || '';
+    document.getElementById('profKontakDarurat').value = u.kontakDarurat || '';
+    document.getElementById('profAlamat').value = u.alamat || '';
+  }
+
+  function switchProfileModalTab(tab) {
+    var infoSec = document.getElementById('profileTabInfoSection');
+    var pwdSec = document.getElementById('profileTabPasswordSection');
+    var btnInfo = document.getElementById('tabBtnProfInfo');
+    var btnPwd = document.getElementById('tabBtnProfPwd');
+
+    if (tab === 'password') {
+      infoSec.style.display = 'none';
+      pwdSec.style.display = 'block';
+      btnInfo.classList.remove('active');
+      btnPwd.classList.add('active');
+    } else {
+      infoSec.style.display = 'block';
+      pwdSec.style.display = 'none';
+      btnInfo.classList.add('active');
+      btnPwd.classList.remove('active');
     }
   }
 
-  function closeModal(id) {
-    var el = document.getElementById(id);
-    if (el) el.classList.remove('active');
+  function handleSaveSelfProfile() {
+    if (!AppState.user) return;
+    var btn = document.getElementById('btnSaveSelfProfile');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Profil...</span>';
+
+    var payload = {
+      userId: AppState.user.id,
+      noHp: document.getElementById('profNoHp').value.trim(),
+      nikKtp: document.getElementById('profNikKtp').value.trim(),
+      npwp: document.getElementById('profNpwp').value.trim(),
+      namaBank: document.getElementById('profNamaBank').value,
+      noRekening: document.getElementById('profNoRekening').value.trim(),
+      kontakDarurat: document.getElementById('profKontakDarurat').value.trim(),
+      alamat: document.getElementById('profAlamat').value.trim()
+    };
+
+    callServer('updateUserSelfProfile', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Data Profil</span>';
+      if (res && res.success) {
+        if (res.updatedFields) {
+          AppState.user = Object.assign({}, AppState.user, res.updatedFields);
+          saveUserSession(AppState.user, true);
+        }
+        showToast(res.message, 'success');
+      } else {
+        showToast(res ? res.message : 'Gagal menyimpan profil', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan Data Profil</span>';
+    });
   }
 
-  function switchNavTab(tab) {
-    var btns = document.querySelectorAll('.bottom-nav .nav-btn');
-    btns.forEach(function(b) { b.classList.remove('active'); });
-    if (tab === 'home' && btns.length > 0) btns[0].classList.add('active');
+  function handleChangeSelfPassword() {
+    if (!AppState.user) return;
+    var oldPwd = document.getElementById('profOldPassword').value.trim();
+    var newPwd = document.getElementById('profNewPassword').value.trim();
+    var confPwd = document.getElementById('profConfirmPassword').value.trim();
 
-    var sbBtns = document.querySelectorAll('.sidebar-nav-btn');
-    sbBtns.forEach(function(b) { b.classList.remove('active'); });
-    if (tab === 'home' && sbBtns.length > 0) sbBtns[0].classList.add('active');
+    if (newPwd.length < 6) {
+      showToast('Password baru minimal 6 karakter.', 'error');
+      return;
+    }
+    if (newPwd !== confPwd) {
+      showToast('Konfirmasi password baru tidak cocok.', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btnSaveSelfPassword');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Memperbarui Sandi...</span>';
+
+    callServer('changeUserSelfPassword', {
+      userId: AppState.user.id,
+      oldPassword: oldPwd,
+      newPassword: newPwd
+    }, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🔒 Perbarui Kata Sandi</span>';
+      if (res && res.success) {
+        document.getElementById('selfChangePwdForm').reset();
+        showToast(res.message, 'success');
+      } else {
+        showToast(res ? res.message : 'Gagal mengubah kata sandi', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🔒 Perbarui Kata Sandi</span>';
+    });
   }
+
+  /* --------------------------------------------------------------------------
+     7. UX POPUP MOBILE: SCROLL LOCK, TAP OUTSIDE & SMOOTH SWIPE-DOWN
+     -------------------------------------------------------------------------- */
+  function syncBodyModalScrollLock() {
+    if (window.innerWidth >= 1024) {
+      document.documentElement.classList.remove('modal-open-lock');
+      document.body.classList.remove('modal-open-lock');
+      return;
+    }
+    var activePopup = document.querySelector('.modal-overlay.active:not(.inline-desktop-mode)');
+    if (activePopup) {
+      document.documentElement.classList.add('modal-open-lock');
+      document.body.classList.add('modal-open-lock');
+    } else {
+      document.documentElement.classList.remove('modal-open-lock');
+      document.body.classList.remove('modal-open-lock');
+    }
+  }
+
+  function initMobileModalGesturesAndBackdrop() {
+    var overlays = document.querySelectorAll('.modal-overlay');
+    overlays.forEach(function(overlay) {
+      if (overlay.dataset.gestureBound === '1') return;
+      overlay.dataset.gestureBound = '1';
+
+      overlay.addEventListener('click', function(e) {
+        if (e.target === overlay && !overlay.classList.contains('inline-desktop-mode')) {
+          closeModal(overlay.id);
+        }
+      });
+
+      var sheet = overlay.querySelector('.modal-sheet');
+      if (!sheet) return;
+
+      if (!sheet.querySelector('.modal-drag-handle-bar')) {
+        var handleBar = document.createElement('div');
+        handleBar.className = 'modal-drag-handle-bar';
+        handleBar.innerHTML = '<div class="modal-drag-handle-pill"></div>';
+        sheet.insertBefore(handleBar, sheet.firstChild);
+      }
+
+      var startY = 0;
+      var currentDeltaY = 0;
+      var startTime = 0;
+      var isDraggingSheet = false;
+
+      sheet.addEventListener('touchstart', function(e) {
+        if (window.innerWidth >= 1024 || overlay.classList.contains('inline-desktop-mode')) return;
+        if (e.target.closest('#cameraBoxArea') || e.target.closest('input, textarea, select')) return;
+
+        var isHandleTouch = !!e.target.closest('.modal-drag-handle-bar') || !!e.target.closest('.modal-header');
+        if (sheet.scrollTop <= 0 || isHandleTouch) {
+          startY = e.touches[0].clientY;
+          currentDeltaY = 0;
+          startTime = Date.now();
+          isDraggingSheet = true;
+          sheet.classList.add('is-ready');
+        } else {
+          isDraggingSheet = false;
+        }
+      }, { passive: true });
+
+      sheet.addEventListener('touchmove', function(e) {
+        if (!isDraggingSheet || window.innerWidth >= 1024) return;
+        var deltaY = e.touches[0].clientY - startY;
+
+        if (deltaY > 0 && sheet.scrollTop <= 0) {
+          currentDeltaY = deltaY;
+          sheet.classList.add('is-dragging');
+          sheet.style.transform = 'translateY(' + deltaY + 'px)';
+
+          var fadeRatio = Math.max(0.08, 0.52 * (1 - Math.min(deltaY / 360, 0.85)));
+          overlay.style.backgroundColor = 'rgba(15, 23, 42, ' + fadeRatio.toFixed(3) + ')';
+        } else if (deltaY < 0) {
+          isDraggingSheet = false;
+          sheet.classList.remove('is-dragging');
+          sheet.style.transform = '';
+          overlay.style.backgroundColor = '';
+        }
+      }, { passive: true });
+
+      sheet.addEventListener('touchend', function() {
+        if (!isDraggingSheet) return;
+        isDraggingSheet = false;
+        sheet.classList.remove('is-dragging');
+
+        var elapsed = Math.max(1, Date.now() - startTime);
+        var velocity = currentDeltaY / elapsed;
+
+        if (currentDeltaY > 95 || (currentDeltaY > 40 && velocity > 0.45)) {
+          closeModal(overlay.id);
+        } else {
+          sheet.style.transform = 'translateY(0px)';
+          overlay.style.backgroundColor = '';
+          setTimeout(function() {
+            if (!sheet.classList.contains('is-closing')) {
+              sheet.style.transform = '';
+            }
+          }, 300);
+        }
+        currentDeltaY = 0;
+      }, { passive: true });
+    });
+
+    window.addEventListener('resize', syncBodyModalScrollLock);
+  }
+
+  document.addEventListener('DOMContentLoaded', function() {
+    initMobileModalGesturesAndBackdrop();
+    restoreUserSession();
+  });
 </script>
