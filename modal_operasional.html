@@ -1,51 +1,98 @@
 <!-- ==========================================================================
-     MODUL MODALS (3/4): CUTI & IZIN, SPJ PERJALANAN DINAS & TITIK CHECKPOINT
+     MODUL MODALS (3/4): CUTI & IZIN (TRACK RECORD 1 TAHUN & KUOTA GUARD),
+                         SPJ PERJALANAN DINAS & TITIK CHECKPOINT
      File: modal_operasional.html
      ========================================================================== -->
 
 <!-- MODAL 2: CUTI & IZIN -->
 <div class="modal-overlay" id="izinModal">
-  <div class="modal-sheet">
-    <div class="modal-header">
-      <h3>Pengajuan Izin & Cuti</h3>
+  <div class="modal-sheet" style="max-width: 580px;">
+    <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Pengajuan Izin & Cuti</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pengajuan cuti tahunan, izin/sakit & track record cuti 1 tahun</p>
+      </div>
       <button class="close-modal-btn" onclick="closeModal('izinModal')">✕</button>
     </div>
 
-    <form id="izinForm" onsubmit="event.preventDefault(); handleIzinSubmit();">
-      <div class="form-group">
-        <label>Jenis Pengajuan</label>
-        <select id="izinTipe" class="form-control" required>
-          <option value="Sakit">Sakit (Wajib Surat Dokter)</option>
-          <option value="Cuti">Cuti Tahunan</option>
-          <option value="Izin Khusus">Izin Khusus</option>
-        </select>
+    <!-- Tab Bar: Ajukan Izin & Cuti vs Track Record & Riwayat -->
+    <div class="tab-bar" style="margin-top: 10px;">
+      <button type="button" class="tab-item active" id="tabBtnIzinForm" onclick="switchIzinModalTab('form')">📝 Ajukan Izin & Cuti</button>
+      <button type="button" class="tab-item" id="tabBtnIzinHistory" onclick="switchIzinModalTab('history')">📅 Track Record & Riwayat</button>
+    </div>
+
+    <!-- TAB 1: FORM PENGAJUAN IZIN & CUTI -->
+    <div id="izinFormContainer">
+      <!-- Informasi Sisa Kuota Cuti Tahunan Karyawan -->
+      <div id="izinModalSisaCutiBox" style="background: #e6f8f5; border: 1px solid #a7e4dc; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+        <span id="izinModalSisaCutiLabel" style="font-size: 12.5px; font-weight: 700; color: #177d75;">🏖️ Sisa Kuota Cuti Tahunan</span>
+        <span id="izinModalSisaCutiValue" style="font-size: 12.5px; font-weight: 800; color: #135d57; background: #ffffff; padding: 3px 10px; border-radius: 8px; border: 1px solid #bce8e0;">12 Hari</span>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <!-- Banner Peringatan Jika Kuota Cuti Habis (0 Hari) -->
+      <div id="izinQuotaExhaustedBanner" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 12px; line-height: 1.45;">
+        <strong>🚫 Kuota Cuti Tahunan Anda Sudah Habis (0 Hari)</strong><br>
+        <span>Menu pengajuan <strong>Cuti Tahunan</strong> dinonaktifkan otomatis untuk tahun ini. Anda masih dapat mengajukan <strong>Sakit (Surat Dokter)</strong> atau <strong>Izin Khusus</strong> jika diperlukan.</span>
+      </div>
+
+      <form id="izinForm" onsubmit="event.preventDefault(); handleIzinSubmit();">
         <div class="form-group">
-          <label>Tanggal Mulai</label>
-          <input type="date" id="izinMulai" class="form-control" required>
+          <label>Jenis Pengajuan</label>
+          <select id="izinTipe" class="form-control" onchange="evaluateIzinQuotaState()" required>
+            <option value="Sakit">Sakit (Wajib Surat Dokter)</option>
+            <option value="Cuti" id="izinOptionCutiTahunan">Cuti Tahunan</option>
+            <option value="Izin Khusus">Izin Khusus</option>
+          </select>
         </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Tanggal Mulai</label>
+            <input type="date" id="izinMulai" class="form-control" onchange="evaluateIzinQuotaState()" required>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Selesai</label>
+            <input type="date" id="izinSelesai" class="form-control" onchange="evaluateIzinQuotaState()" required>
+          </div>
+        </div>
+
+        <!-- Info Durasi & Peringatan Melebihi Kuota -->
+        <div id="izinDurationInfoBox" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 12px; color: #334155;"></div>
+
         <div class="form-group">
-          <label>Tanggal Selesai</label>
-          <input type="date" id="izinSelesai" class="form-control" required>
+          <label>Alasan / Keterangan Lengkap</label>
+          <textarea id="izinAlasan" class="form-control" rows="3" placeholder="Tuliskan alasan permohonan izin..." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Unggah Dokumen Pendukung (Foto/PDF)</label>
+          <input type="file" id="izinFile" class="form-control" accept="image/*,.pdf">
+        </div>
+
+        <button type="submit" id="btnSubmitIzin" class="btn-submit">
+          <span>Kirim Pengajuan</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- TAB 2: TRACK RECORD CUTI 1 TAHUN & RIWAYAT PENGAJUAN -->
+    <div id="izinHistoryContainer" style="display: none; padding-top: 4px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap;">
+        <span style="font-size: 12.5px; font-weight: 800; color: #0f172a;">📊 Track Record Cuti Tahunan</span>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <label for="izinHistoryYearSelect" style="font-size: 11.5px; font-weight: 700; color: var(--text-muted);">Tahun:</label>
+          <select id="izinHistoryYearSelect" class="form-control" style="width: auto; padding: 6px 10px; font-size: 12px; font-weight: 700;" onchange="renderEmployeeIzinTrackRecord()">
+            <option value="2025">2025</option>
+            <option value="2026">2026</option>
+            <option value="2027">2027</option>
+          </select>
         </div>
       </div>
 
-      <div class="form-group">
-        <label>Alasan / Keterangan Lengkap</label>
-        <textarea id="izinAlasan" class="form-control" rows="3" placeholder="Tuliskan alasan permohonan izin..." required></textarea>
+      <div id="izinTrackRecordContent">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat track record cuti...</p>
       </div>
-
-      <div class="form-group">
-        <label>Unggah Dokumen Pendukung (Foto/PDF)</label>
-        <input type="file" id="izinFile" class="form-control" accept="image/*,.pdf">
-      </div>
-
-      <button type="submit" id="btnSubmitIzin" class="btn-submit">
-        <span>Kirim Pengajuan</span>
-      </button>
-    </form>
+    </div>
   </div>
 </div>
 
@@ -135,17 +182,321 @@
 
 <script>
   /* ==========================================================================
-     LOGIKA MODALS (3/4): CUTI/IZIN, SPJ PERJALANAN DINAS & TITIK CHECKPOINT
+     LOGIKA MODALS (3/4): CUTI/IZIN (TRACK RECORD & KUOTA GUARD),
+                          SPJ PERJALANAN DINAS & TITIK CHECKPOINT
      ========================================================================== */
+  var _cachedEmployeeIzinHistory = [];
+
+  function getEmployeeCurrentSisaCuti() {
+    if (!AppState.user) return 0;
+    if (AppState.user.sisaCuti !== undefined && AppState.user.sisaCuti !== null && AppState.user.sisaCuti !== '') {
+      return Math.max(0, parseInt(AppState.user.sisaCuti, 10) || 0);
+    }
+    return 12;
+  }
+
+  function calculateIzinDaysClient(startIso, endIso) {
+    if (!startIso || !endIso) return 0;
+    var p1 = startIso.split('-');
+    var p2 = endIso.split('-');
+    if (p1.length !== 3 || p2.length !== 3) return 0;
+    var d1 = new Date(parseInt(p1[0], 10), parseInt(p1[1], 10) - 1, parseInt(p1[2], 10));
+    var d2 = new Date(parseInt(p2[0], 10), parseInt(p2[1], 10) - 1, parseInt(p2[2], 10));
+    if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 0;
+    if (d2.getTime() < d1.getTime()) return -1;
+    return Math.round((d2.getTime() - d1.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  }
+
+  function switchIzinModalTab(tab) {
+    var formCont = document.getElementById('izinFormContainer');
+    var histCont = document.getElementById('izinHistoryContainer');
+    var btnForm = document.getElementById('tabBtnIzinForm');
+    var btnHist = document.getElementById('tabBtnIzinHistory');
+
+    if (tab === 'history') {
+      if (formCont) formCont.style.display = 'none';
+      if (histCont) histCont.style.display = 'block';
+      if (btnForm) btnForm.classList.remove('active');
+      if (btnHist) btnHist.classList.add('active');
+      loadEmployeeIzinHistoryData();
+    } else {
+      if (formCont) formCont.style.display = 'block';
+      if (histCont) histCont.style.display = 'none';
+      if (btnForm) btnForm.classList.add('active');
+      if (btnHist) btnHist.classList.remove('active');
+      evaluateIzinQuotaState();
+    }
+  }
+
+  function evaluateIzinQuotaState() {
+    var sisaCuti = getEmployeeCurrentSisaCuti();
+    var boxEl = document.getElementById('izinModalSisaCutiBox');
+    var lblEl = document.getElementById('izinModalSisaCutiLabel');
+    var valEl = document.getElementById('izinModalSisaCutiValue');
+    var exhaustedBanner = document.getElementById('izinQuotaExhaustedBanner');
+    var tipeSel = document.getElementById('izinTipe');
+    var optCuti = document.getElementById('izinOptionCutiTahunan');
+    var mulaiInp = document.getElementById('izinMulai');
+    var selesaiInp = document.getElementById('izinSelesai');
+    var alasanInp = document.getElementById('izinAlasan');
+    var fileInp = document.getElementById('izinFile');
+    var durBox = document.getElementById('izinDurationInfoBox');
+    var btnSubmit = document.getElementById('btnSubmitIzin');
+
+    if (valEl) {
+      valEl.innerText = sisaCuti + ' Hari';
+    }
+
+    // 1. Update tampilan kotak kuota & opsi Cuti Tahunan jika kuota 0
+    if (sisaCuti <= 0) {
+      if (boxEl) {
+        boxEl.style.background = '#fef2f2';
+        boxEl.style.borderColor = '#fecaca';
+      }
+      if (lblEl) lblEl.style.color = '#b91c1c';
+      if (valEl) {
+        valEl.style.color = '#b91c1c';
+        valEl.style.borderColor = '#fca5a5';
+      }
+      if (exhaustedBanner) exhaustedBanner.style.display = 'block';
+      if (optCuti) {
+        optCuti.disabled = true;
+        optCuti.text = 'Cuti Tahunan (Kuota Habis - 0 Hari)';
+      }
+      if (tipeSel && tipeSel.value === 'Cuti') {
+        tipeSel.value = 'Sakit';
+      }
+    } else {
+      if (boxEl) {
+        boxEl.style.background = '#e6f8f5';
+        boxEl.style.borderColor = '#a7e4dc';
+      }
+      if (lblEl) lblEl.style.color = '#177d75';
+      if (valEl) {
+        valEl.style.color = '#135d57';
+        valEl.style.borderColor = '#bce8e0';
+      }
+      if (exhaustedBanner) exhaustedBanner.style.display = 'none';
+      if (optCuti) {
+        optCuti.disabled = false;
+        optCuti.text = 'Cuti Tahunan (Sisa ' + sisaCuti + ' Hari)';
+      }
+    }
+
+    var selectedType = tipeSel ? tipeSel.value : 'Sakit';
+    var isCutiLocked = (selectedType === 'Cuti' && sisaCuti <= 0);
+
+    // Nonaktifkan seluruh input form apabila Cuti dipilih dalam keadaan kuota habis
+    [mulaiInp, selesaiInp, alasanInp, fileInp].forEach(function(el) {
+      if (!el) return;
+      el.disabled = isCutiLocked;
+      el.style.opacity = isCutiLocked ? '0.55' : '1';
+      el.style.cursor = isCutiLocked ? 'not-allowed' : '';
+    });
+
+    if (isCutiLocked) {
+      if (durBox) {
+        durBox.style.display = 'block';
+        durBox.style.background = '#fef2f2';
+        durBox.style.borderColor = '#fecaca';
+        durBox.style.color = '#b91c1c';
+        durBox.innerHTML = '🚫 <strong>Menu Cuti Tahunan Nonaktif:</strong> Kuota cuti tahunan Anda sudah mencapai batas maksimal (sisa 0 hari).';
+      }
+      if (btnSubmit) {
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<span>🚫 Kuota Cuti Habis (Nonaktif)</span>';
+      }
+      return;
+    }
+
+    // 2. Hitung durasi tanggal mulai s/d selesai
+    var startVal = mulaiInp ? mulaiInp.value : '';
+    var endVal = selesaiInp ? selesaiInp.value : '';
+    var days = calculateIzinDaysClient(startVal, endVal);
+
+    if (days === -1) {
+      if (durBox) {
+        durBox.style.display = 'block';
+        durBox.style.background = '#fef2f2';
+        durBox.style.borderColor = '#fecaca';
+        durBox.style.color = '#b91c1c';
+        durBox.innerHTML = '⚠️ <strong>Tanggal tidak valid:</strong> Tanggal Selesai tidak boleh lebih awal dari Tanggal Mulai.';
+      }
+      if (btnSubmit) {
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<span>⚠️ Periksa Tanggal Pengajuan</span>';
+      }
+      return;
+    }
+
+    if (days > 0) {
+      if (selectedType === 'Cuti' && days > sisaCuti) {
+        if (durBox) {
+          durBox.style.display = 'block';
+          durBox.style.background = '#fef2f2';
+          durBox.style.borderColor = '#fecaca';
+          durBox.style.color = '#b91c1c';
+          durBox.innerHTML = '🚫 <strong>Melebihi Batas Kuota Cuti:</strong> Durasi pengajuan <strong>' + days + ' hari</strong> melebihi sisa kuota cuti Anda (<strong>' + sisaCuti + ' hari</strong>).';
+        }
+        if (btnSubmit) {
+          btnSubmit.disabled = true;
+          btnSubmit.innerHTML = '<span>🚫 Kuota Cuti Tidak Mencukupi</span>';
+        }
+        return;
+      }
+
+      if (durBox) {
+        durBox.style.display = 'block';
+        durBox.style.background = '#f0f9ff';
+        durBox.style.borderColor = '#bae6fd';
+        durBox.style.color = '#0369a1';
+        var afterNote = (selectedType === 'Cuti')
+          ? (' • Sisa kuota setelah disetujui: <strong>' + (sisaCuti - days) + ' Hari</strong>')
+          : ' • Tidak memotong kuota cuti tahunan';
+        durBox.innerHTML = '📅 Durasi Pengajuan: <strong>' + days + ' Hari</strong>' + afterNote;
+      }
+    } else if (durBox) {
+      durBox.style.display = 'none';
+    }
+
+    if (btnSubmit) {
+      btnSubmit.disabled = false;
+      btnSubmit.innerHTML = '<span>Kirim Pengajuan</span>';
+    }
+  }
 
   function openIzinModal() {
     document.getElementById('izinModal').classList.add('active');
     if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+
+    var now = new Date();
+    var yrSel = document.getElementById('izinHistoryYearSelect');
+    if (yrSel) yrSel.value = now.getFullYear().toString();
+
+    switchIzinModalTab('form');
+
+    if (AppState.user) {
+      evaluateIzinQuotaState();
+      callServer('getUserFullProfile', AppState.user.id, function(res) {
+        if (res && res.success && res.profile && res.profile.sisaCuti !== undefined) {
+          AppState.user.sisaCuti = res.profile.sisaCuti;
+          evaluateIzinQuotaState();
+        }
+      });
+    }
   }
 
-  function openSPJModal() {
-    document.getElementById('spjModal').classList.add('active');
-    if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
+  function loadEmployeeIzinHistoryData() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('izinTrackRecordContent');
+    if (cont) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat track record & riwayat cuti...</p>';
+    }
+
+    callServer('getPerizinanList', {
+      userId: AppState.user.id,
+      role: AppState.user.role
+    }, function(res) {
+      _cachedEmployeeIzinHistory = (res && res.data) ? res.data : [];
+      if (res && res.sisaCuti !== undefined && res.sisaCuti !== null && AppState.user) {
+        AppState.user.sisaCuti = res.sisaCuti;
+        evaluateIzinQuotaState();
+      }
+      renderEmployeeIzinTrackRecord();
+    }, function() {
+      if (cont) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal memuat riwayat perizinan.</p>';
+      }
+    });
+  }
+
+  function renderEmployeeIzinTrackRecord() {
+    var cont = document.getElementById('izinTrackRecordContent');
+    if (!cont) return;
+
+    var yrSel = document.getElementById('izinHistoryYearSelect');
+    var selectedYear = yrSel ? yrSel.value : new Date().getFullYear().toString();
+    var sisaCuti = getEmployeeCurrentSisaCuti();
+
+    var allItems = _cachedEmployeeIzinHistory || [];
+    var itemsInYear = allItems.filter(function(it) {
+      var yr = (it.tahun || '').toString().trim();
+      if (!yr && it.tanggalMulai && it.tanggalMulai.indexOf('/') !== -1) {
+        var p = it.tanggalMulai.split('/');
+        if (p.length === 3) yr = p[2].trim();
+      }
+      return yr === selectedYear;
+    });
+
+    var approvedCutiItems = itemsInYear.filter(function(it) {
+      return it.statusApproval === 'Approved' && it.tipeIzin === 'Cuti';
+    });
+
+    var totalCutiDaysUsed = 0;
+    for (var c = 0; c < approvedCutiItems.length; c++) {
+      totalCutiDaysUsed += (parseInt(approvedCutiItems[c].jumlahHari, 10) || 1);
+    }
+
+    var html = '<div class="eslip-metrics-grid" style="margin-bottom: 12px;">';
+    html += '  <div class="eslip-metric-box" style="background: #eff6ff; border-color: #bfdbfe;">';
+    html += '    <div class="eslip-metric-label" style="color: #1d4ed8;">Cuti Terpakai Tahun ' + selectedYear + '</div>';
+    html += '    <div class="eslip-metric-val" style="color: #1e3a8a;">' + totalCutiDaysUsed + ' Hari</div>';
+    html += '    <div class="eslip-metric-sub">' + approvedCutiItems.length + ' Kali Pengajuan Approved</div>';
+    html += '  </div>';
+    html += '  <div class="eslip-metric-box" style="' + (sisaCuti <= 0 ? 'background:#fef2f2;border-color:#fecaca;' : 'background:#e6f8f5;border-color:#a7e4dc;') + '">';
+    html += '    <div class="eslip-metric-label" style="color:' + (sisaCuti <= 0 ? '#b91c1c' : '#177d75') + ';">Sisa Kuota Cuti Saat Ini</div>';
+    html += '    <div class="eslip-metric-val" style="color:' + (sisaCuti <= 0 ? '#b91c1c' : '#135d57') + ';">' + sisaCuti + ' Hari</div>';
+    html += '    <div class="eslip-metric-sub">' + (sisaCuti <= 0 ? 'Kuota Habis (Input Cuti Nonaktif)' : 'Tersedia untuk Cuti Tahunan') + '</div>';
+    html += '  </div>';
+    html += '</div>';
+
+    // Bagian 1: Track Record Tanggal Cuti yang Sudah Di-Approve dalam 1 Tahun
+    html += '<div class="list-item-card" style="background: #f0fdf4; border-color: #bbf7d0; margin-bottom: 14px;">';
+    html += '  <div style="font-size: 12.5px; font-weight: 800; color: #15803d; margin-bottom: 8px;">✅ Track Record Tanggal Cuti Disetujui (Approved) — Tahun ' + selectedYear + '</div>';
+    if (approvedCutiItems.length === 0) {
+      html += '  <div style="font-size: 12px; color: var(--text-muted);">Belum ada riwayat cuti tahunan yang disetujui pada tahun ' + selectedYear + '.</div>';
+    } else {
+      for (var a = 0; a < approvedCutiItems.length; a++) {
+        var ap = approvedCutiItems[a];
+        var dCount = parseInt(ap.jumlahHari, 10) || 1;
+        var rangeText = (ap.tanggalMulai === ap.tanggalSelesai)
+          ? ap.tanggalMulai
+          : (ap.tanggalMulai + ' s/d ' + ap.tanggalSelesai);
+        html += '  <div style="background:#ffffff;border:1px solid #dcfce7;border-radius:9px;padding:8px 10px;margin-bottom:6px;">';
+        html += '    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">';
+        html += '      <strong style="font-size:12px;color:#0f172a;">📅 ' + rangeText + '</strong>';
+        html += '      <span class="pill pill-approved">' + dCount + ' Hari Cuti</span>';
+        html += '    </div>';
+        html += '    <div style="font-size:11.5px;color:#475569;margin-top:2px;">Alasan: ' + (ap.alasan || '-') + '</div>';
+        html += '  </div>';
+      }
+    }
+    html += '</div>';
+
+    // Bagian 2: Riwayat Seluruh Pengajuan Izin, Sakit & Cuti
+    html += '<div style="font-size: 12.5px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">📋 Riwayat Semua Pengajuan (' + itemsInYear.length + ' Data)</div>';
+    if (itemsInYear.length === 0) {
+      html += '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px; background: #f8fafc; border-radius: 10px;">Belum ada pengajuan izin atau cuti pada tahun ' + selectedYear + '.</p>';
+    } else {
+      for (var i = 0; i < itemsInYear.length; i++) {
+        var it = itemsInYear[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var durTxt = (parseInt(it.jumlahHari, 10) || 1) + ' Hari';
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + it.tipeIzin + ' (' + durTxt + ')</strong>';
+        html += '    <span class="pill ' + pClass + '">' + it.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d6b88;">📅 ' + it.tanggalMulai + ' s/d ' + it.tanggalSelesai + ' <span style="font-weight:400;color:var(--text-muted);">(' + it.idIzin + ')</span></div>';
+        html += '  <div style="font-size: 12px; margin: 4px 0; color: #334155;">Alasan: ' + it.alasan + '</div>';
+        if (it.fileLampiran && it.fileLampiran !== '-') {
+          html += '  <a href="' + it.fileLampiran + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Lampiran Dokumen ↗</a>';
+        }
+        html += '</div>';
+      }
+    }
+
+    cont.innerHTML = html;
   }
 
   function handleIzinSubmit() {
@@ -153,12 +504,36 @@
     var fileInput = document.getElementById('izinFile');
     var file = fileInput.files[0];
 
+    var tipeIzin = document.getElementById('izinTipe').value;
+    var tglMulai = document.getElementById('izinMulai').value;
+    var tglSelesai = document.getElementById('izinSelesai').value;
+    var sisaCuti = getEmployeeCurrentSisaCuti();
+    var reqDays = calculateIzinDaysClient(tglMulai, tglSelesai);
+
+    if (reqDays <= 0) {
+      showToast('Tanggal selesai tidak boleh lebih awal dari tanggal mulai!', 'error');
+      return;
+    }
+
+    if (tipeIzin === 'Cuti') {
+      if (sisaCuti <= 0) {
+        showToast('Kuota Cuti Tahunan Anda sudah habis (0 Hari). Input cuti dinonaktifkan.', 'error');
+        evaluateIzinQuotaState();
+        return;
+      }
+      if (reqDays > sisaCuti) {
+        showToast('Durasi cuti (' + reqDays + ' hari) melebihi sisa kuota cuti Anda (' + sisaCuti + ' hari)!', 'error');
+        evaluateIzinQuotaState();
+        return;
+      }
+    }
+
     var payload = {
       userId: AppState.user.id,
       nama: AppState.user.nama,
-      tipeIzin: document.getElementById('izinTipe').value,
-      tanggalMulai: document.getElementById('izinMulai').value,
-      tanggalSelesai: document.getElementById('izinSelesai').value,
+      tipeIzin: tipeIzin,
+      tanggalMulai: tglMulai,
+      tanggalSelesai: tglSelesai,
       alasan: document.getElementById('izinAlasan').value,
       fileBase64: '',
       fileName: ''
@@ -195,7 +570,8 @@
       if (res && res.success) {
         showToast(res.message, 'success');
         document.getElementById('izinForm').reset();
-        closeModal('izinModal');
+        evaluateIzinQuotaState();
+        switchIzinModalTab('history');
       } else {
         showToast(res ? res.message : 'Gagal mengirim pengajuan', 'error');
       }
