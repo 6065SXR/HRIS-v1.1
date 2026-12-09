@@ -1,44 +1,381 @@
 /**
  * ============================================================================
- * MODUL BACKEND (2/8): SPJ DINAS, KLAIM SPJ, LEMBUR SPL, BUKU TAMU,
- *                     CHECKPOINT (DATABASE-FIRST) & TUKAR SHIFT SECURITY
+ * MODUL BACKEND (2/8): OPERASIONAL & APPROVAL (CUTI/IZIN + TRACK RECORD 1 TAHUN,
+ *                     SPJ, KLAIM, SPL, BUKU TAMU, CHECKPOINT & TUKAR SHIFT)
  * File: code_operasional.gs
  * ============================================================================
  */
 
+function normalizePerizinanDate_(rawDate) {
+  if (!rawDate) return '';
+  var str = rawDate.toString().trim().split(' ')[0];
+  if (!str) return '';
+
+  // Format ISO yyyy-MM-dd
+  if (str.indexOf('-') !== -1) {
+    var isoP = str.split('-');
+    if (isoP.length === 3) {
+      if (isoP[0].length === 4) {
+        return ('0' + isoP[2]).slice(-2) + '/' + ('0' + isoP[1]).slice(-2) + '/' + isoP[0].trim();
+      } else {
+        return ('0' + isoP[0]).slice(-2) + '/' + ('0' + isoP[1]).slice(-2) + '/' + isoP[2].trim();
+      }
+    }
+  }
+
+  // Format dd/MM/yyyy atau d/M/yyyy
+  if (str.indexOf('/') !== -1) {
+    var slashP = str.split('/');
+    if (slashP.length === 3) {
+      return ('0' + slashP[0]).slice(-2) + '/' + ('0' + slashP[1]).slice(-2) + '/' + slashP[2].trim();
+    }
+  }
+
+  return convertIsoDateToIndo(str);
+}
+
+function calculateWorkingDays(startDateStr, endDateStr) {
+  var sIndo = normalizePerizinanDate_(startDateStr);
+  var eIndo = normalizePerizinanDate_(endDateStr);
+  var sParts = sIndo.split('/');
+  var eParts = eIndo.split('/');
+  if (sParts.length !== 3 || eParts.length !== 3) return 1;
+
+  var d1 = new Date(parseInt(sParts[2], 10), parseInt(sParts[1], 10) - 1, parseInt(sParts[0], 10));
+  var d2 = new Date(parseInt(eParts[2], 10), parseInt(eParts[1], 10) - 1, parseInt(eParts[0], 10));
+  if (isNaN(d1.getTime()) || isNaN(d2.getTime())) return 1;
+
+  var diffDays = Math.round((d2.getTime() - d1.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+  return Math.max(1, diffDays);
+}
+
+function isDateInMonthYear(dateStr, month, year) {
+  if (!dateStr) return false;
+  var clean = normalizePerizinanDate_(dateStr);
+  var parts = clean.split('/');
+  if (parts.length !== 3) return false;
+  var mTarget = ('0' + month).slice(-2);
+  var yTarget = year.toString().trim();
+  return (('0' + parts[1]).slice(-2) === mTarget && parts[2].trim() === yTarget);
+}
+
 /**
- * 1. Pengajuan SPJ Dinas (>150 KM)
+ * 0. Modul Cuti & Perizinan Karyawan
  */
-function submitSPJ(payload) {
+function ensurePerizinanSheet_(ss) {
+  var sheet = ss.getSheetByName('PERIZINAN');
+  if (!sheet) {
+    var headers = [
+      'ID_Izin', 'ID_User', 'Nama', 'Tipe_Izin', 'Tanggal_Mulai', 'Tanggal_Selesai',
+      'Alasan', 'Status_Approval', 'File_Lampiran'
+    ];
+    sheet = ss.insertSheet('PERIZINAN');
+    sheet.appendRow(headers);
+    if (typeof styleHeaderRow === 'function') {
+      styleHeaderRow(sheet, headers.length);
+    }
+    SpreadsheetApp.flush();
+  }
+  return sheet;
+}
+
+function submitPerizinan(payload) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('SPJ');
+    var sheet = ensurePerizinanSheet_(ss);
+    var sheetUsers = ss.getSheetByName('USERS');
+    if (!sheet) return { success: false, message: 'Sheet PERIZINAN tidak ditemukan.' };
+
+    var userId = (payload.userId || '').toString().trim();
+    var tipeIzin = (payload.tipeIzin || 'Izin Khusus').toString().trim();
+    var mulaiIndo = normalizePerizinanDate_(payload.tanggalMulai);
+    var selesaiIndo = normalizePerizinanDate_(payload.tanggalSelesai);
+    var requestedDays = calculateWorkingDays(mulaiIndo, selesaiIndo);
+
+    // Validasi Kuota Cuti Tahunan di Server
+    if (tipeIzin === 'Cuti' && sheetUsers && userId) {
+      var uRows = sheetUsers.getDataRange().getDisplayValues();
+      for (var u = 1; u < uRows.length; u++) {
+        if ((uRows[u][0] || '').toString().trim() === userId) {
+          var curSisaCuti = Math.max(0, parseInt(uRows[u][6], 10) || 0);
+          if (curSisaCuti <= 0) {
+            return {
+              success: false,
+              message: 'Pengajuan ditolak: Kuota Cuti Tahunan Anda sudah habis (0 Hari).'
+            };
+          }
+          if (requestedDays > curSisaCuti) {
+            return {
+              success: false,
+              message: 'Pengajuan ditolak: Durasi cuti (' + requestedDays + ' hari) melebihi sisa kuota cuti Anda (' + curSisaCuti + ' hari).'
+            };
+          }
+          break;
+        }
+      }
+    }
+
     var now = new Date();
     var dateCompact = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd');
 
-    var newId = getNextSequentialId(sheet, 'SPJ-' + dateCompact + '-', 0);
+    var newId = getNextSequentialId(sheet, 'IZN-' + dateCompact + '-', 0);
     sheet.appendRow([
-      newId, payload.userId, payload.nama, payload.kotaAsal,
-      payload.kotaTujuan, payload.jarakKM.toString(), payload.tanggalJalan,
-      payload.keperluan, 'Pending'
+      newId,
+      userId,
+      (payload.nama || '').toString().trim(),
+      tipeIzin,
+      mulaiIndo,
+      selesaiIndo,
+      (payload.alasan || '-').toString().trim() || '-',
+      'Pending',
+      '-'
     ]);
+    var insertedRow = sheet.getLastRow();
     SpreadsheetApp.flush();
-    return { success: true, message: 'Tugas SPJ berhasil didaftarkan (' + newId + ')!' };
+
+    if (payload.fileBase64 && payload.fileBase64.indexOf('base64,') !== -1) {
+      try {
+        var folder = getOrCreateFolder('Petir_Lampiran_Izin');
+        var mimeMatch = payload.fileBase64.match(/^data:([^;]+);base64,/);
+        var mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        var b64Data = payload.fileBase64.split('base64,')[1];
+        var ext = (mimeType.indexOf('pdf') !== -1) ? '.pdf' : '.jpg';
+        var fName = 'IZN_' + dateCompact + '_' + userId + ext;
+        var blob = Utilities.newBlob(Utilities.base64Decode(b64Data), mimeType, fName);
+        var file = folder.createFile(blob);
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+        sheet.getRange(insertedRow, 9).setValue(file.getUrl());
+        SpreadsheetApp.flush();
+      } catch (upErr) {
+        Logger.log('Catatan lampiran izin: ' + upErr.message);
+      }
+    }
+
+    return { success: true, message: 'Pengajuan ' + tipeIzin + ' (' + requestedDays + ' Hari) berhasil dikirim (' + newId + ')!' };
+  } catch (err) {
+    return { success: false, message: 'Gagal mengajukan izin: ' + err.message };
+  }
+}
+
+/**
+ * Endpoint Khusus Panel Approval Cuti & Izin Super Admin (Anti-Collision)
+ */
+function getAdminAllPerizinanData(payload) {
+  return getPerizinanList({
+    userId: (payload && payload.userId) ? payload.userId.toString().trim() : '',
+    role: 'Super Admin'
+  });
+}
+
+function getPerizinanList(arg1, arg2) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ensurePerizinanSheet_(ss);
+    var sheetUsers = ss.getSheetByName('USERS');
+
+    var userId = '';
+    var role = 'Super Admin';
+    if (arg1 && typeof arg1 === 'object') {
+      userId = (arg1.userId || '').toString().trim();
+      role = (arg1.role || 'Super Admin').toString().trim();
+    } else if (typeof arg1 === 'string') {
+      userId = arg1.trim();
+      role = (arg2 || 'Staff').toString().trim();
+    }
+
+    var roleLower = role.toLowerCase();
+    var isSuperAdmin = (roleLower === 'super admin' || roleLower === 'admin' || roleLower === 'hrd');
+
+    // Peta Sisa Cuti per User dari sheet USERS
+    var userCutiMap = {};
+    if (sheetUsers) {
+      var uRows = sheetUsers.getDataRange().getDisplayValues();
+      for (var u = 1; u < uRows.length; u++) {
+        var uid = (uRows[u][0] || '').toString().trim();
+        if (uid) {
+          userCutiMap[uid] = Math.max(0, parseInt(uRows[u][6], 10) || 0);
+        }
+      }
+    }
+
+    var requesterSisaCuti = (userId && userCutiMap[userId] !== undefined) ? userCutiMap[userId] : null;
+    if (!sheet || sheet.getLastRow() <= 1) {
+      return { success: true, data: [], sisaCuti: requesterSisaCuti };
+    }
+
+    var rows = sheet.getDataRange().getDisplayValues();
+    var allParsed = [];
+    // Kumpulkan track record cuti yang sudah Approved per user & tahun
+    var approvedCutiByUserYear = {};
+
+    for (var i = 1; i < rows.length; i++) {
+      var idIzin = (rows[i][0] || '').toString().trim();
+      var rowUserId = (rows[i][1] || '').toString().trim();
+      var rowNama = (rows[i][2] || '').toString().trim();
+      if (!idIzin && !rowUserId && !rowNama) continue;
+
+      var tipe = (rows[i][3] || 'Izin Khusus').toString().trim();
+      var mulai = normalizePerizinanDate_(rows[i][4]);
+      var selesai = normalizePerizinanDate_(rows[i][5]);
+      var alasan = (rows[i][6] || '-').toString().trim();
+      var statusApp = (rows[i][7] || 'Pending').toString().trim() || 'Pending';
+      var lampiran = (rows[i][8] || '-').toString().trim() || '-';
+      var jmlHari = calculateWorkingDays(mulai, selesai);
+
+      var yr = '';
+      if (mulai && mulai.indexOf('/') !== -1) {
+        var mParts = mulai.split('/');
+        if (mParts.length === 3) yr = mParts[2].trim();
+      }
+      if (!yr) yr = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
+
+      var itemObj = {
+        idIzin: idIzin || ('IZN-ROW-' + (i + 1)),
+        idUser: rowUserId,
+        nama: rowNama || '-',
+        tipeIzin: tipe,
+        tanggalMulai: mulai,
+        tanggalSelesai: selesai,
+        jumlahHari: jmlHari,
+        tahun: yr,
+        alasan: alasan,
+        statusApproval: statusApp,
+        fileLampiran: lampiran,
+        sisaCutiUser: (userCutiMap[rowUserId] !== undefined) ? userCutiMap[rowUserId] : 0
+      };
+      allParsed.push(itemObj);
+
+      if (statusApp.toLowerCase() === 'approved' && tipe === 'Cuti') {
+        var key = rowUserId + '_' + yr;
+        if (!approvedCutiByUserYear[key]) approvedCutiByUserYear[key] = [];
+        approvedCutiByUserYear[key].push({
+          idIzin: itemObj.idIzin,
+          tipeIzin: itemObj.tipeIzin,
+          tanggalMulai: itemObj.tanggalMulai,
+          tanggalSelesai: itemObj.tanggalSelesai,
+          jumlahHari: itemObj.jumlahHari,
+          alasan: itemObj.alasan
+        });
+      }
+    }
+
+    var list = [];
+    for (var j = allParsed.length - 1; j >= 0; j--) {
+      var rec = allParsed[j];
+      if (isSuperAdmin || !userId || rec.idUser === userId) {
+        rec.trackRecordCutiTahunIni = approvedCutiByUserYear[rec.idUser + '_' + rec.tahun] || [];
+        list.push(rec);
+      }
+    }
+
+    return {
+      success: true,
+      data: list,
+      sisaCuti: requesterSisaCuti
+    };
+  } catch (err) {
+    return { success: false, message: err.message, data: [] };
+  }
+}
+
+function updatePerizinanStatus(idIzin, status) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('PERIZINAN');
+    var sheetUsers = ss.getSheetByName('USERS');
+    if (!sheet) return { success: false, message: 'Sheet PERIZINAN tidak ditemukan.' };
+
+    var targetId = (idIzin || '').toString().trim();
+    var rows = sheet.getDataRange().getDisplayValues();
+    for (var i = 1; i < rows.length; i++) {
+      var rowId = (rows[i][0] || '').toString().trim() || ('IZN-ROW-' + (i + 1));
+      if (rowId === targetId) {
+        var prevStatus = (rows[i][7] || '').toString().trim();
+        var targetUserId = (rows[i][1] || '').toString().trim();
+        var tipeIzin = (rows[i][3] || '').toString().trim();
+        var daysCount = calculateWorkingDays(rows[i][4], rows[i][5]);
+
+        if (status === 'Approved' && prevStatus !== 'Approved' && tipeIzin === 'Cuti' && sheetUsers) {
+          var uRows = sheetUsers.getDataRange().getDisplayValues();
+          for (var u = 1; u < uRows.length; u++) {
+            if ((uRows[u][0] || '').toString().trim() === targetUserId) {
+              var curCuti = Math.max(0, parseInt(uRows[u][6], 10) || 0);
+              if (curCuti < daysCount) {
+                return {
+                  success: false,
+                  message: 'Gagal menyetujui: Sisa kuota cuti ' + (uRows[u][3] || 'karyawan') + ' tinggal ' + curCuti + ' hari (pengajuan ' + daysCount + ' hari).'
+                };
+              }
+              var nextCuti = Math.max(0, curCuti - daysCount);
+              sheetUsers.getRange(u + 1, 7).setValue(nextCuti.toString());
+              break;
+            }
+          }
+        }
+
+        sheet.getRange(i + 1, 8).setValue(status);
+        SpreadsheetApp.flush();
+        return { success: true, message: 'Status pengajuan izin diperbarui menjadi ' + status };
+      }
+    }
+    return { success: false, message: 'ID Perizinan tidak ditemukan.' };
   } catch (err) {
     return { success: false, message: err.message };
   }
 }
 
-function getSPJList(userId, role, page, limit, statusFilter) {
+/**
+ * 1. Modul SPJ Perjalanan Dinas (> 150 KM)
+ */
+function submitSPJ(payload) {
+  try {
+    var jarak = parseFloat(payload.jarakKM) || 0;
+    if (jarak < 150) {
+      return { success: false, message: 'Validasi Gagal: Jarak perjalanan SPJ minimal 150 KM.' };
+    }
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('SPJ');
+    if (!sheet) return { success: false, message: 'Sheet SPJ tidak ditemukan.' };
+
+    var now = new Date();
+    var dateCompact = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd');
+    var tglJalanIndo = convertIsoDateToIndo(payload.tanggalJalan);
+
+    var newId = getNextSequentialId(sheet, 'SPJ-' + dateCompact + '-', 0);
+    sheet.appendRow([
+      newId, payload.userId, payload.nama, payload.kotaAsal,
+      payload.kotaTujuan, jarak.toString(), tglJalanIndo, payload.keperluan, 'Pending'
+    ]);
+    SpreadsheetApp.flush();
+
+    return { success: true, message: 'SPJ Perjalanan Dinas berhasil diajukan (' + newId + ')!' };
+  } catch (err) {
+    return { success: false, message: 'Gagal mengajukan SPJ: ' + err.message };
+  }
+}
+
+function getSPJList(arg1, arg2, page, limit, statusFilter) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('SPJ');
     if (!sheet) return { success: true, data: [] };
 
+    var userId = '';
+    var role = 'Super Admin';
+    if (arg1 && typeof arg1 === 'object') {
+      userId = arg1.userId || '';
+      role = arg1.role || 'Super Admin';
+    } else if (typeof arg1 === 'string') {
+      userId = arg1;
+      role = arg2 || 'Driver';
+    }
+
     var rows = sheet.getDataRange().getDisplayValues();
     var list = [];
     for (var i = rows.length - 1; i >= 1; i--) {
-      if (role === 'Super Admin' || rows[i][1] === userId) {
+      if (!rows[i][0]) continue;
+      if (role === 'Super Admin' || !userId || rows[i][1] === userId) {
         list.push({
           idSPJ: rows[i][0],
           idUser: rows[i][1],
@@ -77,29 +414,50 @@ function updateSPJStatus(idSPJ, status) {
 }
 
 /**
- * 2. Modul Klaim Biaya SPJ (Driver) - Validasi Silang SPJ Approved & Rekap Total
+ * 2. Modul Klaim Biaya SPJ (Driver) - Mendukung Surat Jalan Admin & SPJ Approved
  */
 function getApprovedSPJForDriver(userId) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('SPJ');
-    if (!sheet) return { success: true, data: [] };
+    var eligibleTasks = [];
 
-    var rows = sheet.getDataRange().getDisplayValues();
-    var approvedList = [];
-    for (var i = rows.length - 1; i >= 1; i--) {
-      if (rows[i][1] === userId && rows[i][8] === 'Approved') {
-        approvedList.push({
-          idSPJ: rows[i][0],
-          kotaAsal: rows[i][3],
-          kotaTujuan: rows[i][4],
-          jarakKM: rows[i][5],
-          tanggalJalan: rows[i][6],
-          keperluan: rows[i][7]
-        });
+    var sheetSJ = ss.getSheetByName('SURAT_JALAN');
+    if (sheetSJ) {
+      var sjRows = sheetSJ.getDataRange().getDisplayValues();
+      for (var j = sjRows.length - 1; j >= 1; j--) {
+        if (sjRows[j][0] && sjRows[j][2] === userId) {
+          eligibleTasks.push({
+            idSPJ: sjRows[j][0],
+            jenisTugas: 'Surat Jalan',
+            kotaAsal: sjRows[j][4],
+            kotaTujuan: sjRows[j][5],
+            jarakKM: sjRows[j][7] || '-',
+            tanggalJalan: sjRows[j][6],
+            keperluan: sjRows[j][8]
+          });
+        }
       }
     }
-    return { success: true, data: approvedList };
+
+    var sheetSPJ = ss.getSheetByName('SPJ');
+    if (sheetSPJ) {
+      var rows = sheetSPJ.getDataRange().getDisplayValues();
+      for (var i = rows.length - 1; i >= 1; i--) {
+        if (rows[i][0] && rows[i][1] === userId && rows[i][8] === 'Approved') {
+          eligibleTasks.push({
+            idSPJ: rows[i][0],
+            jenisTugas: 'SPJ Approved',
+            kotaAsal: rows[i][3],
+            kotaTujuan: rows[i][4],
+            jarakKM: rows[i][5],
+            tanggalJalan: rows[i][6],
+            keperluan: rows[i][7]
+          });
+        }
+      }
+    }
+
+    return { success: true, data: eligibleTasks };
   } catch (err) {
     return { success: false, message: err.message, data: [] };
   }
@@ -110,35 +468,54 @@ function submitKlaimSPJ(payload) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('KLAIM_SPJ');
     var sheetSPJ = ss.getSheetByName('SPJ');
+    var sheetSJ = ss.getSheetByName('SURAT_JALAN');
 
-    if (!sheetSPJ) {
-      return { success: false, message: 'Database SPJ tidak ditemukan.' };
-    }
-    var spjRows = sheetSPJ.getDataRange().getDisplayValues();
-    var validSPJ = false;
-    for (var s = 1; s < spjRows.length; s++) {
-      if (spjRows[s][0] === payload.spjId) {
-        if (spjRows[s][1] !== payload.userId) {
-          return { success: false, message: 'ID SPJ tersebut bukan milik akun Anda.' };
+    var taskId = (payload.spjId || '').toString().trim();
+    var validTask = false;
+
+    if (taskId.indexOf('SJ-') === 0) {
+      if (!sheetSJ) {
+        return { success: false, message: 'Database SURAT_JALAN tidak ditemukan.' };
+      }
+      var sjRows = sheetSJ.getDataRange().getDisplayValues();
+      for (var j = 1; j < sjRows.length; j++) {
+        if (sjRows[j][0] === taskId) {
+          if (sjRows[j][2] !== payload.userId) {
+            return { success: false, message: 'ID Surat Jalan tersebut bukan ditugaskan untuk akun Anda.' };
+          }
+          validTask = true;
+          break;
         }
-        if (spjRows[s][8] !== 'Approved') {
-          return { success: false, message: 'Klaim ditolak: SPJ ' + payload.spjId + ' belum disetujui Admin (Status: ' + spjRows[s][8] + ').' };
+      }
+    } else {
+      if (!sheetSPJ) {
+        return { success: false, message: 'Database SPJ tidak ditemukan.' };
+      }
+      var spjRows = sheetSPJ.getDataRange().getDisplayValues();
+      for (var s = 1; s < spjRows.length; s++) {
+        if (spjRows[s][0] === taskId) {
+          if (spjRows[s][1] !== payload.userId) {
+            return { success: false, message: 'ID SPJ tersebut bukan milik akun Anda.' };
+          }
+          if (spjRows[s][8] !== 'Approved') {
+            return { success: false, message: 'Klaim ditolak: SPJ ' + taskId + ' belum disetujui Admin (Status: ' + spjRows[s][8] + ').' };
+          }
+          validTask = true;
+          break;
         }
-        validSPJ = true;
-        break;
       }
     }
-    if (!validSPJ) {
-      return { success: false, message: 'ID SPJ (' + payload.spjId + ') tidak valid atau belum disetujui.' };
+
+    if (!validTask) {
+      return { success: false, message: 'ID Surat Jalan / SPJ (' + taskId + ') tidak valid atau belum disetujui.' };
     }
 
     var now = new Date();
     var dateCompact = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyyMMdd');
 
-    // Database-First Write
     var newId = getNextSequentialId(sheet, 'KLM-' + dateCompact + '-', 0);
     sheet.appendRow([
-      newId, payload.spjId, payload.userId, payload.nama, payload.kategori,
+      newId, taskId, payload.userId, payload.nama, payload.kategori,
       payload.nominal, '-', payload.keterangan || '-', 'Pending'
     ]);
     var insertedRow = sheet.getLastRow();
@@ -414,7 +791,6 @@ function submitCheckpoint(payload) {
 
     var lokasiWilayah = getWilayahFromGoogleMaps(cleanLat, cleanLong);
 
-    // Langkah 1: Tulis data checkpoint ke Google Sheets terlebih dahulu
     var newId = getNextSequentialId(sheet, 'CHK-' + dateCompact + '-', 0);
     sheet.appendRow([
       newId, payload.userId, payload.nama, payload.role,
@@ -424,7 +800,6 @@ function submitCheckpoint(payload) {
     var insertedRow = sheet.getLastRow();
     SpreadsheetApp.flush();
 
-    // Langkah 2: Unggah foto bukti ke Google Drive lalu perbarui kolom Foto_Bukti
     var photoUrl = uploadBase64ImageFast(
       'Petir_Checkpoint_Photos',
       'CHK_' + payload.userId + '_' + dateCompact + '.jpg',
@@ -702,5 +1077,172 @@ function updateTukarShiftHRDStatus(idTukar, status) {
     return { success: false, message: 'ID Tukar Shift tidak ditemukan.' };
   } catch (err) {
     return { success: false, message: 'Gagal memperbarui status HRD: ' + err.message };
+  }
+}
+
+/**
+ * 7. Tabel Rekap & Reimbursement Bulanan Seluruh Karyawan Internal PT. Petir
+ *    (Mengecualikan Akun Rekanan / Client View)
+ */
+function getAllEmployeesMonthlyRecap(payload) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheetUsers = ss.getSheetByName('USERS');
+    var sheetAbsensi = ss.getSheetByName('ABSENSI');
+    var sheetIzin = ss.getSheetByName('PERIZINAN');
+    var sheetLembur = ss.getSheetByName('LEMBUR');
+    var sheetSPJ = ss.getSheetByName('SPJ');
+    var sheetKlaim = ss.getSheetByName('KLAIM_SPJ');
+
+    if (!sheetUsers) {
+      return { success: false, message: 'Database USERS tidak ditemukan.' };
+    }
+
+    var month = (payload && payload.month) ? ('0' + payload.month).slice(-2) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'MM');
+    var year = (payload && payload.year) ? payload.year.toString().trim() : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
+
+    var monthNames = {
+      '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+      '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+      '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+    };
+
+    var uRows = sheetUsers.getDataRange().getDisplayValues();
+    var empMap = {};
+    var records = [];
+
+    for (var u = 1; u < uRows.length; u++) {
+      var uid = (uRows[u][0] || '').trim();
+      var uRole = (uRows[u][4] || '').trim();
+      var uStatus = (uRows[u][7] || '').trim();
+
+      if (!uid || uStatus !== 'Aktif' || uRole === 'Rekanan') continue;
+
+      var rec = {
+        idUser: uid,
+        nama: uRows[u][3] || '-',
+        role: uRole || 'Staff',
+        jabatan: uRows[u][5] || '-',
+        sisaCuti: parseInt(uRows[u][6], 10) || 0,
+        hariHadir: 0,
+        kaliTerlambat: 0,
+        hariIzin: 0,
+        totalJamLembur: 0,
+        jumlahSPL: 0,
+        totalJarakSPJ: 0,
+        jumlahSPJ: 0,
+        totalNominalKlaim: 0,
+        jumlahKlaimApproved: 0,
+        details: []
+      };
+      empMap[uid] = rec;
+      records.push(rec);
+    }
+
+    // 1. Hitung Kehadiran & Keterlambatan (ABSENSI)
+    if (sheetAbsensi) {
+      var aRows = sheetAbsensi.getDataRange().getDisplayValues();
+      for (var a = 1; a < aRows.length; a++) {
+        var aUid = (aRows[a][1] || '').trim();
+        if (!empMap[aUid]) continue;
+        var baseTime = aRows[a][4] || aRows[a][5];
+        if (isDateInMonthYear(baseTime, month, year)) {
+          empMap[aUid].hariHadir++;
+          if (aRows[a][12] && aRows[a][12].indexOf('Terlambat') !== -1) {
+            empMap[aUid].kaliTerlambat++;
+          }
+        }
+      }
+    }
+
+    // 2. Hitung Izin / Cuti Approved (PERIZINAN)
+    if (sheetIzin) {
+      var iRows = sheetIzin.getDataRange().getDisplayValues();
+      for (var iz = 1; iz < iRows.length; iz++) {
+        var izUid = (iRows[iz][1] || '').trim();
+        if (!empMap[izUid] || iRows[iz][7] !== 'Approved') continue;
+        if (isDateInMonthYear(iRows[iz][4], month, year) || isDateInMonthYear(iRows[iz][5], month, year)) {
+          var dCount = calculateWorkingDays(iRows[iz][4], iRows[iz][5]);
+          empMap[izUid].hariIzin += dCount;
+          empMap[izUid].details.push({
+            judul: iRows[iz][3] + ' (' + iRows[iz][0] + ')',
+            nilai: dCount + ' Hari',
+            keterangan: iRows[iz][4] + ' s/d ' + iRows[iz][5] + ' — ' + (iRows[iz][6] || '-')
+          });
+        }
+      }
+    }
+
+    // 3. Hitung Lembur SPL Approved (LEMBUR)
+    if (sheetLembur) {
+      var lRows = sheetLembur.getDataRange().getDisplayValues();
+      for (var l = 1; l < lRows.length; l++) {
+        var lUid = (lRows[l][1] || '').trim();
+        if (!empMap[lUid] || lRows[l][8] !== 'Approved') continue;
+        if (isDateInMonthYear(lRows[l][3], month, year)) {
+          var jam = parseFloat(lRows[l][6]) || 0;
+          empMap[lUid].totalJamLembur = Math.round((empMap[lUid].totalJamLembur + jam) * 10) / 10;
+          empMap[lUid].jumlahSPL++;
+          empMap[lUid].details.push({
+            judul: 'Lembur SPL (' + lRows[l][0] + ')',
+            nilai: jam + ' Jam',
+            keterangan: lRows[l][3] + ' (' + lRows[l][4] + '-' + lRows[l][5] + ') — ' + (lRows[l][7] || '-')
+          });
+        }
+      }
+    }
+
+    // 4. Hitung SPJ Perjalanan Dinas Approved (SPJ)
+    var spjDateLookup = {};
+    if (sheetSPJ) {
+      var sRows = sheetSPJ.getDataRange().getDisplayValues();
+      for (var s = 1; s < sRows.length; s++) {
+        if (sRows[s][0]) spjDateLookup[sRows[s][0]] = sRows[s][6];
+        var sUid = (sRows[s][1] || '').trim();
+        if (!empMap[sUid] || sRows[s][8] !== 'Approved') continue;
+        if (isDateInMonthYear(sRows[s][6], month, year)) {
+          var km = parseFloat(sRows[s][5]) || 0;
+          empMap[sUid].totalJarakSPJ += km;
+          empMap[sUid].jumlahSPJ++;
+          empMap[sUid].details.push({
+            judul: 'SPJ Dinas (' + sRows[s][0] + ')',
+            nilai: km + ' KM',
+            keterangan: sRows[s][3] + ' ➔ ' + sRows[s][4] + ' (' + sRows[s][6] + ')'
+          });
+        }
+      }
+    }
+
+    // 5. Hitung Reimbursement / Klaim SPJ Approved (KLAIM_SPJ)
+    if (sheetKlaim) {
+      var kRows = sheetKlaim.getDataRange().getDisplayValues();
+      var compactPrefix = 'KLM-' + year + month;
+      for (var k = 1; k < kRows.length; k++) {
+        var kUid = (kRows[k][2] || '').trim();
+        if (!empMap[kUid] || kRows[k][8] !== 'Approved') continue;
+        var kId = kRows[k][0] || '';
+        var refDate = spjDateLookup[kRows[k][1]] || '';
+        if (kId.indexOf(compactPrefix) === 0 || isDateInMonthYear(refDate, month, year)) {
+          var nom = parseFloat((kRows[k][5] || '0').toString().replace(/[^0-9.-]/g, '')) || 0;
+          empMap[kUid].totalNominalKlaim += Math.round(nom);
+          empMap[kUid].jumlahKlaimApproved++;
+          empMap[kUid].details.push({
+            judul: 'Reimbursement ' + kRows[k][4] + ' (' + kId + ')',
+            nilai: 'Rp ' + Math.round(nom).toLocaleString('id-ID'),
+            keterangan: 'Ref: ' + kRows[k][1] + ' — ' + (kRows[k][7] || '-')
+          });
+        }
+      }
+    }
+
+    return {
+      success: true,
+      month: month,
+      year: year,
+      periodeLabel: (monthNames[month] || month) + ' ' + year,
+      records: records
+    };
+  } catch (err) {
+    return { success: false, message: 'Gagal memuat tabel Rekap & Reimbursement: ' + err.message };
   }
 }
