@@ -5,11 +5,11 @@
 
 <!-- MODAL 1: KELOLA TITIK LOKASI KANTOR / REKANAN / GEOFENCING GPS -->
 <div class="modal-overlay" id="adminLokasiModal">
-  <div class="modal-sheet" style="max-width: 600px;">
+  <div class="modal-sheet" style="max-width: 820px;">
     <div class="modal-header">
       <div>
         <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Kelola Titik Lokasi Kantor & Rekanan</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Tambah, ubah & atur radius geofencing GPS cabang / perusahaan rekanan</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pisahkan titik geofencing GPS Kantor/Cabang PT. Petir dengan Kantor Perusahaan Rekanan (Client)</p>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
         <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('adminLokasiModal')">
@@ -31,9 +31,18 @@
       <form id="adminLokasiForm" onsubmit="event.preventDefault(); handleSaveOfficeLocation();">
         <input type="hidden" id="lokasiEditId" value="">
 
-        <div class="form-group">
-          <label>Nama Lokasi Kantor / Gudang / Perusahaan Rekanan</label>
-          <input type="text" id="lokasiNama" class="form-control" placeholder="Contoh: Rekanan - PT. Maju Jaya / Gudang Bekasi" required>
+        <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px;">
+          <div class="form-group">
+            <label>Kategori Lokasi</label>
+            <select id="lokasiKategori" class="form-control" style="background: #ffffff; font-weight: 700;" required>
+              <option value="Internal PT. Petir">🏢 Kantor / Cabang Internal PT. Petir</option>
+              <option value="Kantor Rekanan (Client)">🤝 Kantor Perusahaan Rekanan (Client)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Nama Lokasi Kantor / Cabang / Perusahaan Rekanan</label>
+            <input type="text" id="lokasiNama" class="form-control" style="background: #ffffff;" placeholder="Contoh: Head Office / PT. Maju Kena Mundur Kena" required>
+          </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
@@ -70,20 +79,19 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
           <div class="form-group">
             <label>Latitude</label>
-            <input type="text" id="lokasiLat" class="form-control" placeholder="Contoh: -6.2088" oninput="syncMapFromManualInputs()" required>
+            <input type="text" id="lokasiLat" class="form-control" style="background: #ffffff;" placeholder="Contoh: -6.2088" oninput="syncMapFromManualInputs()" required>
           </div>
           <div class="form-group">
             <label>Longitude</label>
-            <input type="text" id="lokasiLong" class="form-control" placeholder="Contoh: 106.8456" oninput="syncMapFromManualInputs()" required>
+            <input type="text" id="lokasiLong" class="form-control" style="background: #ffffff;" placeholder="Contoh: 106.8456" oninput="syncMapFromManualInputs()" required>
           </div>
-        </div>
-
-        <div class="form-group">
-          <label>Radius Toleransi Absen (Meter)</label>
-          <input type="number" id="lokasiRadius" class="form-control" min="10" max="50000" value="150" placeholder="Contoh: 150" oninput="updateOfficeMapRadiusCircle()" required>
+          <div class="form-group">
+            <label>Radius Toleransi (Meter)</label>
+            <input type="number" id="lokasiRadius" class="form-control" style="background: #ffffff;" min="10" max="50000" value="150" placeholder="Contoh: 150" oninput="updateOfficeMapRadiusCircle()" required>
+          </div>
         </div>
 
         <button type="submit" id="btnSaveLokasi" class="btn-submit" style="margin-top: 6px;">
@@ -92,8 +100,8 @@
       </form>
     </div>
 
-    <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 8px;">Daftar Titik Lokasi Aktif</div>
-    <div id="adminLokasiListContainer" style="min-height: 120px;">
+    <!-- WADAH 2 TABEL TERPISAH: KANTOR INTERNAL PT. PETIR vs KANTOR REKANAN (CLIENT) -->
+    <div id="adminLokasiListContainer" style="min-height: 140px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar titik lokasi...</p>
     </div>
   </div>
@@ -171,13 +179,13 @@
   </div>
 </div>
 
-<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ & LEMBUR SPL -->
+<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ & SURAT LEMBUR (SPL) -->
 <div class="modal-overlay" id="adminClaimsModal">
   <div class="modal-sheet" style="max-width: 600px;">
     <div class="modal-header">
       <div>
         <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Pusat Persetujuan Operasional</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Approval Klaim Biaya SPJ Driver & Surat Lembur Staff</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Approval SPJ Dinas, Klaim Biaya Driver & Surat Lembur Staff</p>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
         <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('adminClaimsModal')">
@@ -189,12 +197,19 @@
 
     <div class="tab-bar">
       <button type="button" class="tab-item active" id="tabBtnAdminClaimSPJ" onclick="switchAdminClaimsTab('klaim')">Klaim BBM & Tol</button>
+      <button type="button" class="tab-item" id="tabBtnAdminClaimSPJApproval" onclick="switchAdminClaimsTab('spj')">SPJ Dinas</button>
       <button type="button" class="tab-item" id="tabBtnAdminClaimSPL" onclick="switchAdminClaimsTab('spl')">Surat Lembur (SPL)</button>
     </div>
 
     <div id="tabAdminClaimsSPJ">
       <div id="adminClaimsSPJContainer">
         <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean klaim SPJ...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminClaimsSPJApproval" style="display: none;">
+      <div id="adminClaimsSPJApprovalContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean SPJ Dinas...</p>
       </div>
     </div>
 
@@ -234,6 +249,7 @@
 
   var _adminTabViewMode = {
     users: 'table',
+    rekanan: 'table',
     monitoring: 'table',
     approvalIzin: 'card',
     approvalSPJ: 'card',
@@ -242,7 +258,65 @@
     tukarShift: 'card'
   };
 
-  // 1. KELOLA TITIK LOKASI KANTOR & REKANAN
+  /* State Pagination per 10 Data */
+  var ADMIN_PAGE_SIZE = 10;
+  var _adminCurrentPage = {
+    users: 1,
+    rekanan: 1,
+    monitoring: 1
+  };
+
+  /* Helper Reusable Bilah Pagination (10 Baris per Halaman) */
+  function renderHrisPaginationBar(containerId, totalItems, currentPage, pageSize, pageChangeHandlerName, itemLabel) {
+    var el = document.getElementById(containerId);
+    if (!el) return;
+
+    if (!totalItems || totalItems <= 0) {
+      el.innerHTML = '';
+      return;
+    }
+
+    var totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    var safePage = Math.min(Math.max(1, currentPage), totalPages);
+    var startIdx = (safePage - 1) * pageSize;
+    var endIdx = Math.min(startIdx + pageSize, totalItems);
+
+    var html = '<div class="hris-pagination-bar">';
+    html += '  <div class="hris-pagination-info">';
+    html += '    Menampilkan <strong>' + (startIdx + 1) + '–' + endIdx + '</strong> dari <strong>' + totalItems + '</strong> ' + itemLabel + ' (Hal. ' + safePage + '/' + totalPages + ')';
+    html += '  </div>';
+
+    if (totalPages > 1) {
+      html += '  <div class="hris-pagination-controls">';
+      html += '    <button type="button" class="hris-page-btn" ' + (safePage <= 1 ? 'disabled' : 'onclick="' + pageChangeHandlerName + '(' + (safePage - 1) + ')"') + '>← Sebelumnya</button>';
+
+      var pagesToShow = [];
+      for (var p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || (p >= safePage - 1 && p <= safePage + 1)) {
+          pagesToShow.push(p);
+        } else if (pagesToShow[pagesToShow.length - 1] !== '...') {
+          pagesToShow.push('...');
+        }
+      }
+
+      for (var i = 0; i < pagesToShow.length; i++) {
+        var pg = pagesToShow[i];
+        if (pg === '...') {
+          html += '<span class="hris-page-ellipsis">...</span>';
+        } else {
+          html += '<button type="button" class="hris-page-btn ' + (pg === safePage ? 'active' : '') + '" onclick="' + pageChangeHandlerName + '(' + pg + ')">' + pg + '</button>';
+        }
+      }
+
+      html += '    <button type="button" class="hris-page-btn" ' + (safePage >= totalPages ? 'disabled' : 'onclick="' + pageChangeHandlerName + '(' + (safePage + 1) + ')"') + '>Berikutnya →</button>';
+      html += '  </div>';
+    }
+
+    html += '</div>';
+    el.innerHTML = html;
+  }
+
+  // 1. KELOLA TITIK LOKASI KANTOR INTERNAL PT. PETIR & KANTOR REKANAN (CLIENT)
   function openAdminLokasiModal() {
     openDesktopInlineAdminPanel('adminLokasiModal', 'sidebarMenuLokasi');
     resetOfficeLocationForm();
@@ -252,6 +326,7 @@
   function resetOfficeLocationForm() {
     document.getElementById('lokasiEditId').value = '';
     document.getElementById('adminLokasiForm').reset();
+    document.getElementById('lokasiKategori').value = 'Internal PT. Petir';
     document.getElementById('lokasiRadius').value = '150';
     document.getElementById('lokasiFormModeTitle').innerText = '+ Tambah Titik Lokasi Baru';
     document.getElementById('btnSaveLokasi').innerHTML = '<span>💾 Simpan Titik Lokasi</span>';
@@ -468,6 +543,96 @@
     );
   }
 
+  function buildSeparatedLocationTableHtml(rowsWithIndex, emptyText) {
+    if (!rowsWithIndex || rowsWithIndex.length === 0) {
+      return '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 18px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px;">' + emptyText + '</p>';
+    }
+
+    var tbl = '<div class="hris-table-wrap">';
+    tbl += '<table class="hris-excel-table">';
+    tbl += '<thead><tr>';
+    tbl += '  <th style="width:42px;text-align:center;">No</th>';
+    tbl += '  <th>ID Lokasi</th>';
+    tbl += '  <th>Nama Lokasi</th>';
+    tbl += '  <th>Koordinat GPS</th>';
+    tbl += '  <th style="text-align:center;">Radius</th>';
+    tbl += '  <th style="text-align:center;min-width:165px;">Aksi</th>';
+    tbl += '</tr></thead><tbody>';
+
+    for (var r = 0; r < rowsWithIndex.length; r++) {
+      var item = rowsWithIndex[r].loc;
+      var origIdx = rowsWithIndex[r].index;
+      var isConfirmDel = (_pendingDeleteLocationId === item.idLokasi);
+
+      tbl += '<tr>';
+      tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (r + 1) + '</td>';
+      tbl += '  <td><code class="hris-code-id">' + item.idLokasi + '</code></td>';
+      tbl += '  <td><strong>' + item.namaLokasi + '</strong></td>';
+      tbl += '  <td><a href="https://www.google.com/maps?q=' + item.latitude + ',' + item.longitude + '" target="_blank" style="color:#0369a1;font-weight:600;text-decoration:underline;">' + item.latitude + ', ' + item.longitude + ' ↗</a></td>';
+      tbl += '  <td style="text-align:center;"><span class="pill pill-approved">' + item.radius + 'm</span></td>';
+      tbl += '  <td style="text-align:center;">';
+      tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
+      tbl += '      <button type="button" class="hris-tbl-btn edit" onclick="editOfficeLocationItem(' + origIdx + ')">✏️ Edit</button>';
+      if (isConfirmDel) {
+        tbl += '      <button type="button" class="hris-tbl-btn danger" style="background:#dc2626;color:#ffffff;" onclick="confirmDeleteOfficeLocation(\'' + item.idLokasi + '\')">⚠️ Yakin?</button>';
+      } else {
+        tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="requestDeleteOfficeLocation(\'' + item.idLokasi + '\')">🗑️ Hapus</button>';
+      }
+      tbl += '    </div>';
+      tbl += '  </td>';
+      tbl += '</tr>';
+    }
+
+    tbl += '</tbody></table></div>';
+    return tbl;
+  }
+
+  function renderAdminOfficeLocationsTables() {
+    var cont = document.getElementById('adminLokasiListContainer');
+    if (!cont) return;
+
+    var items = _cachedAdminLocations || [];
+    if (items.length === 0) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Belum ada titik lokasi kantor atau klien yang terdaftar.</p>';
+      return;
+    }
+
+    var internalList = [];
+    var clientList = [];
+
+    for (var i = 0; i < items.length; i++) {
+      var loc = items[i];
+      var kat = loc.kategoriLokasi || 'Internal PT. Petir';
+      if (kat === 'Kantor Rekanan (Client)') {
+        clientList.push({ loc: loc, index: i });
+      } else {
+        internalList.push({ loc: loc, index: i });
+      }
+    }
+
+    var html = '';
+
+    // TABEL 1: KANTOR & CABANG INTERNAL PT. PETIR
+    html += '<div style="margin-bottom: 18px;">';
+    html += '  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">';
+    html += '    <div style="font-size:13.5px;font-weight:800;color:#0f172a;">🏢 Tabel 1: Kantor & Cabang Internal PT. Petir (' + internalList.length + ' Lokasi)</div>';
+    html += '    <span class="pill pill-approved">Head Office / Cabang / Gudang</span>';
+    html += '  </div>';
+    html +=    buildSeparatedLocationTableHtml(internalList, 'Belum ada titik lokasi Kantor / Cabang Internal PT. Petir.');
+    html += '</div>';
+
+    // TABEL 2: KANTOR PERUSAHAAN REKANAN (CLIENT)
+    html += '<div>';
+    html += '  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;flex-wrap:wrap;">';
+    html += '    <div style="font-size:13.5px;font-weight:800;color:#1d4ed8;">🤝 Tabel 2: Kantor Perusahaan Rekanan / Client (' + clientList.length + ' Lokasi)</div>';
+    html += '    <span class="pill pill-pending" style="background:#dbeafe;color:#1d4ed8;">Terhubung ke Tab Akun Rekanan</span>';
+    html += '  </div>';
+    html +=    buildSeparatedLocationTableHtml(clientList, 'Belum ada titik lokasi Kantor Perusahaan Rekanan (Client). Tambahkan dengan memilih kategori "Kantor Perusahaan Rekanan (Client)" di atas.');
+    html += '</div>';
+
+    cont.innerHTML = html;
+  }
+
   function loadAdminOfficeLocations() {
     var cont = document.getElementById('adminLokasiListContainer');
     cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar titik lokasi...</p>';
@@ -477,33 +642,7 @@
       _cachedAdminLocations = items;
       AppState.officeLocations = items;
       populatePenempatanKlienOptions();
-
-      if (items.length === 0) {
-        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Belum ada titik lokasi kantor yang terdaftar.</p>';
-        return;
-      }
-
-      var html = '';
-      for (var i = 0; i < items.length; i++) {
-        var loc = items[i];
-        var isConfirmDel = (_pendingDeleteLocationId === loc.idLokasi);
-        html += '<div class="list-item-card">';
-        html += '  <div class="list-item-header">';
-        html += '    <strong>🏢 ' + loc.namaLokasi + '</strong>';
-        html += '    <span class="pill pill-approved">Radius ' + loc.radius + 'm</span>';
-        html += '  </div>';
-        html += '  <div style="font-size: 12px; color: var(--text-muted);">ID: ' + loc.idLokasi + ' | GPS: ' + loc.latitude + ', ' + loc.longitude + '</div>';
-        html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
-        html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;" onclick="editOfficeLocationItem(' + i + ')">✏️ Edit</button>';
-        if (isConfirmDel) {
-          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #dc2626; color: #ffffff; border-color: #dc2626;" onclick="confirmDeleteOfficeLocation(\'' + loc.idLokasi + '\')">⚠️ Yakin Hapus?</button>';
-        } else {
-          html += '    <button type="button" class="form-control" style="padding: 6px 10px; font-size: 11px; font-weight: 700; cursor: pointer; background: #fef2f2; color: #b91c1c; border-color: #fecaca;" onclick="requestDeleteOfficeLocation(\'' + loc.idLokasi + '\')">🗑️ Hapus</button>';
-        }
-        html += '  </div>';
-        html += '</div>';
-      }
-      cont.innerHTML = html;
+      renderAdminOfficeLocationsTables();
     });
   }
 
@@ -511,6 +650,7 @@
     var loc = _cachedAdminLocations[index];
     if (!loc) return;
     document.getElementById('lokasiEditId').value = loc.idLokasi;
+    document.getElementById('lokasiKategori').value = loc.kategoriLokasi || 'Internal PT. Petir';
     document.getElementById('lokasiNama').value = loc.namaLokasi;
     document.getElementById('lokasiLat').value = loc.latitude;
     document.getElementById('lokasiLong').value = loc.longitude;
@@ -527,6 +667,7 @@
     var btn = document.getElementById('btnSaveLokasi');
     var payload = {
       idLokasi: document.getElementById('lokasiEditId').value.trim(),
+      kategoriLokasi: document.getElementById('lokasiKategori').value,
       namaLokasi: document.getElementById('lokasiNama').value.trim(),
       latitude: document.getElementById('lokasiLat').value.trim(),
       longitude: document.getElementById('lokasiLong').value.trim(),
@@ -555,11 +696,11 @@
 
   function requestDeleteOfficeLocation(idLokasi) {
     _pendingDeleteLocationId = idLokasi;
-    loadAdminOfficeLocations();
+    renderAdminOfficeLocationsTables();
     setTimeout(function() {
       if (_pendingDeleteLocationId === idLokasi) {
         _pendingDeleteLocationId = null;
-        loadAdminOfficeLocations();
+        renderAdminOfficeLocationsTables();
       }
     }, 4500);
   }
@@ -696,12 +837,12 @@
         showToast(res.message, 'success');
         loadAdminShifts();
       } else {
-        showToast(res ? res.message : 'Gagal menghapus shift', 'error');
+        showToast(res ? res.message : 'Gagal menghapus jadwal shift', 'error');
       }
     });
   }
 
-  // 3. PUSAT PERSETUJUAN KLAIM SPJ & SURAT LEMBUR (SPL)
+  // 3. PUSAT PERSETUJUAN KLAIM SPJ, SPJ DINAS & SURAT LEMBUR (SPL)
   function openAdminClaimsModal() {
     openDesktopInlineAdminPanel('adminClaimsModal', 'sidebarMenuApprovalClaims');
     switchAdminClaimsTab('klaim');
@@ -709,22 +850,77 @@
 
   function switchAdminClaimsTab(tab) {
     var tabKlaim = document.getElementById('tabAdminClaimsSPJ');
+    var tabSPJ = document.getElementById('tabAdminClaimsSPJApproval');
     var tabSPL = document.getElementById('tabAdminClaimsSPL');
     var btnKlaim = document.getElementById('tabBtnAdminClaimSPJ');
+    var btnSPJ = document.getElementById('tabBtnAdminClaimSPJApproval');
     var btnSPL = document.getElementById('tabBtnAdminClaimSPL');
 
-    if (tab === 'klaim') {
-      tabKlaim.style.display = 'block';
-      tabSPL.style.display = 'none';
-      btnKlaim.classList.add('active');
-      btnSPL.classList.remove('active');
-      loadAdminClaimsList();
-    } else {
-      tabKlaim.style.display = 'none';
-      tabSPL.style.display = 'block';
-      btnKlaim.classList.remove('active');
-      btnSPL.classList.add('active');
-      loadAdminLemburList();
+    if (tabKlaim) tabKlaim.style.display = (tab === 'klaim') ? 'block' : 'none';
+    if (tabSPJ) tabSPJ.style.display = (tab === 'spj') ? 'block' : 'none';
+    if (tabSPL) tabSPL.style.display = (tab === 'spl') ? 'block' : 'none';
+
+    if (btnKlaim) btnKlaim.classList.toggle('active', tab === 'klaim');
+    if (btnSPJ) btnSPJ.classList.toggle('active', tab === 'spj');
+    if (btnSPL) btnSPL.classList.toggle('active', tab === 'spl');
+
+    if (tab === 'klaim') loadAdminClaimsList();
+    else if (tab === 'spj') loadAdminClaimsSPJApprovalList();
+    else loadAdminLemburList();
+  }
+
+  function loadAdminClaimsSPJApprovalList() {
+    var cont = document.getElementById('adminClaimsSPJApprovalContainer');
+    if (!cont) return;
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPJ Dinas...</p>';
+
+    callServer('getSPJList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
+      var items = (res && res.data) ? res.data : [];
+      if (items.length === 0) {
+        cont.innerHTML = '<p style="text-align: center; font-size: 12px; padding: 20px;">Tidak ada pengajuan SPJ Dinas.</p>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < items.length; i++) {
+        var s = items[i];
+        var pClass = (s.statusApproval === 'Approved') ? 'pill-approved' : (s.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        html += '<div class="list-item-card">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + s.nama + ' (' + s.jarakKM + ' KM)</strong>';
+        html += '    <span class="pill ' + pClass + '">' + s.statusApproval + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size: 11px; color: var(--text-muted);">ID: ' + s.idSPJ + ' | Tgl Jalan: ' + s.tanggalJalan + '</div>';
+        html += '  <div style="font-size: 12px; font-weight: 700; color: #0d6b88; margin: 2px 0;">Rute: ' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</div>';
+        html += '  <div style="font-size: 12px; margin: 2px 0;">Keperluan: ' + s.keperluan + '</div>';
+        if (s.statusApproval === 'Pending') {
+          html += '  <div style="display: flex; gap: 8px; margin-top: 8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px;" onclick="approveSPJFromClaimsModal(\'' + s.idSPJ + '\', \'Approved\')">Setujui</button>';
+          html += '    <button type="button" class="btn-submit" style="padding: 6px 12px; font-size: 11px; background: #ef4444;" onclick="approveSPJFromClaimsModal(\'' + s.idSPJ + '\', \'Rejected\')">Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      cont.innerHTML = html;
+    });
+  }
+
+  function approveSPJFromClaimsModal(idSPJ, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminClaimsSPJApprovalList();
+            loadDashboardData();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses SPJ Dinas', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateSPJStatus(idSPJ, status);
     }
   }
 
@@ -835,30 +1031,109 @@
     }
   }
 
-  // 4. PANEL KANAN MANAJEMEN KARYAWAN, AKUN REKANAN & HRIS
-  function populatePenempatanKlienOptions() {
+  // 4. PANEL KANAN MANAJEMEN KARYAWAN PT. PETIR, AKUN REKANAN & HRIS
+  function populatePenempatanKlienOptions(categoryOverride) {
     var sel = document.getElementById('empPenempatanKlien');
-    if (!sel) return;
-    var currentVal = sel.value || 'Internal PT. Petir';
+    var rekFilterSel = document.getElementById('adminRekananSiteFilter');
     var locs = AppState.officeLocations || [];
 
-    var opts = '<option value="Internal PT. Petir">Internal PT. Petir</option>';
-    var seen = { 'internal pt. petir': true };
+    var internalSites = [];
+    var clientSites = [];
+    var seenInternal = { 'internal pt. petir': true };
+    var seenClient = {};
 
     for (var i = 0; i < locs.length; i++) {
       var name = (locs[i].namaLokasi || '').trim();
-      if (name && !seen[name.toLowerCase()]) {
-        seen[name.toLowerCase()] = true;
-        opts += '<option value="' + name + '">' + name + '</option>';
+      var kat = locs[i].kategoriLokasi || 'Internal PT. Petir';
+      if (!name) continue;
+      if (kat === 'Kantor Rekanan (Client)') {
+        if (!seenClient[name.toLowerCase()]) {
+          seenClient[name.toLowerCase()] = true;
+          clientSites.push(name);
+        }
+      } else {
+        if (!seenInternal[name.toLowerCase()]) {
+          seenInternal[name.toLowerCase()] = true;
+          internalSites.push(name);
+        }
       }
     }
 
-    if (currentVal && !seen[currentVal.toLowerCase()]) {
-      opts += '<option value="' + currentVal + '">' + currentVal + '</option>';
+    for (var u = 0; u < _cachedAdminUsersList.length; u++) {
+      if (_cachedAdminUsersList[u].role === 'Rekanan') {
+        var uPlace = (_cachedAdminUsersList[u].penempatanKlien || '').trim();
+        if (uPlace && uPlace.toLowerCase() !== 'internal pt. petir' && !seenClient[uPlace.toLowerCase()]) {
+          seenClient[uPlace.toLowerCase()] = true;
+          clientSites.push(uPlace);
+        }
+      }
     }
 
-    sel.innerHTML = opts;
-    sel.value = currentVal;
+    var activeCat = categoryOverride || (document.getElementById('empAccountCategory') ? document.getElementById('empAccountCategory').value : 'employee');
+
+    if (sel) {
+      var currentVal = sel.value;
+      var opts = '';
+
+      if (activeCat === 'rekanan') {
+        if (clientSites.length === 0) {
+          opts = '<option value="">-- Belum ada Kantor Rekanan di Titik Lokasi --</option>';
+        } else {
+          opts = '<option value="">-- Pilih Kantor Perusahaan Rekanan (Client) --</option>';
+          for (var c = 0; c < clientSites.length; c++) {
+            opts += '<option value="' + clientSites[c] + '">' + clientSites[c] + '</option>';
+          }
+        }
+      } else {
+        opts += '<optgroup label="🏢 Kantor & Cabang Internal PT. Petir">';
+        opts += '<option value="Internal PT. Petir">Internal PT. Petir (Umum)</option>';
+        for (var j = 0; j < internalSites.length; j++) {
+          opts += '<option value="' + internalSites[j] + '">' + internalSites[j] + '</option>';
+        }
+        opts += '</optgroup>';
+
+        if (clientSites.length > 0) {
+          opts += '<optgroup label="🤝 Penempatan Kantor Rekanan (Client)">';
+          for (var k = 0; k < clientSites.length; k++) {
+            opts += '<option value="' + clientSites[k] + '">' + clientSites[k] + '</option>';
+          }
+          opts += '</optgroup>';
+        }
+      }
+
+      sel.innerHTML = opts;
+      if (currentVal) {
+        sel.value = currentVal;
+      }
+      if (!sel.value && activeCat !== 'rekanan') {
+        sel.value = 'Internal PT. Petir';
+      }
+    }
+
+    if (rekFilterSel) {
+      var curRekFilter = rekFilterSel.value || 'All';
+      var rOpts = '<option value="All">Semua Kantor Rekanan (Client)</option>';
+      for (var m = 0; m < clientSites.length; m++) {
+        rOpts += '<option value="' + clientSites[m] + '">' + clientSites[m] + '</option>';
+      }
+      rekFilterSel.innerHTML = rOpts;
+      rekFilterSel.value = curRekFilter;
+    }
+  }
+
+  function prefetchAdminPendingApprovalBadges() {
+    if (!AppState.user || AppState.user.role !== 'Super Admin') return;
+    callServer('getAdminAllPerizinanData', {
+      userId: AppState.user.id,
+      role: 'Super Admin'
+    }, function(res) {
+      var list = (res && res.data) ? res.data : [];
+      _cachedAdminIzinList = list;
+      var pendingCnt = list.filter(function(x) {
+        return (x.statusApproval || 'Pending').toString().trim().toLowerCase() === 'pending';
+      }).length;
+      updateAdminTabBadge('adminTabBadgeCuti', pendingCnt);
+    });
   }
 
   function openAdminModal() {
@@ -880,16 +1155,14 @@
     var scrollContainer = document.querySelector('.main-body-container');
     if (scrollContainer) scrollContainer.scrollTop = 0;
 
-    populatePenempatanKlienOptions();
-    if (!AppState.officeLocations || AppState.officeLocations.length === 0) {
-      callServer('getOfficeLocations', null, function(res) {
-        if (res && res.success) {
-          AppState.officeLocations = res.data || [];
-          populatePenempatanKlienOptions();
-        }
-      });
-    }
+    callServer('getOfficeLocations', null, function(res) {
+      if (res && res.success) {
+        AppState.officeLocations = res.data || [];
+        populatePenempatanKlienOptions();
+      }
+    });
 
+    prefetchAdminPendingApprovalBadges();
     switchAdminTab('users');
   }
 
@@ -929,6 +1202,7 @@
 
     var btnMap = {
       users: ['btnViewUsersTable', 'btnViewUsersCard'],
+      rekanan: ['btnViewRekananTable', 'btnViewRekananCard'],
       monitoring: ['btnViewMonitoringTable', 'btnViewMonitoringCard'],
       approvalIzin: ['btnViewIzinTable', 'btnViewIzinCard'],
       approvalSPJ: ['btnViewSPJTable', 'btnViewSPJCard'],
@@ -946,6 +1220,7 @@
     }
 
     if (tabKey === 'users') renderAdminUsersView();
+    if (tabKey === 'rekanan') renderAdminRekananView();
     if (tabKey === 'monitoring') renderAdminAttendanceView();
     if (tabKey === 'approvalIzin') renderAdminIzinView();
     if (tabKey === 'approvalSPJ') renderAdminSPJView();
@@ -955,25 +1230,41 @@
   }
 
   function switchAdminTab(tab) {
-    var tabs = ['users', 'monitoring', 'approvalIzin', 'approvalSPJ', 'checkpoint', 'koreksi', 'tukarShift'];
-    tabs.forEach(function(t) {
-      var el = document.getElementById('tabAdmin' + t.charAt(0).toUpperCase() + t.slice(1));
-      if (el) el.style.display = (t === tab) ? 'block' : 'none';
+    var tabConfigs = [
+      { key: 'users', divId: 'tabAdminUsers', btnId: 'tabBtnAdminUsers' },
+      { key: 'rekanan', divId: 'tabAdminRekanan', btnId: 'tabBtnAdminRekanan' },
+      { key: 'monitoring', divId: 'tabAdminMonitoring', btnId: 'tabBtnAdminMonitoring' },
+      { key: 'approvalIzin', divId: 'tabAdminApprovalIzin', btnId: 'tabBtnAdminApprovalIzin' },
+      { key: 'approvalSPJ', divId: 'tabAdminApprovalSPJ', btnId: 'tabBtnAdminApprovalSPJ' },
+      { key: 'checkpoint', divId: 'tabAdminCheckpoint', btnId: 'tabBtnAdminCheckpoint' },
+      { key: 'koreksi', divId: 'tabAdminKoreksi', btnId: 'tabBtnAdminKoreksi' },
+      { key: 'tukarShift', divId: 'tabAdminTukarShift', btnId: 'tabBtnAdminTukarShift' }
+    ];
+
+    tabConfigs.forEach(function(cfg) {
+      var divEl = document.getElementById(cfg.divId);
+      var btnEl = document.getElementById(cfg.btnId);
+      if (divEl) divEl.style.display = (cfg.key === tab) ? 'block' : 'none';
+      if (btnEl) btnEl.classList.toggle('active', cfg.key === tab);
     });
 
-    var items = document.querySelectorAll('#adminWorkspaceView .tab-item');
-    items[0].classList.toggle('active', tab === 'users');
-    items[1].classList.toggle('active', tab === 'monitoring');
-    items[2].classList.toggle('active', tab === 'approvalIzin');
-    items[3].classList.toggle('active', tab === 'approvalSPJ');
-    if (items[4]) items[4].classList.toggle('active', tab === 'checkpoint');
-    if (items[5]) items[5].classList.toggle('active', tab === 'koreksi');
-    if (items[6]) items[6].classList.toggle('active', tab === 'tukarShift');
-
     if (tab === 'users') {
-      resetAdminEmployeeForm(true);
+      resetAdminEmployeeForm(true, 'employee');
       toggleAdminImportEmployeeBox(false);
-      loadAdminUsers();
+      if (_cachedAdminUsersList.length === 0) {
+        loadAdminUsers();
+      } else {
+        renderAdminUsersView();
+      }
+    }
+    if (tab === 'rekanan') {
+      resetAdminEmployeeForm(true, 'rekanan');
+      toggleAdminImportEmployeeBox(false);
+      if (_cachedAdminUsersList.length === 0) {
+        loadAdminUsers();
+      } else {
+        renderAdminRekananView();
+      }
     }
     if (tab === 'monitoring') loadAdminAttendance();
     if (tab === 'approvalIzin') loadAdminIzinApproval();
@@ -983,17 +1274,70 @@
     if (tab === 'tukarShift') loadAdminTukarShiftApproval();
   }
 
-  function toggleAdminEmployeeForm() {
+  function configureAccountFormForCategory(category) {
+    var cat = (category === 'rekanan') ? 'rekanan' : 'employee';
+    var card = document.getElementById('adminUserFormCard');
+    var hostUsers = document.getElementById('adminUsersFormHost');
+    var hostRekanan = document.getElementById('adminRekananFormHost');
+
+    if (card) {
+      if (cat === 'rekanan' && hostRekanan) {
+        hostRekanan.appendChild(card);
+      } else if (hostUsers) {
+        hostUsers.appendChild(card);
+      }
+    }
+
+    document.getElementById('empAccountCategory').value = cat;
+    populatePenempatanKlienOptions(cat);
+
+    var roleGroup = document.getElementById('empRoleFieldGroup');
+    var rekBadgeGroup = document.getElementById('empRekananRoleReadonlyGroup');
+    var cutiGroup = document.getElementById('empSisaCutiFieldGroup');
+    var jabGrid = document.getElementById('empJabatanCutiGrid');
+
+    if (cat === 'rekanan') {
+      document.getElementById('empNamaFieldLabel').innerText = 'Nama PIC / Perusahaan Rekanan';
+      document.getElementById('empNama').placeholder = 'Contoh: Yuni Sarah / PT. Angin Ribut';
+      document.getElementById('empUsername').placeholder = 'Contoh: client_anginribut';
+      document.getElementById('empPenempatanFieldLabel').innerText = 'Kantor / Site Rekanan yang Dipantau';
+      document.getElementById('empJabatanFieldLabel').innerText = 'Keterangan PIC / Perusahaan Klien';
+      document.getElementById('empJabatan').placeholder = 'Contoh: PIC Klien PT. Angin Ribut';
+      document.getElementById('empSisaCuti').value = '0';
+
+      if (roleGroup) roleGroup.style.display = 'none';
+      if (rekBadgeGroup) rekBadgeGroup.style.display = 'block';
+      if (cutiGroup) cutiGroup.style.display = 'none';
+      if (jabGrid) jabGrid.style.gridTemplateColumns = '1fr';
+    } else {
+      document.getElementById('empNamaFieldLabel').innerText = 'Nama Lengkap Karyawan';
+      document.getElementById('empNama').placeholder = 'Contoh: Hendra Wijaya';
+      document.getElementById('empUsername').placeholder = 'Contoh: driver2 / security3';
+      document.getElementById('empPenempatanFieldLabel').innerText = 'Penempatan Lokasi Tugas';
+      document.getElementById('empJabatanFieldLabel').innerText = 'Jabatan / Posisi';
+      document.getElementById('empJabatan').placeholder = 'Contoh: Security Pos / Driver Operasional';
+      document.getElementById('empSisaCuti').value = '12';
+
+      if (roleGroup) roleGroup.style.display = 'block';
+      if (rekBadgeGroup) rekBadgeGroup.style.display = 'none';
+      if (cutiGroup) cutiGroup.style.display = 'block';
+      if (jabGrid) jabGrid.style.gridTemplateColumns = '2fr 1fr';
+    }
+  }
+
+  function toggleAdminAccountForm(category) {
+    var cat = (category === 'rekanan') ? 'rekanan' : 'employee';
     var card = document.getElementById('adminUserFormCard');
     if (!card) return;
-    if (card.style.display === 'none') {
+
+    var curCat = document.getElementById('empAccountCategory').value;
+    if (card.style.display === 'none' || curCat !== cat) {
       toggleAdminImportEmployeeBox(false);
-      resetAdminEmployeeForm(false);
-      populatePenempatanKlienOptions();
+      resetAdminEmployeeForm(false, cat);
       card.style.display = 'block';
       document.getElementById('empNama').focus();
     } else {
-      resetAdminEmployeeForm(true);
+      resetAdminEmployeeForm(true, cat);
     }
   }
 
@@ -1017,10 +1361,15 @@
     }
   }
 
-  function exportEmployeesToExcel() {
-    var list = _cachedAdminUsersList || [];
+  function exportEmployeesToExcel(scope) {
+    var allList = _cachedAdminUsersList || [];
+    var isRekananScope = (scope === 'rekanan');
+    var list = allList.filter(function(u) {
+      return isRekananScope ? (u.role === 'Rekanan') : (u.role !== 'Rekanan');
+    });
+
     if (list.length === 0) {
-      showToast('Tidak ada data akun untuk diunduh.', 'error');
+      showToast('Tidak ada data untuk diunduh.', 'error');
       return;
     }
 
@@ -1044,13 +1393,14 @@
     var now = new Date();
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
     var stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+    var filePrefix = isRekananScope ? 'Data_Akun_Rekanan_PT_Petir_' : 'Data_Karyawan_PT_Petir_';
 
     if (typeof XLSX !== 'undefined') {
       var wb = XLSX.utils.book_new();
       var ws = XLSX.utils.aoa_to_sheet(sheetData);
-      XLSX.utils.book_append_sheet(wb, ws, 'Master_Karyawan_Rekanan');
-      XLSX.writeFile(wb, 'Data_Karyawan_Rekanan_PT_Petir_' + stamp + '.xlsx');
-      showToast('Data seluruh karyawan & rekanan berhasil diunduh (Excel)!', 'success');
+      XLSX.utils.book_append_sheet(wb, ws, isRekananScope ? 'Akun_Rekanan' : 'Karyawan_PT_Petir');
+      XLSX.writeFile(wb, filePrefix + stamp + '.xlsx');
+      showToast('Data berhasil diunduh (Excel)!', 'success');
     } else {
       var csv = '\uFEFF' + sheetData.map(function(row) {
         return row.map(function(cell) { return '"' + String(cell).replace(/"/g, '""') + '"'; }).join(',');
@@ -1058,18 +1408,18 @@
       var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'Data_Karyawan_Rekanan_PT_Petir_' + stamp + '.csv';
+      a.download = filePrefix + stamp + '.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast('Data seluruh karyawan & rekanan berhasil diunduh (CSV)!', 'success');
+      showToast('Data berhasil diunduh (CSV)!', 'success');
     }
   }
 
   function downloadEmployeeImportTemplate() {
     var headers = ['Username', 'Password', 'Nama', 'Role', 'Jabatan', 'Sisa_Cuti', 'Status_Akun', 'Penempatan_Klien'];
-    var sampleRow1 = ['security_klien1', 'Petir@2026', 'Dedi Kurniawan', 'Security', 'Anggota Security Pos', 12, 'Aktif', 'Kantor Cabang Bandung'];
-    var sampleRow2 = ['client_bandung', 'Petir@2026', 'PIC Cabang Bandung', 'Rekanan', 'Koordinator Klien', 0, 'Aktif', 'Kantor Cabang Bandung'];
+    var sampleRow1 = ['security_klien1', 'Petir@2026', 'Dedi Kurniawan', 'Security', 'Anggota Security Pos', 12, 'Aktif', 'PT. Maju Kena Mundur Kena'];
+    var sampleRow2 = ['client_maju', 'Petir@2026', 'PIC PT. Maju Kena Mundur Kena', 'Rekanan', 'Koordinator Klien', 0, 'Aktif', 'PT. Maju Kena Mundur Kena'];
     var sheetData = [headers, sampleRow1, sampleRow2];
 
     if (typeof XLSX !== 'undefined') {
@@ -1232,54 +1582,84 @@
     });
   }
 
-  function resetAdminEmployeeForm(hideCard) {
+  function resetAdminEmployeeForm(hideCard, category) {
     var card = document.getElementById('adminUserFormCard');
+    var cat = category || document.getElementById('empAccountCategory').value || 'employee';
+    configureAccountFormForCategory(cat);
+
     document.getElementById('empEditId').value = '';
     document.getElementById('adminEmployeeForm').reset();
-    document.getElementById('empSisaCuti').value = '12';
-    document.getElementById('empPenempatanKlien').value = 'Internal PT. Petir';
-    document.getElementById('empFormModeTitle').innerText = '+ Tambah Akun Karyawan / Rekanan Baru';
-    document.getElementById('btnSaveEmployee').innerHTML = '<span>💾 Simpan Data Akun</span>';
+    document.getElementById('empAccountCategory').value = cat;
+    document.getElementById('empSisaCuti').value = (cat === 'rekanan') ? '0' : '12';
+    if (cat !== 'rekanan') {
+      document.getElementById('empPenempatanKlien').value = 'Internal PT. Petir';
+    }
+    document.getElementById('empFormModeTitle').innerText = (cat === 'rekanan')
+      ? '+ Tambah Akun Rekanan (Client) Baru'
+      : '+ Tambah Karyawan PT. Petir Baru';
+    document.getElementById('btnSaveEmployee').innerHTML = (cat === 'rekanan')
+      ? '<span>💾 Simpan Akun Rekanan</span>'
+      : '<span>💾 Simpan Data Karyawan</span>';
+
     var pwdGroup = document.getElementById('empPasswordFieldGroup');
     if (pwdGroup) pwdGroup.style.display = 'block';
     if (hideCard && card) card.style.display = 'none';
   }
 
-  function editEmployeeItem(index) {
-    var u = _cachedAdminUsersList[index];
+  function editEmployeeById(idUser) {
+    var u = null;
+    for (var i = 0; i < _cachedAdminUsersList.length; i++) {
+      if (_cachedAdminUsersList[i].idUser === idUser) {
+        u = _cachedAdminUsersList[i];
+        break;
+      }
+    }
     if (!u) return;
+
+    var isRekanan = (u.role === 'Rekanan');
+    var cat = isRekanan ? 'rekanan' : 'employee';
+
     toggleAdminImportEmployeeBox(false);
-    populatePenempatanKlienOptions();
+    configureAccountFormForCategory(cat);
+
     var card = document.getElementById('adminUserFormCard');
     if (card) card.style.display = 'block';
 
     document.getElementById('empEditId').value = u.idUser;
     document.getElementById('empNama').value = u.nama;
     document.getElementById('empUsername').value = u.username;
-    document.getElementById('empRole').value = u.role;
+    if (!isRekanan) {
+      document.getElementById('empRole').value = u.role;
+      document.getElementById('empSisaCuti').value = u.sisaCuti;
+    } else {
+      document.getElementById('empSisaCuti').value = '0';
+    }
     document.getElementById('empJabatan').value = u.jabatan;
-    document.getElementById('empSisaCuti').value = u.sisaCuti;
 
     var placeSel = document.getElementById('empPenempatanKlien');
     if (placeSel) {
-      var targetPlace = u.penempatanKlien || 'Internal PT. Petir';
-      var foundOpt = false;
-      for (var o = 0; o < placeSel.options.length; o++) {
-        if (placeSel.options[o].value === targetPlace) {
-          foundOpt = true;
-          break;
+      var targetPlace = u.penempatanKlien || (isRekanan ? '' : 'Internal PT. Petir');
+      if (targetPlace) {
+        var foundOpt = false;
+        for (var o = 0; o < placeSel.options.length; o++) {
+          if (placeSel.options[o].value === targetPlace) {
+            foundOpt = true;
+            break;
+          }
         }
+        if (!foundOpt) {
+          var extraOpt = document.createElement('option');
+          extraOpt.value = targetPlace;
+          extraOpt.text = targetPlace;
+          placeSel.appendChild(extraOpt);
+        }
+        placeSel.value = targetPlace;
       }
-      if (!foundOpt) {
-        var extraOpt = document.createElement('option');
-        extraOpt.value = targetPlace;
-        extraOpt.text = targetPlace;
-        placeSel.appendChild(extraOpt);
-      }
-      placeSel.value = targetPlace;
     }
 
-    document.getElementById('empFormModeTitle').innerText = '✏️ Edit Akun (' + u.idUser + ')';
+    document.getElementById('empFormModeTitle').innerText = isRekanan
+      ? '✏️ Edit Akun Rekanan (' + u.idUser + ')'
+      : '✏️ Edit Karyawan PT. Petir (' + u.idUser + ')';
     document.getElementById('btnSaveEmployee').innerHTML = '<span>💾 Perbarui Data Akun</span>';
 
     var pwdGroup = document.getElementById('empPasswordFieldGroup');
@@ -1291,6 +1671,16 @@
     var btn = document.getElementById('btnSaveEmployee');
     var editId = document.getElementById('empEditId').value.trim();
     var pwdVal = document.getElementById('empPassword').value.trim();
+    var cat = document.getElementById('empAccountCategory').value || 'employee';
+    var roleVal = (cat === 'rekanan') ? 'Rekanan' : document.getElementById('empRole').value;
+    var penempatanVal = document.getElementById('empPenempatanKlien').value;
+
+    if (!penempatanVal) {
+      showToast(cat === 'rekanan'
+        ? 'Pilih Kantor / Site Rekanan (Client) terlebih dahulu! Tambahkan di menu Titik Lokasi jika belum ada.'
+        : 'Pilih penempatan lokasi tugas terlebih dahulu.', 'error');
+      return;
+    }
 
     if (!editId && pwdVal.length < 6) {
       showToast('Password awal minimal 6 karakter untuk akun baru.', 'error');
@@ -1302,10 +1692,10 @@
       nama: document.getElementById('empNama').value.trim(),
       username: document.getElementById('empUsername').value.trim(),
       password: pwdVal,
-      role: document.getElementById('empRole').value,
+      role: roleVal,
       jabatan: document.getElementById('empJabatan').value.trim(),
-      sisaCuti: document.getElementById('empSisaCuti').value,
-      penempatanKlien: document.getElementById('empPenempatanKlien').value
+      sisaCuti: (cat === 'rekanan') ? '0' : document.getElementById('empSisaCuti').value,
+      penempatanKlien: penempatanVal
     };
 
     btn.disabled = true;
@@ -1315,7 +1705,7 @@
       btn.disabled = false;
       if (res && res.success) {
         showToast(res.message, 'success');
-        resetAdminEmployeeForm(true);
+        resetAdminEmployeeForm(true, cat);
         loadAdminUsers();
       } else {
         btn.innerHTML = '<span>💾 Simpan Data Akun</span>';
@@ -1327,12 +1717,16 @@
     });
   }
 
-  function openResetPasswordBox(idUser) {
+  function openResetPasswordBox(idUser, scope) {
     _resetPwdTargetUserId = (_resetPwdTargetUserId === idUser) ? null : idUser;
-    renderAdminUsersView();
+    if (scope === 'rekanan') {
+      renderAdminRekananView();
+    } else {
+      renderAdminUsersView();
+    }
   }
 
-  function submitResetUserPassword(idUser) {
+  function submitResetUserPassword(idUser, scope) {
     var inp = document.getElementById('newPwdInput_' + idUser);
     if (!inp) return;
     var newPwd = inp.value.trim();
@@ -1345,7 +1739,11 @@
       if (res && res.success) {
         showToast(res.message, 'success');
         _resetPwdTargetUserId = null;
-        renderAdminUsersView();
+        if (scope === 'rekanan') {
+          renderAdminRekananView();
+        } else {
+          renderAdminUsersView();
+        }
       } else {
         showToast(res ? res.message : 'Gagal mereset password', 'error');
       }
@@ -1353,13 +1751,39 @@
   }
 
   function loadAdminUsers() {
-    var c = document.getElementById('adminUserListContainer');
-    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar pengguna...</p>';
+    var cUsers = document.getElementById('adminUserListContainer');
+    var cRek = document.getElementById('adminRekananListContainer');
+    if (cUsers) cUsers.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar karyawan PT. Petir...</p>';
+    if (cRek) cRek.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat daftar akun rekanan...</p>';
+
     callServer('getUsersList', null, function(res) {
       _cachedAdminUsersList = (res && res.data) ? res.data : [];
-      updateAdminTabBadge('adminTabBadgeUsers', _cachedAdminUsersList.length);
+      populatePenempatanKlienOptions();
+
       renderAdminUsersView();
+      renderAdminRekananView();
     });
+  }
+
+  function getRolePillInlineStyle(roleName) {
+    if (roleName === 'Rekanan') return 'background:#dbeafe;color:#1d4ed8;';
+    if (roleName === 'Supervisor Driver' || roleName === 'Komandan Regu' || roleName === 'Manager Staff') {
+      return 'background:#fef3c7;color:#b45309;';
+    }
+    return '';
+  }
+
+  /* --------------------------------------------------------------------------
+     TAB 1 RENDER: KARYAWAN INTERNAL PT. PETIR (PAGINATION 10 PER HALAMAN)
+     -------------------------------------------------------------------------- */
+  function onFilterAdminUsersChanged() {
+    _adminCurrentPage.users = 1;
+    renderAdminUsersView();
+  }
+
+  function changeAdminUsersPage(newPage) {
+    _adminCurrentPage.users = newPage;
+    renderAdminUsersView();
   }
 
   function renderAdminUsersView() {
@@ -1377,6 +1801,7 @@
     var filtered = [];
     for (var i = 0; i < _cachedAdminUsersList.length; i++) {
       var u = _cachedAdminUsersList[i];
+      if (u.role === 'Rekanan') continue;
       if (roleFilter !== 'All' && u.role !== roleFilter) continue;
       if (statusFilter !== 'All' && u.statusAkun !== statusFilter) continue;
       if (q) {
@@ -1387,48 +1812,56 @@
                     (u.penempatanKlien && u.penempatanKlien.toLowerCase().indexOf(q) !== -1);
         if (!match) continue;
       }
-      filtered.push({ item: u, origIndex: i });
+      filtered.push(u);
     }
 
     if (filtered.length === 0) {
-      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data akun yang sesuai filter.</p>';
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data karyawan PT. Petir yang sesuai filter.</p>';
+      renderHrisPaginationBar('adminUsersPagination', 0, 1, ADMIN_PAGE_SIZE, 'changeAdminUsersPage', 'karyawan');
       return;
     }
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+    if (_adminCurrentPage.users > totalPages) _adminCurrentPage.users = totalPages;
+    if (_adminCurrentPage.users < 1) _adminCurrentPage.users = 1;
+
+    var startIdx = (_adminCurrentPage.users - 1) * ADMIN_PAGE_SIZE;
+    var pageItems = filtered.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
 
     if (_adminTabViewMode.users === 'table') {
       var tbl = '<div class="hris-table-wrap">';
       tbl += '<table class="hris-excel-table">';
       tbl += '<thead><tr>';
       tbl += '  <th style="width:42px;text-align:center;">No</th>';
-      tbl += '  <th>ID User</th>';
+      tbl += '  <th>ID Karyawan</th>';
       tbl += '  <th>Nama Lengkap</th>';
       tbl += '  <th>Username</th>';
       tbl += '  <th>Divisi / Role</th>';
-      tbl += '  <th>Penempatan / Lokasi Klien</th>';
+      tbl += '  <th>Penempatan Tugas</th>';
       tbl += '  <th style="text-align:center;">Status</th>';
       tbl += '  <th style="text-align:center;min-width:210px;">Aksi HRIS</th>';
       tbl += '</tr></thead><tbody>';
 
-      for (var r = 0; r < filtered.length; r++) {
-        var emp = filtered[r].item;
-        var origIdx = filtered[r].origIndex;
+      for (var r = 0; r < pageItems.length; r++) {
+        var emp = pageItems[r];
+        var globalNo = startIdx + r + 1;
         var isAktif = (emp.statusAkun === 'Aktif');
         var isResetOpen = (_resetPwdTargetUserId === emp.idUser);
         var placeTxt = emp.penempatanKlien || 'Internal PT. Petir';
         var isClientPlace = (placeTxt.toLowerCase() !== 'internal pt. petir');
 
         tbl += '<tr>';
-        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (r + 1) + '</td>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + globalNo + '</td>';
         tbl += '  <td><code class="hris-code-id">' + emp.idUser + '</code></td>';
         tbl += '  <td><strong>' + emp.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + emp.jabatan + '</div></td>';
         tbl += '  <td>' + emp.username + '</td>';
-        tbl += '  <td><span class="att-user-role-pill" style="' + (emp.role === 'Rekanan' ? 'background:#dbeafe;color:#1d4ed8;' : '') + '">' + emp.role + '</span></td>';
+        tbl += '  <td><span class="att-user-role-pill" style="' + getRolePillInlineStyle(emp.role) + '">' + emp.role + '</span></td>';
         tbl += '  <td><span style="font-size:11.5px;font-weight:700;color:' + (isClientPlace ? '#0369a1' : '#475569') + ';">' + (isClientPlace ? '🏢 ' : '') + placeTxt + '</span></td>';
         tbl += '  <td style="text-align:center;"><span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + emp.statusAkun + '</span></td>';
         tbl += '  <td>';
         tbl += '    <div class="hris-tbl-actions">';
-        tbl += '      <button type="button" class="hris-tbl-btn edit" onclick="editEmployeeItem(' + origIdx + ')">✏️ Edit</button>';
-        tbl += '      <button type="button" class="hris-tbl-btn warn" onclick="openResetPasswordBox(\'' + emp.idUser + '\')">🔑 Sandi</button>';
+        tbl += '      <button type="button" class="hris-tbl-btn edit" onclick="editEmployeeById(\'' + emp.idUser + '\')">✏️ Edit</button>';
+        tbl += '      <button type="button" class="hris-tbl-btn warn" onclick="openResetPasswordBox(\'' + emp.idUser + '\', \'users\')">🔑 Sandi</button>';
         tbl += '      <button type="button" class="hris-tbl-btn ' + (isAktif ? 'danger' : 'success') + '" onclick="toggleStatusUser(\'' + emp.idUser + '\')">' + (isAktif ? 'Nonaktif' : 'Aktifkan') + '</button>';
         tbl += '    </div>';
         tbl += '  </td>';
@@ -1440,7 +1873,7 @@
           tbl += '    <div style="display:flex;align-items:center;gap:8px;max-width:480px;">';
           tbl += '      <span style="font-size:11px;font-weight:700;color:#b45309;white-space:nowrap;">🔑 Sandi Baru (' + emp.nama + '):</span>';
           tbl += '      <input type="text" id="newPwdInput_' + emp.idUser + '" class="form-control" style="padding:6px 10px;font-size:12px;" placeholder="Min. 6 karakter...">';
-          tbl += '      <button type="button" class="btn-submit" style="width:auto;padding:6px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + emp.idUser + '\')">Simpan</button>';
+          tbl += '      <button type="button" class="btn-submit" style="width:auto;padding:6px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + emp.idUser + '\', \'users\')">Simpan</button>';
           tbl += '    </div>';
           tbl += '  </td>';
           tbl += '</tr>';
@@ -1451,9 +1884,8 @@
       c.innerHTML = tbl;
     } else {
       var html = '<div class="hris-card-grid-2">';
-      for (var k = 0; k < filtered.length; k++) {
-        var uCard = filtered[k].item;
-        var idxCard = filtered[k].origIndex;
+      for (var k = 0; k < pageItems.length; k++) {
+        var uCard = pageItems[k];
         var aktifCard = (uCard.statusAkun === 'Aktif');
         var resetCardOpen = (_resetPwdTargetUserId === uCard.idUser);
 
@@ -1465,15 +1897,15 @@
         html += '  <div style="font-size:12px;color:var(--text-muted);">ID: ' + uCard.idUser + ' | User: <strong>' + uCard.username + '</strong> | ' + uCard.jabatan + '</div>';
         html += '  <div style="font-size:11.5px;color:#0369a1;font-weight:700;margin-top:2px;">🏢 Penempatan: ' + (uCard.penempatanKlien || 'Internal PT. Petir') + '</div>';
         html += '  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">';
-        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;" onclick="editEmployeeItem(' + idxCard + ')">✏️ Edit</button>';
-        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#fffbeb;color:#b45309;border-color:#fde68a;" onclick="openResetPasswordBox(\'' + uCard.idUser + '\')">🔑 Reset Sandi</button>';
+        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;" onclick="editEmployeeById(\'' + uCard.idUser + '\')">✏️ Edit</button>';
+        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#fffbeb;color:#b45309;border-color:#fde68a;" onclick="openResetPasswordBox(\'' + uCard.idUser + '\', \'users\')">🔑 Reset Sandi</button>';
         html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="toggleStatusUser(\'' + uCard.idUser + '\')">' + (aktifCard ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
         html += '  </div>';
 
         if (resetCardOpen) {
           html += '  <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;gap:6px;">';
           html += '    <input type="text" id="newPwdInput_' + uCard.idUser + '" class="form-control" style="padding:7px 10px;font-size:12px;" placeholder="Masukkan sandi baru min. 6 karakter...">';
-          html += '    <button type="button" class="btn-submit" style="width:auto;padding:7px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + uCard.idUser + '\')">Simpan</button>';
+          html += '    <button type="button" class="btn-submit" style="width:auto;padding:7px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + uCard.idUser + '\', \'users\')">Simpan</button>';
           html += '  </div>';
         }
 
@@ -1482,6 +1914,176 @@
       html += '</div>';
       c.innerHTML = html;
     }
+
+    renderHrisPaginationBar('adminUsersPagination', filtered.length, _adminCurrentPage.users, ADMIN_PAGE_SIZE, 'changeAdminUsersPage', 'karyawan PT. Petir');
+  }
+
+  /* --------------------------------------------------------------------------
+     TAB 2 RENDER: AKUN REKANAN / CLIENT VIEW (TERPISAH & PAGINATION 10 DATA)
+     -------------------------------------------------------------------------- */
+  function onFilterAdminRekananChanged() {
+    _adminCurrentPage.rekanan = 1;
+    renderAdminRekananView();
+  }
+
+  function changeAdminRekananPage(newPage) {
+    _adminCurrentPage.rekanan = newPage;
+    renderAdminRekananView();
+  }
+
+  function renderAdminRekananView() {
+    var c = document.getElementById('adminRekananListContainer');
+    if (!c) return;
+
+    var searchEl = document.getElementById('adminRekananSearchInput');
+    var siteEl = document.getElementById('adminRekananSiteFilter');
+    var statusEl = document.getElementById('adminRekananStatusFilter');
+
+    var q = searchEl ? searchEl.value.toLowerCase().trim() : '';
+    var siteFilter = siteEl ? siteEl.value : 'All';
+    var statusFilter = statusEl ? statusEl.value : 'All';
+
+    var personnelCountBySite = {};
+    for (var p = 0; p < _cachedAdminUsersList.length; p++) {
+      var emp = _cachedAdminUsersList[p];
+      if (emp.role === 'Rekanan' || emp.role === 'Super Admin' || emp.statusAkun !== 'Aktif') continue;
+      var siteKey = (emp.penempatanKlien || '').trim().toLowerCase();
+      if (siteKey && siteKey !== 'internal pt. petir') {
+        personnelCountBySite[siteKey] = (personnelCountBySite[siteKey] || 0) + 1;
+      }
+    }
+
+    var filtered = [];
+    for (var i = 0; i < _cachedAdminUsersList.length; i++) {
+      var u = _cachedAdminUsersList[i];
+      if (u.role !== 'Rekanan') continue;
+      var uSite = (u.penempatanKlien || 'Internal PT. Petir').trim();
+      if (siteFilter !== 'All' && uSite !== siteFilter) continue;
+      if (statusFilter !== 'All' && u.statusAkun !== statusFilter) continue;
+      if (q) {
+        var match = (u.nama && u.nama.toLowerCase().indexOf(q) !== -1) ||
+                    (u.username && u.username.toLowerCase().indexOf(q) !== -1) ||
+                    (u.idUser && u.idUser.toLowerCase().indexOf(q) !== -1) ||
+                    (u.jabatan && u.jabatan.toLowerCase().indexOf(q) !== -1) ||
+                    (uSite && uSite.toLowerCase().indexOf(q) !== -1);
+        if (!match) continue;
+      }
+      filtered.push(u);
+    }
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada akun rekanan (client) yang sesuai filter.</p>';
+      renderHrisPaginationBar('adminRekananPagination', 0, 1, ADMIN_PAGE_SIZE, 'changeAdminRekananPage', 'akun rekanan');
+      return;
+    }
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+    if (_adminCurrentPage.rekanan > totalPages) _adminCurrentPage.rekanan = totalPages;
+    if (_adminCurrentPage.rekanan < 1) _adminCurrentPage.rekanan = 1;
+
+    var startIdx = (_adminCurrentPage.rekanan - 1) * ADMIN_PAGE_SIZE;
+    var pageItems = filtered.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
+
+    if (_adminTabViewMode.rekanan === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>ID Akun</th>';
+      tbl += '  <th>Nama PIC / Perusahaan Rekanan</th>';
+      tbl += '  <th>Username Login</th>';
+      tbl += '  <th>Kantor / Site Rekanan yang Dipantau</th>';
+      tbl += '  <th style="text-align:center;">Personel PT. Petir</th>';
+      tbl += '  <th style="text-align:center;">Status</th>';
+      tbl += '  <th style="text-align:center;min-width:210px;">Aksi Akun</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var r = 0; r < pageItems.length; r++) {
+        var rk = pageItems[r];
+        var globalNo = startIdx + r + 1;
+        var isAktif = (rk.statusAkun === 'Aktif');
+        var isResetOpen = (_resetPwdTargetUserId === rk.idUser);
+        var siteName = (rk.penempatanKlien || 'Internal PT. Petir').trim();
+        var isUnassigned = (siteName.toLowerCase() === 'internal pt. petir');
+        var assignedCount = isUnassigned ? 0 : (personnelCountBySite[siteName.toLowerCase()] || 0);
+
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + globalNo + '</td>';
+        tbl += '  <td><code class="hris-code-id">' + rk.idUser + '</code></td>';
+        tbl += '  <td><strong>' + rk.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + rk.jabatan + '</div></td>';
+        tbl += '  <td>' + rk.username + '</td>';
+        tbl += '  <td>';
+        if (isUnassigned) {
+          tbl += '<span class="pill pill-pending" title="Klik Edit untuk memilih lokasi kantor rekanan">⚠️ Belum Diatur ke Lokasi Klien</span>';
+        } else {
+          tbl += '<span style="font-size:12px;font-weight:700;color:#0369a1;">🏢 ' + siteName + '</span>';
+        }
+        tbl += '  </td>';
+        tbl += '  <td style="text-align:center;">';
+        tbl += '    <span class="pill ' + (assignedCount > 0 ? 'pill-approved' : 'pill-pending') + '">👷 ' + assignedCount + ' Personel</span>';
+        tbl += '  </td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + rk.statusAkun + '</span></td>';
+        tbl += '  <td>';
+        tbl += '    <div class="hris-tbl-actions">';
+        tbl += '      <button type="button" class="hris-tbl-btn edit" onclick="editEmployeeById(\'' + rk.idUser + '\')">✏️ Edit</button>';
+        tbl += '      <button type="button" class="hris-tbl-btn warn" onclick="openResetPasswordBox(\'' + rk.idUser + '\', \'rekanan\')">🔑 Sandi</button>';
+        tbl += '      <button type="button" class="hris-tbl-btn ' + (isAktif ? 'danger' : 'success') + '" onclick="toggleStatusUser(\'' + rk.idUser + '\')">' + (isAktif ? 'Nonaktif' : 'Aktifkan') + '</button>';
+        tbl += '    </div>';
+        tbl += '  </td>';
+        tbl += '</tr>';
+
+        if (isResetOpen) {
+          tbl += '<tr class="hris-inline-drawer-row">';
+          tbl += '  <td colspan="8">';
+          tbl += '    <div style="display:flex;align-items:center;gap:8px;max-width:480px;">';
+          tbl += '      <span style="font-size:11px;font-weight:700;color:#b45309;white-space:nowrap;">🔑 Sandi Baru (' + rk.nama + '):</span>';
+          tbl += '      <input type="text" id="newPwdInput_' + rk.idUser + '" class="form-control" style="padding:6px 10px;font-size:12px;" placeholder="Min. 6 karakter...">';
+          tbl += '      <button type="button" class="btn-submit" style="width:auto;padding:6px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + rk.idUser + '\', \'rekanan\')">Simpan</button>';
+          tbl += '    </div>';
+          tbl += '  </td>';
+          tbl += '</tr>';
+        }
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var k = 0; k < pageItems.length; k++) {
+        var rCard = pageItems[k];
+        var aktifCard = (rCard.statusAkun === 'Aktif');
+        var resetCardOpen = (_resetPwdTargetUserId === rCard.idUser);
+        var siteCard = (rCard.penempatanKlien || 'Internal PT. Petir').trim();
+        var isCardUnassigned = (siteCard.toLowerCase() === 'internal pt. petir');
+        var cardCount = isCardUnassigned ? 0 : (personnelCountBySite[siteCard.toLowerCase()] || 0);
+
+        html += '<div class="list-item-card" style="margin-bottom:0;background:#f8fafc;border-color:#bfdbfe;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>🏢 ' + rCard.nama + '</strong>';
+        html += '    <span class="pill ' + (aktifCard ? 'pill-approved' : 'pill-rejected') + '">' + rCard.statusAkun + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:12px;color:var(--text-muted);">ID: ' + rCard.idUser + ' | User: <strong>' + rCard.username + '</strong> | ' + rCard.jabatan + '</div>';
+        html += '  <div style="font-size:11.5px;color:#0369a1;font-weight:700;margin-top:3px;">📍 Site Dipantau: ' + (isCardUnassigned ? '⚠️ Belum Diatur' : siteCard) + ' (' + cardCount + ' Personel PT. Petir)</div>';
+        html += '  <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">';
+        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;" onclick="editEmployeeById(\'' + rCard.idUser + '\')">✏️ Edit</button>';
+        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;background:#fffbeb;color:#b45309;border-color:#fde68a;" onclick="openResetPasswordBox(\'' + rCard.idUser + '\', \'rekanan\')">🔑 Reset Sandi</button>';
+        html += '    <button type="button" class="form-control" style="flex:1;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer;" onclick="toggleStatusUser(\'' + rCard.idUser + '\')">' + (aktifCard ? 'Nonaktifkan' : 'Aktifkan') + '</button>';
+        html += '  </div>';
+
+        if (resetCardOpen) {
+          html += '  <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;gap:6px;">';
+          html += '    <input type="text" id="newPwdInput_' + rCard.idUser + '" class="form-control" style="padding:7px 10px;font-size:12px;" placeholder="Masukkan sandi baru min. 6 karakter...">';
+          html += '    <button type="button" class="btn-submit" style="width:auto;padding:7px 12px;font-size:11px;" onclick="submitResetUserPassword(\'' + rCard.idUser + '\', \'rekanan\')">Simpan</button>';
+          html += '  </div>';
+        }
+
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+
+    renderHrisPaginationBar('adminRekananPagination', filtered.length, _adminCurrentPage.rekanan, ADMIN_PAGE_SIZE, 'changeAdminRekananPage', 'akun rekanan');
   }
 
   function toggleStatusUser(idUser) {
@@ -1493,23 +2095,36 @@
     }
   }
 
-  // TAB 2: PRESENSI HARIAN
+  /* --------------------------------------------------------------------------
+     TAB 3 RENDER: ABSENSI HARIAN (PAGINATION 10 PER HALAMAN)
+     -------------------------------------------------------------------------- */
   function loadAdminAttendance() {
     var c = document.getElementById('adminMonitoringListContainer');
     var dateInput = document.getElementById('adminMonitorDate').value;
-    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat data presensi...</p>';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat data absensi...</p>';
 
     callServer('getAttendanceMonitoring', {
       page: 1,
-      limit: 50,
+      limit: 500,
       filterRole: 'All',
       requestingRole: 'Super Admin',
       filterDate: dateInput || 'ALL'
     }, function(res) {
       _cachedAdminMonitoringList = (res && res.data) ? res.data : [];
+      _adminCurrentPage.monitoring = 1;
       updateAdminTabBadge('adminTabBadgePresensi', _cachedAdminMonitoringList.length);
       renderAdminAttendanceView();
     });
+  }
+
+  function onFilterAdminMonitoringChanged() {
+    _adminCurrentPage.monitoring = 1;
+    renderAdminAttendanceView();
+  }
+
+  function changeAdminMonitoringPage(newPage) {
+    _adminCurrentPage.monitoring = newPage;
+    renderAdminAttendanceView();
   }
 
   function renderAdminAttendanceView() {
@@ -1528,9 +2143,17 @@
     });
 
     if (filtered.length === 0) {
-      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada log presensi untuk filter ini.</p>';
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada log absensi untuk filter ini.</p>';
+      renderHrisPaginationBar('adminMonitoringPagination', 0, 1, ADMIN_PAGE_SIZE, 'changeAdminMonitoringPage', 'log absensi');
       return;
     }
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+    if (_adminCurrentPage.monitoring > totalPages) _adminCurrentPage.monitoring = totalPages;
+    if (_adminCurrentPage.monitoring < 1) _adminCurrentPage.monitoring = 1;
+
+    var startIdx = (_adminCurrentPage.monitoring - 1) * ADMIN_PAGE_SIZE;
+    var pageItems = filtered.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
 
     if (_adminTabViewMode.monitoring === 'table') {
       var tbl = '<div class="hris-table-wrap">';
@@ -1546,13 +2169,14 @@
       tbl += '  <th>Status Kehadiran</th>';
       tbl += '</tr></thead><tbody>';
 
-      for (var i = 0; i < filtered.length; i++) {
-        var a = filtered[i];
+      for (var i = 0; i < pageItems.length; i++) {
+        var a = pageItems[i];
+        var globalNo = startIdx + i + 1;
         var isLuar = (a.statusRadius && a.statusRadius.indexOf('Luar Area') !== -1);
         var isLate = (a.statusHadir && a.statusHadir.indexOf('Terlambat') !== -1);
 
         tbl += '<tr>';
-        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + globalNo + '</td>';
         tbl += '  <td><strong>' + a.nama + '</strong></td>';
         tbl += '  <td><span class="att-user-role-pill">' + a.role + '</span></td>';
         tbl += '  <td>' + (a.waktuMasuk || '-') + '</td>';
@@ -1567,8 +2191,8 @@
       c.innerHTML = tbl;
     } else {
       var html = '<div class="hris-card-grid-2">';
-      for (var j = 0; j < filtered.length; j++) {
-        var ac = filtered[j];
+      for (var j = 0; j < pageItems.length; j++) {
+        var ac = pageItems[j];
         var luarCard = (ac.statusRadius && ac.statusRadius.indexOf('Luar Area') !== -1);
         html += '<div class="list-item-card" style="margin-bottom:0;">';
         html += '  <div class="list-item-header">';
@@ -1582,19 +2206,60 @@
       html += '</div>';
       c.innerHTML = html;
     }
+
+    renderHrisPaginationBar('adminMonitoringPagination', filtered.length, _adminCurrentPage.monitoring, ADMIN_PAGE_SIZE, 'changeAdminMonitoringPage', 'log absensi');
   }
 
-  // TAB 3: APPROVAL CUTI & IZIN
+  // TAB 4: APPROVAL CUTI & IZIN + TRACK RECORD CUTI 1 TAHUN KARYAWAN
   function loadAdminIzinApproval() {
     var c = document.getElementById('adminIzinApprovalContainer');
     c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean cuti & izin...</p>';
 
-    callServer('getPerizinanList', null, function(res) {
-      _cachedAdminIzinList = (res && res.data) ? res.data : [];
-      var pendingCnt = _cachedAdminIzinList.filter(function(x) { return x.statusApproval === 'Pending'; }).length;
+    callServer('getAdminAllPerizinanData', {
+      userId: AppState.user ? AppState.user.id : '',
+      role: 'Super Admin'
+    }, function(res) {
+      if (!res || res.success === false) {
+        c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">' + (res && res.message ? res.message : 'Gagal memuat antrean cuti & izin.') + '</p>';
+        return;
+      }
+      _cachedAdminIzinList = res.data || [];
+      var pendingCnt = _cachedAdminIzinList.filter(function(x) {
+        return (x.statusApproval || 'Pending').toString().trim().toLowerCase() === 'pending';
+      }).length;
       updateAdminTabBadge('adminTabBadgeCuti', pendingCnt);
       renderAdminIzinView();
+    }, function() {
+      c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal terhubung ke server saat memuat antrean cuti & izin.</p>';
     });
+  }
+
+  function buildAdminIzinTrackRecordSummaryHtml(item) {
+    var trList = item.trackRecordCutiTahunIni || [];
+    var yr = item.tahun || new Date().getFullYear().toString();
+    var sisaTxt = (item.sisaCutiUser !== undefined && item.sisaCutiUser !== null)
+      ? (item.sisaCutiUser + ' Hari')
+      : '-';
+
+    var totalTaken = 0;
+    var dateTokens = [];
+    for (var i = 0; i < trList.length; i++) {
+      var dCnt = parseInt(trList[i].jumlahHari, 10) || 1;
+      totalTaken += dCnt;
+      var rangeLbl = (trList[i].tanggalMulai === trList[i].tanggalSelesai)
+        ? trList[i].tanggalMulai
+        : (trList[i].tanggalMulai + ' s/d ' + trList[i].tanggalSelesai);
+      dateTokens.push(rangeLbl + ' (' + dCnt + 'h)');
+    }
+
+    var trSummary = (dateTokens.length > 0)
+      ? (totalTaken + ' Hari: ' + dateTokens.join(', '))
+      : 'Belum pernah ambil cuti di ' + yr;
+
+    return '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:11px;color:#0369a1;line-height:1.45;">' +
+           '  <div><strong>🏖️ Sisa Kuota Cuti:</strong> <span style="font-weight:800;color:#0f172a;">' + sisaTxt + '</span></div>' +
+           '  <div><strong>📅 Track Record Cuti ' + yr + ':</strong> ' + trSummary + '</div>' +
+           '</div>';
   }
 
   function renderAdminIzinView() {
@@ -1605,7 +2270,8 @@
     var stFilter = statusEl ? statusEl.value : 'All';
 
     var filtered = _cachedAdminIzinList.filter(function(it) {
-      if (stFilter !== 'All' && it.statusApproval !== stFilter) return false;
+      var normSt = (it.statusApproval || 'Pending').toString().trim();
+      if (stFilter !== 'All' && normSt.toLowerCase() !== stFilter.toLowerCase()) return false;
       return true;
     });
 
@@ -1619,9 +2285,10 @@
       tbl += '<table class="hris-excel-table">';
       tbl += '<thead><tr>';
       tbl += '  <th style="width:42px;text-align:center;">No</th>';
-      tbl += '  <th>Karyawan</th>';
-      tbl += '  <th>Jenis</th>';
+      tbl += '  <th>Karyawan & Kuota</th>';
+      tbl += '  <th>Jenis & Durasi</th>';
       tbl += '  <th>Periode Tanggal</th>';
+      tbl += '  <th>Track Record Cuti 1 Tahun</th>';
       tbl += '  <th>Alasan</th>';
       tbl += '  <th style="text-align:center;">Lampiran</th>';
       tbl += '  <th style="text-align:center;">Status</th>';
@@ -1630,20 +2297,34 @@
 
       for (var i = 0; i < filtered.length; i++) {
         var it = filtered[i];
-        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var stNorm = (it.statusApproval || 'Pending').toString().trim();
+        var isPending = (stNorm.toLowerCase() === 'pending');
+        var pClass = (stNorm === 'Approved') ? 'pill-approved' : (stNorm === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var durHari = (parseInt(it.jumlahHari, 10) || 1) + ' Hari';
+        var sisaCutiStr = (it.sisaCutiUser !== undefined && it.sisaCutiUser !== null) ? ('Sisa Cuti: ' + it.sisaCutiUser + ' Hr') : '';
+
+        var trList = it.trackRecordCutiTahunIni || [];
+        var trDates = trList.map(function(x) {
+          return (x.tanggalMulai === x.tanggalSelesai) ? x.tanggalMulai : (x.tanggalMulai + ' s/d ' + x.tanggalSelesai);
+        });
+        var trCellHtml = (trDates.length > 0)
+          ? '<strong style="color:#0369a1;">' + trDates.length + 'x Approved:</strong><div style="font-size:10.5px;color:#334155;">' + trDates.join('<br>') + '</div>'
+          : '<span style="font-size:11px;color:var(--text-muted);">Belum ada cuti</span>';
+
         tbl += '<tr>';
         tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
-        tbl += '  <td><strong>' + it.nama + '</strong><div style="font-size:10px;color:var(--text-muted);">' + it.idIzin + '</div></td>';
-        tbl += '  <td><span class="att-user-role-pill">' + it.tipeIzin + '</span></td>';
+        tbl += '  <td><strong>' + it.nama + '</strong><div style="font-size:10.5px;color:#0d6b88;font-weight:700;">' + sisaCutiStr + '</div><div style="font-size:10px;color:var(--text-muted);">' + it.idIzin + '</div></td>';
+        tbl += '  <td><span class="att-user-role-pill">' + it.tipeIzin + '</span><div style="font-size:11px;font-weight:700;margin-top:3px;">' + durHari + '</div></td>';
         tbl += '  <td style="white-space:nowrap;">' + it.tanggalMulai + ' s/d ' + it.tanggalSelesai + '</td>';
+        tbl += '  <td>' + trCellHtml + '</td>';
         tbl += '  <td>' + it.alasan + '</td>';
         tbl += '  <td style="text-align:center;">' + ((it.fileLampiran && it.fileLampiran !== '-') ? '<a href="' + it.fileLampiran + '" target="_blank" style="color:var(--primary-teal);font-weight:700;text-decoration:underline;">Lihat ↗</a>' : '-') + '</td>';
-        tbl += '  <td style="text-align:center;"><span class="pill ' + pClass + '">' + it.statusApproval + '</span></td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + pClass + '">' + stNorm + '</span></td>';
         tbl += '  <td style="text-align:center;">';
-        if (it.statusApproval === 'Pending') {
+        if (isPending) {
           tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
-          tbl += '      <button type="button" class="hris-tbl-btn success" onclick="approveIzin(\'' + it.idIzin + '\', \'Approved\')">✓ Setujui</button>';
-          tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="approveIzin(\'' + it.idIzin + '\', \'Rejected\')">✕ Tolak</button>';
+          tbl += '      <button type="button" class="hris-tbl-btn success" onclick="approveIzin(\'' + it.idIzin + '\', \'Approved\', this)">✓ Setujui</button>';
+          tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="approveIzin(\'' + it.idIzin + '\', \'Rejected\', this)">✕ Tolak</button>';
           tbl += '    </div>';
         } else {
           tbl += '    <span style="font-size:11px;color:var(--text-muted);">Selesai</span>';
@@ -1658,21 +2339,26 @@
       var html = '<div class="hris-card-grid-2">';
       for (var j = 0; j < filtered.length; j++) {
         var ic = filtered[j];
-        var pillCls = (ic.statusApproval === 'Approved') ? 'pill-approved' : (ic.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var stCardNorm = (ic.statusApproval || 'Pending').toString().trim();
+        var isCardPending = (stCardNorm.toLowerCase() === 'pending');
+        var pillCls = (stCardNorm === 'Approved') ? 'pill-approved' : (stCardNorm === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var durCard = (parseInt(ic.jumlahHari, 10) || 1) + ' Hari';
+
         html += '<div class="list-item-card" style="margin-bottom:0;">';
         html += '  <div class="list-item-header">';
-        html += '    <strong>' + ic.nama + ' - ' + ic.tipeIzin + '</strong>';
-        html += '    <span class="pill ' + pillCls + '">' + ic.statusApproval + '</span>';
+        html += '    <strong>' + ic.nama + ' — ' + ic.tipeIzin + ' (' + durCard + ')</strong>';
+        html += '    <span class="pill ' + pillCls + '">' + stCardNorm + '</span>';
         html += '  </div>';
-        html += '  <div style="font-size:12px;">Tgl: ' + ic.tanggalMulai + ' s/d ' + ic.tanggalSelesai + '</div>';
+        html += '  <div style="font-size:12px;font-weight:700;color:#0f172a;">📅 Tgl: ' + ic.tanggalMulai + ' s/d ' + ic.tanggalSelesai + ' <span style="font-weight:400;color:var(--text-muted);">(' + ic.idIzin + ')</span></div>';
+        html +=    buildAdminIzinTrackRecordSummaryHtml(ic);
         html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + ic.alasan + '</div>';
         if (ic.fileLampiran && ic.fileLampiran !== '-') {
           html += '  <div style="margin:4px 0;"><a href="' + ic.fileLampiran + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Lampiran Dokumen ↗</a></div>';
         }
-        if (ic.statusApproval === 'Pending') {
+        if (isCardPending) {
           html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
-          html += '    <button class="btn-submit" style="padding:7px;font-size:12px;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Approved\')">Setujui</button>';
-          html += '    <button class="btn-submit" style="padding:7px;font-size:12px;background:#ef4444;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Rejected\')">Tolak</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Approved\', this)">✓ Setujui</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;background:#ef4444;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Rejected\', this)">✕ Tolak</button>';
           html += '  </div>';
         }
         html += '</div>';
@@ -1682,26 +2368,43 @@
     }
   }
 
-  function approveIzin(idIzin, status) {
+  function approveIzin(idIzin, status, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerText = 'Memproses...';
+    }
     if (typeof google !== 'undefined' && google.script && google.script.run) {
-      google.script.run.withSuccessHandler(function(res) {
-        if (res && res.success) {
-          showToast(res.message, 'success');
-          loadAdminIzinApproval();
-          loadDashboardData();
-        } else {
-          showToast(res ? res.message : 'Gagal memperbarui status izin', 'error');
-        }
-      }).updatePerizinanStatus(idIzin, status);
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminIzinApproval();
+            loadDashboardData();
+          } else {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.innerText = (status === 'Approved') ? '✓ Setujui' : '✕ Tolak';
+            }
+            showToast(res ? res.message : 'Gagal memperbarui status izin', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerText = (status === 'Approved') ? '✓ Setujui' : '✕ Tolak';
+          }
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updatePerizinanStatus(idIzin, status);
     }
   }
 
-  // TAB 4: APPROVAL SPJ PERJALANAN DINAS
+  // TAB 5: APPROVAL SPJ PERJALANAN DINAS
   function loadAdminSPJApproval() {
     var c = document.getElementById('adminSPJApprovalContainer');
     c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPJ...</p>';
 
-    callServer('getSPJList', null, function(res) {
+    callServer('getSPJList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
       _cachedAdminSPJList = (res && res.data) ? res.data : [];
       var pendingCnt = _cachedAdminSPJList.filter(function(x) { return x.statusApproval === 'Pending'; }).length;
       updateAdminTabBadge('adminTabBadgeSPJ', pendingCnt);
@@ -1799,11 +2502,12 @@
       google.script.run.withSuccessHandler(function(res) {
         showToast(res.message, 'success');
         loadAdminSPJApproval();
+        loadDashboardData();
       }).updateSPJStatus(idSPJ, status);
     }
   }
 
-  // TAB 5: MONITORING CHECKPOINT
+  // TAB 6: MONITORING CHECKPOINT
   function loadAdminCheckpointMonitoring() {
     var c = document.getElementById('adminCheckpointContainer');
     c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat log checkpoint...</p>';
@@ -1884,10 +2588,10 @@
     }
   }
 
-  // TAB 6: APPROVAL KOREKSI PRESENSI
+  // TAB 7: APPROVAL KOREKSI ABSENSI
   function loadAdminKoreksiApproval() {
     var c = document.getElementById('adminKoreksiContainer');
-    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean koreksi presensi...</p>';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean koreksi absensi...</p>';
 
     callServer('getKoreksiAbsensiList', { userId: AppState.user.id, role: 'Super Admin' }, function(res) {
       _cachedAdminKoreksiList = (res && res.data) ? res.data : [];
@@ -1895,6 +2599,12 @@
       updateAdminTabBadge('adminTabBadgeKoreksi', pendingCnt);
       renderAdminKoreksiView();
     });
+  }
+
+  function getFallbackMaxKoreksiByRole(roleName) {
+    if (roleName === 'Driver' || roleName === 'Security' || roleName === 'Supervisor Driver' || roleName === 'Komandan Regu') return 3;
+    if (roleName === 'Staff' || roleName === 'Manager Staff') return 7;
+    return 99;
   }
 
   function renderAdminKoreksiView() {
@@ -1910,7 +2620,7 @@
     });
 
     if (filtered.length === 0) {
-      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada pengajuan koreksi presensi.</p>';
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada pengajuan koreksi absensi.</p>';
       return;
     }
 
@@ -1932,7 +2642,7 @@
       for (var i = 0; i < filtered.length; i++) {
         var it = filtered[i];
         var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
-        var maxLim = it.maxLimit || ((it.role === 'Driver' || it.role === 'Security') ? 3 : (it.role === 'Staff' ? 7 : 99));
+        var maxLim = it.maxLimit || getFallbackMaxKoreksiByRole(it.role);
         var usedCnt = it.usedCount || 0;
         var quotaTxt = (it.role === 'Super Admin') ? 'Tanpa Batas' : (usedCnt + ' / ' + maxLim + 'x');
         var isOver = (it.role !== 'Super Admin' && usedCnt >= maxLim);
@@ -1966,7 +2676,7 @@
       for (var j = 0; j < filtered.length; j++) {
         var kc = filtered[j];
         var pillCls = (kc.statusApproval === 'Approved') ? 'pill-approved' : (kc.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
-        var maxLimC = kc.maxLimit || ((kc.role === 'Driver' || kc.role === 'Security') ? 3 : (kc.role === 'Staff' ? 7 : 99));
+        var maxLimC = kc.maxLimit || getFallbackMaxKoreksiByRole(kc.role);
         var usedCntC = kc.usedCount || 0;
         var quotaBadgeText = (kc.role === 'Super Admin')
           ? 'Tanpa Batas'
@@ -2010,7 +2720,7 @@
             loadAdminKoreksiApproval();
             loadDashboardData();
           } else {
-            showToast(res ? res.message : 'Gagal memproses koreksi presensi', 'error');
+            showToast(res ? res.message : 'Gagal memproses koreksi absensi', 'error');
           }
         })
         .withFailureHandler(function(err) {
@@ -2020,7 +2730,7 @@
     }
   }
 
-  // TAB 7: APPROVAL TUKAR / GANTI SHIFT SECURITY
+  // TAB 8: APPROVAL TUKAR / GANTI SHIFT SECURITY
   function loadAdminTukarShiftApproval() {
     var c = document.getElementById('adminTukarShiftContainer');
     c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean tukar shift Security...</p>';
@@ -2127,6 +2837,7 @@
           if (res && res.success) {
             showToast(res.message, 'success');
             loadAdminTukarShiftApproval();
+            loadDashboardData();
           } else {
             showToast(res ? res.message : 'Gagal memproses tukar shift', 'error');
           }
