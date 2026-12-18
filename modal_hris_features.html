@@ -1,6 +1,6 @@
 <!-- ==========================================================================
-     MODUL MODALS (7/7): PENGUMUMAN PERUSAHAAN, JADWAL ROSTER SHIFT BULANAN
-                         & KPI PENILAIAN KINERJA BULANAN KARYAWAN
+     MODUL MODALS (7/7): PENGUMUMAN PERUSAHAAN, JADWAL ROSTER SHIFT BULANAN,
+                         KPI PENILAIAN KINERJA & SURAT JALAN DRIVER
      File: modal_hris_features.html
      ========================================================================== -->
 
@@ -22,10 +22,10 @@
       </div>
     </div>
 
-    <!-- FORM BROADCAST PENGUMUMAN (KHUSUS SUPER ADMIN) -->
+    <!-- FORM BROADCAST PENGUMUMAN -->
     <div id="announcementAdminFormCard" class="list-item-card" style="display: none; background: #eff6ff; border-color: #bfdbfe; margin-bottom: 16px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-        <strong id="annFormModeTitle" style="font-size: 13px; color: #1d4ed8;">📢 Buat Pengumuman / Broadcast Baru</strong>
+        <strong id="annFormModeTitle" style="font-size: 13px; color: #1d4ed8;">Buat Pengumuman / Broadcast Baru</strong>
         <button type="button" id="btnCancelEditAnn" onclick="resetAnnouncementForm()" style="display: none; background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
           Batal Edit
         </button>
@@ -67,18 +67,21 @@
 </div>
 
 <!-- ==========================================================================
-     MODAL B: JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT SECURITY & OPERASIONAL)
+     MODAL B: JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT, IMPORT EXCEL & LIBUR)
      ========================================================================== -->
 <div class="modal-overlay" id="rosterShiftModal">
-  <div class="modal-sheet" style="max-width: 900px; max-height: 92vh;">
+  <div class="modal-sheet" style="max-width: 940px; max-height: 92vh;">
     <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
       <div>
         <h3 id="rosterModalTitle" style="font-size: 18px; font-weight: 800; color: #0f172a;">Jadwal Roster Shift Bulanan</h3>
         <p id="rosterModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Pemetaan jadwal shift harian per bulan & sinkronisasi tukar shift</p>
       </div>
-      <div style="display: flex; align-items: center; gap: 8px;">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn-export-excel" id="btnExportRosterExcel" onclick="exportRosterToExcel()" style="display: none;">
           <span>📥 Export Excel</span>
+        </button>
+        <button type="button" class="btn-export-pdf" id="btnToggleImportRosterExcel" onclick="toggleRosterImportBox()" style="display: none; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">
+          <span>📤 Import Excel</span>
         </button>
         <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('rosterShiftModal')">
           <span>← Kembali ke Beranda</span>
@@ -117,15 +120,68 @@
       <div class="form-group" id="rosterAdminRoleFilterGroup" style="margin-bottom: 0; display: none;">
         <label>Divisi / Role</label>
         <select id="rosterRoleFilterSelect" class="form-control" style="padding: 8px 10px; font-size: 13px;" onchange="loadMonthlyRosterView()">
-          <option value="Security">Security</option>
-          <option value="Driver">Driver</option>
-          <option value="Staff">Staff</option>
           <option value="All">Semua Divisi</option>
+          <option value="Security">Security</option>
+          <option value="Komandan Regu">Komandan Regu</option>
+          <option value="Driver">Driver</option>
+          <option value="Supervisor">Supervisor</option>
+          <option value="Staff">Staff</option>
+          <option value="Admin Finance">Admin Finance</option>
+          <option value="Staff HR">Staff HR</option>
+          <option value="Staff Finance">Staff Finance</option>
+          <option value="Manager HR">Manager HR</option>
+          <option value="Manager Finance">Manager Finance</option>
+          <option value="Manager Operasional">Manager Operasional</option>
         </select>
       </div>
     </div>
 
-    <!-- Kontainer Kalender (Mode Karyawan) atau Matriks Edit (Mode Admin) -->
+    <!-- PANEL IMPORT ROSTER SHIFT VIA EXCEL / CSV -->
+    <div id="rosterAdminImportBox" class="list-item-card" style="display: none; background: #eff6ff; border-color: #93c5fd; margin-top: 12px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;">
+        <strong style="font-size: 13.5px; color: #1e3a8a;">Import Roster Shift Bulanan (Excel / CSV)</strong>
+        <button type="button" onclick="toggleRosterImportBox(false)" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Tutup
+        </button>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #ffffff; border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;">
+        <div>
+          <div style="font-size: 12px; font-weight: 700; color: #0f172a;">Langkah 1: Unduh Template Tabel Roster (.xlsx)</div>
+          <div style="font-size: 11px; color: var(--text-muted);">Berisi nama karyawan, tanggal bulan terpilih beserta tanda hari libur nasional & akhir pekan</div>
+        </div>
+        <button type="button" class="btn-export-excel" style="padding: 8px 13px; font-size: 12px;" onclick="downloadRosterImportTemplate()">
+          <span>📥 Unduh Template Roster (.xlsx)</span>
+        </button>
+      </div>
+
+      <div style="background: #ffffff; border: 1px solid #dbeafe; border-radius: 10px; padding: 10px 12px;">
+        <div style="font-size: 12px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">Langkah 2: Unggah File Excel / CSV yang Sudah Diisi</div>
+        <input type="file" id="rosterExcelFileInput" class="form-control" accept=".xlsx,.xls,.csv" onchange="handleRosterExcelFileSelected(event)">
+        <div style="font-size: 11px; color: #334155; margin-top: 6px; line-height: 1.5; background: #f8fafc; padding: 7px 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+          <strong>Panduan Kode Pengisian di Excel/CSV:</strong><br>
+          • <code>SP</code> = Shift Pagi (07:00 - 15:00) &nbsp;|&nbsp; <code>SS</code> = Shift Siang (15:00 - 23:00) &nbsp;|&nbsp; <code>SM</code> = Shift Malam (23:00 - 07:00)<br>
+          • <code>REG</code> = Reguler Office Hour (08:00 - 17:00) &nbsp;|&nbsp; <code>OFF</code> atau <em>kosong</em> = OFF / Libur
+        </div>
+      </div>
+
+      <!-- Pratinjau Hasil Baca File Excel Roster -->
+      <div id="rosterImportPreviewWrap" style="display: none; margin-top: 12px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+          <strong id="rosterImportPreviewTitle" style="font-size: 12.5px; color: #1e3a8a;">Pratinjau Roster Shift</strong>
+          <div style="display: flex; gap: 8px; font-size: 10.5px; font-weight: 700;">
+            <span style="background: #fee2e2; color: #b91c1c; padding: 2px 7px; border-radius: 6px;">Libur Nasional</span>
+            <span style="background: #ffedd5; color: #c2410c; padding: 2px 7px; border-radius: 6px;">Sabtu / Minggu</span>
+          </div>
+        </div>
+        <div id="rosterImportPreviewTable"></div>
+        <button type="button" id="btnConfirmImportRoster" class="btn-submit" style="margin-top: 10px;" onclick="submitImportedRosterToServer()">
+          <span>💾 Simpan & Import Roster ke Database</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Kontainer Kalender (Mode Karyawan) atau Matriks Edit (Mode Manajemen) -->
     <div id="rosterContentContainer" style="padding-top: 14px; min-height: 260px;">
       <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 30px;">Memuat jadwal roster shift...</p>
     </div>
@@ -133,14 +189,14 @@
 </div>
 
 <!-- ==========================================================================
-     MODAL C: KPI & PENILAIAN KINERJA BULANAN KARYAWAN
+     MODAL C: KPI & PENILAIAN KINERJA BULANAN KARYAWAN (+ RATING KLIEN)
      ========================================================================== -->
 <div class="modal-overlay" id="kpiEvaluationModal">
   <div class="modal-sheet" style="max-width: 840px; max-height: 92vh;">
     <div class="modal-header" style="border-bottom: none; margin-bottom: 6px; padding-bottom: 0;">
       <div>
         <h3 id="kpiModalTitle" style="font-size: 18px; font-weight: 800; color: #0f172a;">KPI & Penilaian Kinerja Bulanan</h3>
-        <p id="kpiModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kombinasi 50% kedisiplinan & operasional otomatis + 50% evaluasi atasan</p>
+        <p id="kpiModalSub" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Kombinasi 50% kedisiplinan, operasional & kepuasan klien + 50% evaluasi atasan</p>
       </div>
       <div style="display: flex; align-items: center; gap: 8px;">
         <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('kpiEvaluationModal')">
@@ -179,10 +235,10 @@
       </div>
     </div>
 
-    <!-- FORM PENILAIAN KPI ATASAN (KHUSUS SUPER ADMIN) -->
+    <!-- FORM PENILAIAN KPI ATASAN -->
     <div id="kpiAdminEvalFormCard" class="list-item-card" style="display: none; background: #f0fdfa; border-color: #99f6e4; margin-top: 12px;">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-        <strong id="kpiFormHeaderTitle" style="font-size: 13px; color: #0f766e;">⭐ Input Penilaian Kinerja Karyawan</strong>
+        <strong id="kpiFormHeaderTitle" style="font-size: 13px; color: #0f766e;">Input Penilaian Kinerja Karyawan</strong>
         <span id="kpiLiveScorePreview" class="pill pill-approved">Skor Akhir: --</span>
       </div>
 
@@ -197,6 +253,8 @@
             <input type="number" id="kpiAutoScoreInput" class="form-control" style="background: #e2e8f0; font-weight: 800;" readonly>
           </div>
         </div>
+
+        <div id="kpiClientRatingHintBox" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; font-size: 11.5px; color: #92400e; font-weight: 700;"></div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div class="form-group" style="margin-bottom: 8px;">
@@ -227,33 +285,339 @@
   </div>
 </div>
 
+<!-- ==========================================================================
+     MODAL D: SURAT JALAN DRIVER (TUGAS BARU & TUGAS LANJUTAN ANTAR KOTA)
+     ========================================================================== -->
+<div class="modal-overlay" id="suratJalanAdminModal">
+  <div class="modal-sheet" style="max-width: 860px; max-height: 92vh;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Surat Jalan & Pantauan Perjalanan Driver</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Terbitkan perintah jalan baru atau tugas lanjutan antar kota & pantau respon Driver</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('suratJalanAdminModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('suratJalanAdminModal')">✕</button>
+      </div>
+    </div>
+
+    <!-- TOOLBAR PANTAUAN STATUS SURAT JALAN -->
+    <div class="hris-toolbar">
+      <div class="hris-toolbar-filters">
+        <input type="text" id="adminSjSearchInput" class="form-control hris-filter-input" placeholder="Cari ID Surat Jalan, nama driver, rute..." oninput="renderAdminSuratJalanList()">
+        <select id="adminSjStatusFilter" class="form-control hris-filter-select" onchange="renderAdminSuratJalanList()">
+          <option value="All">Semua Status Perjalanan</option>
+          <option value="Menunggu Respon">Menunggu Respon Driver</option>
+          <option value="Dalam Perjalanan">Dalam Perjalanan / Muat</option>
+          <option value="Kendala">Kendala / Macet</option>
+          <option value="Selesai">Pengiriman Selesai</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <button type="button" class="btn-export-excel" style="padding: 8px 12px; font-size: 12px;" onclick="loadAdminSuratJalanWorkspace()">
+          <span>🔄 Refresh Status</span>
+        </button>
+        <button type="button" id="btnToggleCreateSuratJalan" class="btn-submit" style="width: auto; padding: 8px 14px; font-size: 12px; white-space: nowrap;" onclick="toggleAdminSuratJalanForm()" aria-expanded="false" aria-controls="adminSuratJalanFormCard">
+          <span>+ Buat Surat Jalan</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- FORM TERBITKAN SURAT JALAN BARU / TUGAS LANJUTAN (DEFAULT TERSEMBUNYI) -->
+    <div id="adminSuratJalanFormCard" class="list-item-card" style="display: none; background: #eff6ff; border-color: #bfdbfe; margin-bottom: 16px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
+        <strong style="font-size: 13px; color: #1d4ed8;">Terbitkan Surat Jalan / Perintah Perjalanan</strong>
+        <button type="button" onclick="toggleAdminSuratJalanForm(false)" style="background: #fee2e2; color: #b91c1c; border: none; padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;">
+          Tutup
+        </button>
+      </div>
+
+      <datalist id="sjLocationsDatalist"></datalist>
+
+      <form id="adminSuratJalanForm" onsubmit="event.preventDefault(); handleCreateSuratJalanDriver();">
+        <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px;">
+          <div class="form-group">
+            <label>Jenis Penugasan</label>
+            <select id="sjJenisTugas" class="form-control" style="background: #fff; font-weight: 700;" onchange="onChangeSjJenisTugas()">
+              <option value="BARU">Tugas Perjalanan Baru (Rute 1)</option>
+              <option value="LANJUTAN">Tugas Lanjutan (Sambung Rute Antar Kota)</option>
+            </select>
+          </div>
+          <div class="form-group" id="sjParentTripGroup" style="display: none;">
+            <label>Sambung dari Surat Jalan Aktif Driver</label>
+            <select id="sjParentSelect" class="form-control" style="background: #fff;" onchange="onSelectParentSuratJalan()">
+              <option value="">-- Pilih Surat Jalan yang Disambung --</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sjContinuationInfoBanner" style="display: none; background: #dbeafe; border: 1px solid #93c5fd; color: #1e3a8a; border-radius: 9px; padding: 7px 10px; font-size: 11.5px; font-weight: 700; margin-bottom: 10px;"></div>
+
+        <div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Pilih Driver Pelaksana</label>
+            <select id="sjDriverSelect" class="form-control" style="background: #fff;" onchange="populateActiveParentSuratJalanOptions()" required>
+              <option value="">Memuat daftar Driver...</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tanggal Jalan</label>
+            <input type="date" id="sjTanggalJalan" class="form-control" style="background: #fff;" required>
+          </div>
+          <div class="form-group">
+            <label>No. Polisi Kendaraan</label>
+            <input type="text" id="sjNoPolisi" class="form-control" style="background: #fff; text-transform: uppercase;" placeholder="Contoh: B 1234 OKE" oninput="formatSjNoPolisiInput(this)">
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div class="form-group">
+            <label>Asal Keberangkatan (Kota A / Kantor Rekanan)</label>
+            <input type="text" id="sjAsalBerangkat" list="sjLocationsDatalist" class="form-control" style="background: #fff;" placeholder="Pilih atau ketik asal keberangkatan..." required>
+          </div>
+          <div class="form-group">
+            <label>Tujuan Pengiriman (Kota B / Cabang Rekanan)</label>
+            <input type="text" id="sjTujuanPengiriman" list="sjLocationsDatalist" class="form-control" style="background: #fff;" placeholder="Pilih atau ketik tujuan pengiriman..." required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Muatan Barang & Rincian Instruksi Pengiriman</label>
+          <textarea id="sjMuatanInstruksi" class="form-control" style="background: #fff;" rows="2" placeholder="Contoh: Pengiriman 25 dus dokumen & perlengkapan operasional ke Cabang Bandung, hubungi PIC Pak Dedi saat tiba." required></textarea>
+        </div>
+
+        <button type="submit" id="btnCreateSuratJalan" class="btn-submit">
+          <span>🚚 Terbitkan & Kirim Surat Jalan ke Driver</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- DAFTAR PANTAUAN SURAT JALAN -->
+    <div id="adminSuratJalanListContainer" style="min-height: 180px;">
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat daftar Surat Jalan...</p>
+    </div>
+  </div>
+</div>
+
 <script>
   /* ==========================================================================
-     LOGIKA FRONTEND (7/7): PENGUMUMAN HRD, ROSTER SHIFT BULANAN & KPI KINERJA
+     LOGIKA FRONTEND (7/7): PENGUMUMAN HRD, ROSTER SHIFT (IMPORT EXCEL & LIBUR),
+                            KPI (+ RATING KLIEN) & SURAT JALAN TUGAS LANJUTAN
      ========================================================================== */
 
+  var INDONESIAN_NATIONAL_HOLIDAYS = {
+    '01-01': 'Tahun Baru Masehi',
+    '05-01': 'Hari Buruh Internasional',
+    '06-01': 'Hari Lahir Pancasila',
+    '08-17': 'HUT Kemerdekaan RI',
+    '12-25': 'Hari Raya Natal',
+    '2025-01-27': 'Isra Mi\'raj Nabi Muhammad SAW',
+    '2025-01-29': 'Tahun Baru Imlek',
+    '2025-03-29': 'Hari Suci Nyepi',
+    '2025-03-31': 'Hari Raya Idul Fitri (Lebaran)',
+    '2025-04-01': 'Hari Raya Idul Fitri (Lebaran)',
+    '2025-04-18': 'Wafat Yesus Kristus',
+    '2025-04-20': 'Hari Paskah',
+    '2025-05-12': 'Hari Raya Waisak',
+    '2025-05-29': 'Kenaikan Yesus Kristus',
+    '2025-06-06': 'Hari Raya Idul Adha',
+    '2025-06-27': 'Tahun Baru Islam 1447 H',
+    '2025-09-05': 'Maulid Nabi Muhammad SAW',
+    '2026-01-16': 'Isra Mi\'raj Nabi Muhammad SAW',
+    '2026-02-17': 'Tahun Baru Imlek',
+    '2026-03-19': 'Hari Suci Nyepi',
+    '2026-03-20': 'Hari Raya Idul Fitri (Lebaran)',
+    '2026-03-21': 'Hari Raya Idul Fitri (Lebaran)',
+    '2026-04-03': 'Wafat Yesus Kristus',
+    '2026-04-05': 'Hari Paskah',
+    '2026-05-14': 'Kenaikan Yesus Kristus',
+    '2026-05-27': 'Hari Raya Idul Adha',
+    '2026-05-31': 'Hari Raya Waisak',
+    '2026-06-16': 'Tahun Baru Islam 1448 H',
+    '2026-08-25': 'Maulid Nabi Muhammad SAW',
+    '2027-01-05': 'Isra Mi\'raj Nabi Muhammad SAW',
+    '2027-02-06': 'Tahun Baru Imlek',
+    '2027-03-09': 'Hari Suci Nyepi',
+    '2027-03-10': 'Hari Raya Idul Fitri (Lebaran)',
+    '2027-03-11': 'Hari Raya Idul Fitri (Lebaran)',
+    '2027-03-26': 'Wafat Yesus Kristus',
+    '2027-03-28': 'Hari Paskah',
+    '2027-05-06': 'Kenaikan Yesus Kristus',
+    '2027-05-16': 'Hari Raya Idul Adha',
+    '2027-05-20': 'Hari Raya Waisak',
+    '2027-06-06': 'Tahun Baru Islam 1449 H',
+    '2027-08-14': 'Maulid Nabi Muhammad SAW'
+  };
+
+  function getIndonesianDateDayMeta(yearInt, monthInt, dayInt) {
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var mmdd = pad(monthInt) + '-' + pad(dayInt);
+    var yyyymmdd = yearInt + '-' + mmdd;
+    var dt = new Date(yearInt, monthInt - 1, dayInt);
+    var wd = dt.getDay();
+    var dayNamesShort = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    var holidayName = INDONESIAN_NATIONAL_HOLIDAYS[yyyymmdd] || INDONESIAN_NATIONAL_HOLIDAYS[mmdd] || '';
+    var isWeekend = (wd === 0 || wd === 6);
+
+    return {
+      dayName: dayNamesShort[wd],
+      isWeekend: isWeekend,
+      isNationalHoliday: !!holidayName,
+      holidayName: holidayName
+    };
+  }
+
   /* --------------------------------------------------------------------------
-     1. PENGUMUMAN & PAPAN INFORMASI PERUSAHAAN (BROADCAST HRD)
+     1. PENGUMUMAN & PAPAN INFORMASI PERUSAHAAN (BROADCAST HRD - DINAMIS)
      -------------------------------------------------------------------------- */
   var _cachedAnnouncements = [];
   var _announcementModalMode = 'employee';
+  var _homeAnnouncementIndex = 0;
+  var _homeAnnouncementAutoplayTimer = null;
+  var _homeAnnouncementSwipeBound = false;
+
+  function stopHomeAnnouncementAutoplay() {
+    if (_homeAnnouncementAutoplayTimer) {
+      clearInterval(_homeAnnouncementAutoplayTimer);
+      _homeAnnouncementAutoplayTimer = null;
+    }
+  }
+
+  function startHomeAnnouncementAutoplay() {
+    stopHomeAnnouncementAutoplay();
+    if (!_cachedAnnouncements || _cachedAnnouncements.length <= 1) return;
+    _homeAnnouncementAutoplayTimer = setInterval(function() {
+      var banner = document.getElementById('homeAnnouncementBanner');
+      if (!banner || banner.style.display === 'none') return;
+      nextHomeAnnouncementSlide(true);
+    }, 6000);
+  }
+
+  function renderHomeAnnouncementSlide(index, withAnimation) {
+    var list = _cachedAnnouncements || [];
+    var banner = document.getElementById('homeAnnouncementBanner');
+    if (!banner || list.length === 0) {
+      if (banner) banner.style.display = 'none';
+      stopHomeAnnouncementAutoplay();
+      return;
+    }
+
+    var total = list.length;
+    _homeAnnouncementIndex = ((index % total) + total) % total;
+    var item = list[_homeAnnouncementIndex];
+
+    var titleEl = document.getElementById('homeAnnouncementTitle');
+    var bodyEl = document.getElementById('homeAnnouncementBody');
+    var dateEl = document.getElementById('homeAnnouncementDate');
+    var slideWrap = document.getElementById('homeAnnouncementSlideBody');
+    var counterEl = document.getElementById('homeAnnouncementCounter');
+    var arrowsEl = document.getElementById('homeAnnouncementNavArrows');
+    var dotsEl = document.getElementById('homeAnnouncementDots');
+
+    if (titleEl) titleEl.innerText = item.judul || '-';
+    if (bodyEl) bodyEl.innerText = item.isiPesan || '-';
+    if (dateEl) dateEl.innerText = item.tanggalPosting || '-';
+
+    if (withAnimation && slideWrap) {
+      slideWrap.classList.remove('announcement-slide-anim');
+      void slideWrap.offsetWidth;
+      slideWrap.classList.add('announcement-slide-anim');
+    }
+
+    if (total > 1) {
+      if (counterEl) {
+        counterEl.style.display = 'inline-block';
+        counterEl.innerText = (_homeAnnouncementIndex + 1) + ' / ' + total;
+      }
+      if (arrowsEl) arrowsEl.style.display = 'inline-flex';
+      if (dotsEl) {
+        dotsEl.style.display = 'flex';
+        var dotsHtml = '';
+        for (var d = 0; d < total; d++) {
+          var activeCls = (d === _homeAnnouncementIndex) ? ' active' : '';
+          dotsHtml += '<button type="button" class="announcement-dot' + activeCls + '" onclick="event.stopPropagation(); goToHomeAnnouncementSlide(' + d + ')" aria-label="Pengumuman ' + (d + 1) + '"></button>';
+        }
+        dotsEl.innerHTML = dotsHtml;
+      }
+    } else {
+      if (counterEl) counterEl.style.display = 'none';
+      if (arrowsEl) arrowsEl.style.display = 'none';
+      if (dotsEl) dotsEl.style.display = 'none';
+    }
+
+    banner.style.display = 'block';
+  }
+
+  function nextHomeAnnouncementSlide(isAuto) {
+    if (!_cachedAnnouncements || _cachedAnnouncements.length <= 1) return;
+    renderHomeAnnouncementSlide(_homeAnnouncementIndex + 1, true);
+    if (!isAuto) startHomeAnnouncementAutoplay();
+  }
+
+  function prevHomeAnnouncementSlide() {
+    if (!_cachedAnnouncements || _cachedAnnouncements.length <= 1) return;
+    renderHomeAnnouncementSlide(_homeAnnouncementIndex - 1, true);
+    startHomeAnnouncementAutoplay();
+  }
+
+  function goToHomeAnnouncementSlide(idx) {
+    if (!_cachedAnnouncements || _cachedAnnouncements.length === 0) return;
+    renderHomeAnnouncementSlide(idx, true);
+    startHomeAnnouncementAutoplay();
+  }
+
+  function initHomeAnnouncementTouchSwipe() {
+    var banner = document.getElementById('homeAnnouncementBanner');
+    if (!banner || _homeAnnouncementSwipeBound) return;
+    _homeAnnouncementSwipeBound = true;
+
+    var touchStartX = 0;
+    var touchStartY = 0;
+
+    banner.addEventListener('touchstart', function(e) {
+      if (!e.touches || e.touches.length === 0) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+      stopHomeAnnouncementAutoplay();
+    }, { passive: true });
+
+    banner.addEventListener('touchend', function(e) {
+      if (!e.changedTouches || e.changedTouches.length === 0) return;
+      var dx = e.changedTouches[0].clientX - touchStartX;
+      var dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) {
+          nextHomeAnnouncementSlide(false);
+        } else {
+          prevHomeAnnouncementSlide();
+        }
+      } else {
+        startHomeAnnouncementAutoplay();
+      }
+    }, { passive: true });
+  }
 
   function loadDashboardAnnouncements() {
     var banner = document.getElementById('homeAnnouncementBanner');
     if (!banner) return;
 
+    initHomeAnnouncementTouchSwipe();
+
     callServer('getAnnouncementsList', { includeInactive: false }, function(res) {
       var list = (res && res.data) ? res.data : [];
       _cachedAnnouncements = list;
+      _homeAnnouncementIndex = 0;
+
       if (list.length === 0) {
+        stopHomeAnnouncementAutoplay();
         banner.style.display = 'none';
         return;
       }
-      var latest = list[0];
-      document.getElementById('homeAnnouncementTitle').innerText = latest.judul;
-      document.getElementById('homeAnnouncementBody').innerText = latest.isiPesan;
-      document.getElementById('homeAnnouncementDate').innerText = latest.tanggalPosting;
-      banner.style.display = 'block';
+
+      renderHomeAnnouncementSlide(0, false);
+      startHomeAnnouncementAutoplay();
     });
   }
 
@@ -285,14 +649,14 @@
     document.getElementById('annEditId').value = '';
     document.getElementById('announcementForm').reset();
     document.getElementById('annStatus').value = 'Aktif';
-    document.getElementById('annFormModeTitle').innerText = '📢 Buat Pengumuman / Broadcast Baru';
+    document.getElementById('annFormModeTitle').innerText = 'Buat Pengumuman / Broadcast Baru';
     document.getElementById('btnSaveAnnouncement').innerHTML = '<span>📢 Terbitkan Pengumuman</span>';
     document.getElementById('btnCancelEditAnn').style.display = 'none';
   }
 
   function loadAnnouncementModalData(includeInactive) {
     var cont = document.getElementById('announcementListContainer');
-    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat pengumuman...</p>';
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat papan pengumuman...</p>';
 
     callServer('getAnnouncementsList', { includeInactive: includeInactive }, function(res) {
       var list = (res && res.data) ? res.data : [];
@@ -308,7 +672,7 @@
         var isAktif = (it.statusAktif === 'Aktif');
         html += '<div class="list-item-card" style="' + (isAktif ? 'background:#ffffff;border-color:#bfdbfe;' : '') + '">';
         html += '  <div class="list-item-header">';
-        html += '    <strong style="font-size:13.5px;color:#0f172a;">📢 ' + it.judul + '</strong>';
+        html += '    <strong style="font-size:13.5px;color:#0f172a;">' + it.judul + '</strong>';
         html += '    <span class="pill ' + (isAktif ? 'pill-approved' : 'pill-rejected') + '">' + (_announcementModalMode === 'admin' ? it.statusAktif : it.tanggalPosting) + '</span>';
         html += '  </div>';
         if (_announcementModalMode === 'admin') {
@@ -336,7 +700,7 @@
     document.getElementById('annJudul').value = it.judul;
     document.getElementById('annIsiPesan').value = it.isiPesan;
     document.getElementById('annStatus').value = it.statusAktif;
-    document.getElementById('annFormModeTitle').innerText = '✏️ Edit Pengumuman (' + it.idPengumuman + ')';
+    document.getElementById('annFormModeTitle').innerText = 'Edit Pengumuman (' + it.idPengumuman + ')';
     document.getElementById('btnSaveAnnouncement').innerHTML = '<span>💾 Simpan Perubahan</span>';
     document.getElementById('btnCancelEditAnn').style.display = 'inline-block';
     document.getElementById('annJudul').focus();
@@ -392,16 +756,19 @@
   }
 
   /* --------------------------------------------------------------------------
-     2. JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT SECURITY & OPERASIONAL)
+     2. JADWAL ROSTER SHIFT BULANAN (KALENDER SHIFT, IMPORT EXCEL & LIBUR)
      -------------------------------------------------------------------------- */
   var _rosterModalMode = 'employee';
   var _cachedRosterResponse = null;
   var _pendingRosterEdits = {};
+  var _parsedRosterImportRows = [];
 
   function openRosterShiftModal(mode) {
     if (!AppState.user) return;
-    _rosterModalMode = (mode === 'admin' && AppState.user.role === 'Super Admin') ? 'admin' : 'employee';
+    var canManageRoster = hasManagementWorkspaceAccess(AppState.user.role);
+    _rosterModalMode = (mode === 'admin' && canManageRoster) ? 'admin' : 'employee';
     _pendingRosterEdits = {};
+    _parsedRosterImportRows = [];
 
     var now = new Date();
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
@@ -410,13 +777,16 @@
 
     var roleGroup = document.getElementById('rosterAdminRoleFilterGroup');
     var expBtn = document.getElementById('btnExportRosterExcel');
+    var impBtn = document.getElementById('btnToggleImportRosterExcel');
+    toggleRosterImportBox(false);
 
     if (_rosterModalMode === 'admin') {
       openDesktopInlineAdminPanel('rosterShiftModal', 'sidebarMenuRosterAdmin');
       document.getElementById('rosterModalTitle').innerText = 'Kelola Roster Shift Bulanan';
-      document.getElementById('rosterModalSub').innerText = 'Atur jadwal shift harian per personel (otomatis terhubung ke absensi & tukar shift)';
+      document.getElementById('rosterModalSub').innerText = 'Atur jadwal shift harian per personel atau import massal dari Excel/CSV';
       if (roleGroup) roleGroup.style.display = 'block';
       if (expBtn) expBtn.style.display = 'inline-flex';
+      if (impBtn) impBtn.style.display = 'inline-flex';
     } else {
       var modalEl = document.getElementById('rosterShiftModal');
       modalEl.classList.remove('inline-desktop-mode');
@@ -428,9 +798,26 @@
       document.getElementById('rosterModalSub').innerText = 'Kalender jadwal kerja & perubahan tukar shift bulanan Anda';
       if (roleGroup) roleGroup.style.display = 'none';
       if (expBtn) expBtn.style.display = 'none';
+      if (impBtn) impBtn.style.display = 'none';
     }
 
     loadMonthlyRosterView();
+  }
+
+  function toggleRosterImportBox(forceOpen) {
+    var box = document.getElementById('rosterAdminImportBox');
+    if (!box) return;
+    var shouldShow = (typeof forceOpen === 'boolean') ? forceOpen : (box.style.display === 'none');
+    if (shouldShow) {
+      box.style.display = 'block';
+    } else {
+      box.style.display = 'none';
+      _parsedRosterImportRows = [];
+      var fileInp = document.getElementById('rosterExcelFileInput');
+      var prevWrap = document.getElementById('rosterImportPreviewWrap');
+      if (fileInp) fileInp.value = '';
+      if (prevWrap) prevWrap.style.display = 'none';
+    }
   }
 
   function loadMonthlyRosterView() {
@@ -463,27 +850,121 @@
     });
   }
 
+  function getEmployeeRosterCellDisplay(entry) {
+    if (!entry) {
+      return {
+        code: '-',
+        fullName: 'Sesuai Jadwal Master',
+        hours: '',
+        isOff: false,
+        isSwapped: false
+      };
+    }
+
+    var idUp = (entry.idShift || '').toString().trim().toUpperCase();
+    var rawName = (entry.namaShift || '').toString().trim();
+    var low = rawName.toLowerCase();
+    var isSwapped = !!entry.isSwapped;
+    var isOff = (
+      idUp === 'OFF' ||
+      low.indexOf('libur') !== -1 ||
+      low === 'off' ||
+      low.indexOf('off duty') !== -1 ||
+      low.indexOf('digantikan') !== -1
+    );
+
+    if (isOff) {
+      return {
+        code: 'OFF',
+        fullName: rawName || 'Libur / Off Duty',
+        hours: '',
+        isOff: true,
+        isSwapped: isSwapped
+      };
+    }
+
+    var code = '';
+    var defaultHours = (entry.jamKerja && entry.jamKerja !== '-') ? entry.jamKerja : '';
+
+    if (low.indexOf('pagi') !== -1 || idUp === 'SHF-001' || idUp === 'SP') {
+      code = 'SP';
+      if (!defaultHours) defaultHours = '07:00 - 15:00';
+    } else if (low.indexOf('siang') !== -1 || idUp === 'SHF-002' || idUp === 'SS') {
+      code = 'SS';
+      if (!defaultHours) defaultHours = '15:00 - 23:00';
+    } else if (low.indexOf('malam') !== -1 || idUp === 'SHF-003' || idUp === 'SM') {
+      code = 'SM';
+      if (!defaultHours) defaultHours = '23:00 - 07:00';
+    } else if (
+      low.indexOf('reguler') !== -1 ||
+      low.indexOf('regular') !== -1 ||
+      low.indexOf('office') !== -1 ||
+      low.indexOf('management') !== -1 ||
+      low.indexOf('staff') !== -1 ||
+      low.indexOf('driver operasional') !== -1 ||
+      idUp === 'SHF-004' ||
+      idUp === 'REG'
+    ) {
+      code = 'REG';
+      if (!defaultHours) defaultHours = '08:00 - 17:00';
+    } else {
+      var cleanWords = rawName.replace(/^Security\s+/i, '').replace(/\(.*?\)/g, '').trim().split(/\s+/);
+      if (cleanWords.length >= 2) {
+        code = (cleanWords[0].charAt(0) + cleanWords[1].charAt(0)).toUpperCase();
+      } else {
+        code = rawName.replace(/[^A-Za-z0-9]/g, '').substring(0, 4).toUpperCase() || 'SHF';
+      }
+    }
+
+    return {
+      code: code,
+      fullName: rawName.replace(/^Security\s+/i, ''),
+      hours: defaultHours,
+      isOff: false,
+      isSwapped: isSwapped
+    };
+  }
+
+  function showRosterDayDetailToast(dateLabel, shiftTitle, hoursText, holidayText) {
+    var msg = dateLabel + ': ' + shiftTitle;
+    if (hoursText) msg += ' (' + hoursText + ' WIB)';
+    if (holidayText) msg += ' • ' + holidayText;
+    showToast(msg, 'success');
+  }
+
   function renderEmployeeRosterCalendar(res) {
     var cont = document.getElementById('rosterContentContainer');
     var mInt = parseInt(res.month, 10);
     var yInt = parseInt(res.year, 10);
     var daysInMonth = res.daysInMonth || 30;
-    var firstWeekday = new Date(yInt, mInt - 1, 1).getDay(); // 0 = Min
+    var firstWeekday = new Date(yInt, mInt - 1, 1).getDay();
     var userRoster = (res.rosterMap && res.rosterMap[AppState.user.id]) ? res.rosterMap[AppState.user.id] : {};
 
     var now = new Date();
     var isCurrentMonth = (now.getFullYear() === yInt && (now.getMonth() + 1) === mInt);
     var todayDate = now.getDate();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
 
-    var html = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:11px;">';
-    html += '  <span class="pill pill-approved">🔄 Tukar/Ganti Shift Approved</span>';
-    html += '  <span class="pill pill-pending">🏖️ Libur / Off Duty</span>';
+    var html = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:11px;">';
+    html += '  <span class="pill pill-approved">Tukar/Ganti Shift</span>';
+    html += '  <span class="pill pill-pending">OFF / Libur</span>';
+    html += '  <span class="pill pill-rejected">Libur Nasional</span>';
     html += '</div>';
 
-    html += '<div class="roster-calendar-grid">';
+    html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 10px;margin-bottom:10px;font-size:10.5px;color:#334155;line-height:1.5;">';
+    html += '  <strong>Keterangan:</strong> ';
+    html += '  <code>SP</code> Pagi (07-15) &bull; ';
+    html += '  <code>SS</code> Siang (15-23) &bull; ';
+    html += '  <code>SM</code> Malam (23-07) &bull; ';
+    html += '  <code>REG</code> Reguler (08-17) &bull; ';
+    html += '  <code>OFF</code> Libur';
+    html += '</div>';
+
+    html += '<div class="roster-calendar-grid" style="gap:5px;">';
     var wdNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
     for (var w = 0; w < 7; w++) {
-      html += '<div class="roster-cal-weekday">' + wdNames[w] + '</div>';
+      var wdStyle = (w === 0 || w === 6) ? 'color:#c2410c;' : '';
+      html += '<div class="roster-cal-weekday" style="' + wdStyle + '">' + wdNames[w] + '</div>';
     }
 
     for (var blank = 0; blank < firstWeekday; blank++) {
@@ -491,21 +972,30 @@
     }
 
     for (var d = 1; d <= daysInMonth; d++) {
-      var entry = userRoster[d];
-      var isOff = entry && (entry.idShift === 'OFF' || (entry.namaShift && entry.namaShift.toLowerCase().indexOf('libur') !== -1));
-      var isSwapped = entry && entry.isSwapped;
+      var dayMeta = getIndonesianDateDayMeta(yInt, mInt, d);
+      var info = getEmployeeRosterCellDisplay(userRoster[d]);
+
       var cls = 'roster-day-cell';
       if (isCurrentMonth && d === todayDate) cls += ' today';
-      if (isOff) cls += ' off-day';
-      else if (isSwapped) cls += ' swapped';
+      if (info.isOff) cls += ' off-day';
+      else if (info.isSwapped) cls += ' swapped';
 
-      var shiftLabel = entry ? entry.namaShift.replace(/^Security\s+/i, '') : 'Sesuai Master';
-      var timeLabel = (entry && entry.jamKerja && entry.jamKerja !== '-') ? entry.jamKerja : '';
+      var cellExtraStyle = 'min-height:54px;padding:6px 3px;justify-content:center;gap:4px;cursor:pointer;';
+      if (dayMeta.isNationalHoliday) {
+        cellExtraStyle += 'background:#fef2f2;border-color:#fca5a5;';
+      } else if (dayMeta.isWeekend && !info.isOff && !info.isSwapped) {
+        cellExtraStyle += 'background:#fffbeb;border-color:#fde68a;';
+      }
 
-      html += '<div class="' + cls + '">';
-      html += '  <div class="roster-day-num">' + d + '</div>';
-      html += '  <div class="roster-shift-tag">' + shiftLabel + '</div>';
-      html += '  <div style="font-size:8.5px;color:#64748b;">' + timeLabel + '</div>';
+      var dateStrIndo = pad(d) + '/' + pad(mInt) + '/' + yInt;
+      var safeShiftTitle = info.fullName.replace(/'/g, "\\'");
+      var safeHours = info.hours.replace(/'/g, "\\'");
+      var safeHoliday = (dayMeta.holidayName || '').replace(/'/g, "\\'");
+      var tooltipText = dateStrIndo + ': ' + info.fullName + (info.hours ? ' (' + info.hours + ')' : '') + (dayMeta.holidayName ? ' - ' + dayMeta.holidayName : '');
+
+      html += '<div class="' + cls + '" style="' + cellExtraStyle + '" title="' + tooltipText + '" onclick="showRosterDayDetailToast(\'' + dateStrIndo + '\', \'' + safeShiftTitle + '\', \'' + safeHours + '\', \'' + safeHoliday + '\')">';
+      html += '  <div class="roster-day-num" style="' + (dayMeta.isNationalHoliday ? 'color:#b91c1c;' : (dayMeta.isWeekend ? 'color:#c2410c;' : '')) + '">' + d + '</div>';
+      html += '  <div class="roster-shift-tag" style="font-size:10.5px;font-weight:800;letter-spacing:0.3px;white-space:nowrap;padding:2px 4px;">' + info.code + '</div>';
       html += '</div>';
     }
     html += '</div>';
@@ -513,10 +1003,120 @@
     cont.innerHTML = html;
   }
 
+  function getConsolidatedRosterShiftChoices(rawShifts) {
+    var list = rawShifts || [];
+    var choices = [];
+    var addedCodes = {};
+
+    for (var i = 0; i < list.length; i++) {
+      var sh = list[i];
+      var nameLow = (sh.namaShift || '').toLowerCase();
+      var cleanName = sh.namaShift.replace(/^Security\s+/i, '').trim();
+      var shortCode = '';
+      var fullTitle = cleanName + ' (' + sh.jamMasuk + ' - ' + sh.jamKeluar + ')';
+
+      if (nameLow.indexOf('pagi') !== -1) {
+        shortCode = 'SP';
+        fullTitle = 'Shift Pagi (' + sh.jamMasuk + ' - ' + sh.jamKeluar + ')';
+      } else if (nameLow.indexOf('siang') !== -1) {
+        shortCode = 'SS';
+        fullTitle = 'Shift Siang (' + sh.jamMasuk + ' - ' + sh.jamKeluar + ')';
+      } else if (nameLow.indexOf('malam') !== -1) {
+        shortCode = 'SM';
+        fullTitle = 'Shift Malam (' + sh.jamMasuk + ' - ' + sh.jamKeluar + ')';
+      } else if (
+        nameLow.indexOf('reguler') !== -1 ||
+        nameLow.indexOf('regular') !== -1 ||
+        nameLow.indexOf('management office') !== -1 ||
+        nameLow.indexOf('staff office') !== -1 ||
+        nameLow.indexOf('manager operasional') !== -1 ||
+        nameLow.indexOf('driver operasional') !== -1
+      ) {
+        shortCode = 'REG';
+        fullTitle = 'Reguler (08:00 - 17:00)';
+      } else {
+        var words = cleanName.replace(/\(.*?\)/g, '').trim().split(/\s+/);
+        shortCode = (words.length >= 2)
+          ? (words[0].charAt(0) + words[1].charAt(0)).toUpperCase()
+          : cleanName.replace(/[^A-Za-z0-9]/g, '').substring(0, 4).toUpperCase();
+      }
+
+      if (!addedCodes[shortCode]) {
+        choices.push({
+          idShift: sh.idShift,
+          label: fullTitle,
+          shortCode: shortCode
+        });
+        addedCodes[shortCode] = true;
+      }
+    }
+
+    if (!addedCodes['REG']) {
+      choices.push({
+        idShift: 'REG',
+        label: 'Reguler (08:00 - 17:00)',
+        shortCode: 'REG'
+      });
+    }
+
+    return choices;
+  }
+
+  function resolveShiftIdToConsolidatedChoice(rawShiftId, rawShiftName, consolidatedChoices) {
+    if (!rawShiftId || rawShiftId.toUpperCase() === 'OFF') return 'OFF';
+    for (var i = 0; i < consolidatedChoices.length; i++) {
+      if (consolidatedChoices[i].idShift === rawShiftId) return rawShiftId;
+    }
+
+    var nameLow = (rawShiftName || '').toLowerCase();
+    var targetCode = '';
+    if (nameLow.indexOf('pagi') !== -1) targetCode = 'SP';
+    else if (nameLow.indexOf('siang') !== -1) targetCode = 'SS';
+    else if (nameLow.indexOf('malam') !== -1) targetCode = 'SM';
+    else if (
+      nameLow.indexOf('reguler') !== -1 ||
+      nameLow.indexOf('regular') !== -1 ||
+      nameLow.indexOf('management office') !== -1 ||
+      nameLow.indexOf('staff office') !== -1 ||
+      nameLow.indexOf('manager operasional') !== -1 ||
+      nameLow.indexOf('driver operasional') !== -1
+    ) {
+      targetCode = 'REG';
+    }
+
+    if (targetCode) {
+      for (var c = 0; c < consolidatedChoices.length; c++) {
+        if (consolidatedChoices[c].shortCode === targetCode) return consolidatedChoices[c].idShift;
+      }
+    }
+    return rawShiftId;
+  }
+
+  function getRosterSelectStyleByValue(val) {
+    var isOff = (!val || val === 'OFF');
+    return 'padding:4px 2px;font-size:11px;font-weight:800;text-align:center;min-width:58px;border-radius:8px;' +
+           (isOff
+             ? 'background:#ffffff;color:#64748b;border-color:#cbd5e1;'
+             : 'background:#e6f8f5;color:#135d57;border-color:#82dcd3;');
+  }
+
+  function onAdminRosterSelectChange(selectEl, idUser, day) {
+    if (!selectEl) return;
+    var val = selectEl.value;
+    selectEl.setAttribute('style', getRosterSelectStyleByValue(val));
+    var selOpt = selectEl.options[selectEl.selectedIndex];
+    if (selOpt) {
+      selectEl.title = selOpt.title || selOpt.text;
+    }
+    markRosterCellChanged(idUser, day, val);
+  }
+
   function renderAdminRosterMatrix(res) {
     var cont = document.getElementById('rosterContentContainer');
     var emps = res.employees || [];
     var shifts = res.shifts || [];
+    var mInt = parseInt(res.month, 10);
+    var yInt = parseInt(res.year, 10);
     var daysInMonth = res.daysInMonth || 30;
     var rosterMap = res.rosterMap || {};
 
@@ -525,27 +1125,66 @@
       return;
     }
 
+    var choices = getConsolidatedRosterShiftChoices(shifts);
+    var titleByShiftId = { 'OFF': 'OFF / Libur' };
+    for (var t = 0; t < choices.length; t++) {
+      titleByShiftId[choices[t].idShift] = choices[t].label;
+    }
+
     var buildShiftOptions = function(selectedId) {
-      var opts = '<option value="OFF"' + ((!selectedId || selectedId === 'OFF') ? ' selected' : '') + '>OFF / Libur</option>';
-      for (var s = 0; s < shifts.length; s++) {
-        var sh = shifts[s];
-        var shortName = sh.namaShift.replace(/^Security\s+/i, '');
-        opts += '<option value="' + sh.idShift + '"' + (selectedId === sh.idShift ? ' selected' : '') + '>' + shortName + ' (' + sh.jamMasuk + ')</option>';
+      var opts = '<option value="OFF" title="OFF / Libur"' + ((!selectedId || selectedId === 'OFF') ? ' selected' : '') + '>OFF</option>';
+      for (var s = 0; s < choices.length; s++) {
+        var ch = choices[s];
+        opts += '<option value="' + ch.idShift + '" title="' + ch.label + '"' + (selectedId === ch.idShift ? ' selected' : '') + '>' + ch.shortCode + '</option>';
       }
       return opts;
     };
 
-    var html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">';
-    html += '  <span style="font-size:12px;color:var(--text-muted);">Pilih shift pada setiap tanggal, lalu tekan tombol Simpan Roster di sebelah kanan:</span>';
+    var html = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">';
+    html += '  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;">';
+    html += '    <span style="background:#fee2e2;color:#b91c1c;padding:3px 8px;border-radius:6px;">Libur Nasional Indonesia</span>';
+    html += '    <span style="background:#ffedd5;color:#c2410c;padding:3px 8px;border-radius:6px;">Sabtu / Minggu</span>';
+    html += '  </div>';
     html += '  <button type="button" id="btnSaveBulkRoster" class="btn-submit" style="width:auto;padding:9px 16px;font-size:12px;" onclick="saveAllPendingRosterChanges()">💾 Simpan Jadwal Roster</button>';
+    html += '</div>';
+
+    html += '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:7px 11px;margin-bottom:10px;font-size:11px;color:#334155;line-height:1.5;">';
+    html += '  <strong>Keterangan Kode:</strong> ';
+    html += '  <code>SP</code> = Shift Pagi (07:00-15:00) &nbsp;&bull;&nbsp; ';
+    html += '  <code>SS</code> = Shift Siang (15:00-23:00) &nbsp;&bull;&nbsp; ';
+    html += '  <code>SM</code> = Shift Malam (23:00-07:00) &nbsp;&bull;&nbsp; ';
+    html += '  <code>REG</code> = Reguler (08:00-17:00) &nbsp;&bull;&nbsp; ';
+    html += '  <code>OFF</code> = Libur';
     html += '</div>';
 
     html += '<div class="hris-table-wrap" style="max-height:58vh;">';
     html += '<table class="hris-excel-table">';
     html += '<thead><tr>';
-    html += '  <th style="position:sticky;left:0;z-index:4;background:#f1f5f9;min-width:165px;">Nama Karyawan</th>';
+    html += '  <th style="position:sticky;left:0;z-index:4;background:#eef8f6;min-width:175px;">Nama Karyawan</th>';
+
     for (var d = 1; d <= daysInMonth; d++) {
-      html += '<th style="text-align:center;min-width:110px;">Tgl ' + d + '</th>';
+      var meta = getIndonesianDateDayMeta(yInt, mInt, d);
+      var thBg = '#eef8f6';
+      var thColor = '#1e3a38';
+      var subTag = meta.dayName;
+      var fullTooltip = 'Tgl ' + d + ' (' + meta.dayName + ')';
+
+      if (meta.isNationalHoliday) {
+        thBg = '#fee2e2';
+        thColor = '#b91c1c';
+        subTag = meta.dayName + ' ★';
+        fullTooltip += ' • Libur Nasional: ' + meta.holidayName;
+      } else if (meta.isWeekend) {
+        thBg = '#ffedd5';
+        thColor = '#c2410c';
+        subTag = meta.dayName;
+        fullTooltip += ' • Akhir Pekan (Libur)';
+      }
+
+      html += '<th style="text-align:center;min-width:68px;padding:8px 4px;background:' + thBg + ';color:' + thColor + ';" title="' + fullTooltip + '">';
+      html += '  <div style="font-size:11px;">Tgl ' + d + '</div>';
+      html += '  <div style="font-size:9.5px;font-weight:700;margin-top:1px;">' + subTag + '</div>';
+      html += '</th>';
     }
     html += '</tr></thead><tbody>';
 
@@ -553,16 +1192,25 @@
       var emp = emps[i];
       var empDays = rosterMap[emp.idUser] || {};
       html += '<tr>';
-      html += '  <td style="position:sticky;left:0;z-index:2;background:#ffffff;border-right:1.5px solid #cbd5e1;">';
+      html += '  <td style="position:sticky;left:0;z-index:2;background:#ffffff;border-right:1.5px solid #bfe0d9;">';
       html += '    <strong>' + emp.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + emp.role + ' • ' + emp.jabatan + '</div>';
       html += '  </td>';
 
       for (var day = 1; day <= daysInMonth; day++) {
+        var cellMeta = getIndonesianDateDayMeta(yInt, mInt, day);
+        var tdBg = '';
+        if (cellMeta.isNationalHoliday) tdBg = 'background:#fef2f2;';
+        else if (cellMeta.isWeekend) tdBg = 'background:#fffbeb;';
+
         var cellData = empDays[day];
-        var curShiftId = cellData ? cellData.idShift : 'OFF';
-        html += '<td style="padding:5px 6px;">';
-        html += '  <select class="form-control" style="padding:5px 6px;font-size:11px;min-width:102px;" onchange="markRosterCellChanged(\'' + emp.idUser + '\', ' + day + ', this.value)">';
-        html +=      buildShiftOptions(curShiftId);
+        var resolvedShiftId = cellData
+          ? resolveShiftIdToConsolidatedChoice(cellData.idShift, cellData.namaShift, choices)
+          : 'OFF';
+        var selectTitle = titleByShiftId[resolvedShiftId] || resolvedShiftId;
+
+        html += '<td style="text-align:center;padding:4px 4px;' + tdBg + '">';
+        html += '  <select class="form-control" style="' + getRosterSelectStyleByValue(resolvedShiftId) + '" title="' + selectTitle + '" onchange="onAdminRosterSelectChange(this, \'' + emp.idUser + '\', ' + day + ')">';
+        html +=      buildShiftOptions(resolvedShiftId);
         html += '  </select>';
         html += '</td>';
       }
@@ -619,6 +1267,325 @@
     });
   }
 
+  function mapShiftNameToShortCode(namaShift, idShift) {
+    if (!idShift || idShift.toUpperCase() === 'OFF') return '';
+    var low = (namaShift || '').toLowerCase();
+    if (low.indexOf('pagi') !== -1) return 'SP';
+    if (low.indexOf('siang') !== -1) return 'SS';
+    if (low.indexOf('malam') !== -1) return 'SM';
+    if (
+      low.indexOf('reguler') !== -1 ||
+      low.indexOf('regular') !== -1 ||
+      low.indexOf('management office') !== -1 ||
+      low.indexOf('staff office') !== -1 ||
+      low.indexOf('manager operasional') !== -1
+    ) {
+      return 'REG';
+    }
+    return namaShift || idShift;
+  }
+
+  function downloadRosterImportTemplate() {
+    var res = _cachedRosterResponse;
+    if (!res || !res.employees || res.employees.length === 0) {
+      showToast('Data karyawan belum dimuat. Silakan pilih bulan/divisi terlebih dahulu.', 'error');
+      return;
+    }
+
+    var mInt = parseInt(res.month, 10);
+    var yInt = parseInt(res.year, 10);
+    var daysInMonth = res.daysInMonth || 30;
+
+    var headerRow = ['ID_User', 'Nama_Karyawan', 'Divisi'];
+    var infoRow = ['KETERANGAN_HARI', 'Hari / Libur Nasional', '-'];
+    var holidaysInMonth = [];
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      headerRow.push('Tgl_' + d);
+      var meta = getIndonesianDateDayMeta(yInt, mInt, d);
+      if (meta.isNationalHoliday) {
+        infoRow.push(meta.dayName + ' [LIBUR: ' + meta.holidayName + ']');
+        holidaysInMonth.push(['Tgl ' + d + '/' + res.month + '/' + res.year, meta.dayName, meta.holidayName]);
+      } else if (meta.isWeekend) {
+        infoRow.push(meta.dayName + ' [Akhir Pekan]');
+      } else {
+        infoRow.push(meta.dayName);
+      }
+    }
+
+    var sheetData = [headerRow, infoRow];
+    for (var i = 0; i < res.employees.length; i++) {
+      var emp = res.employees[i];
+      var row = [emp.idUser, emp.nama, emp.role];
+      var empDays = (res.rosterMap && res.rosterMap[emp.idUser]) ? res.rosterMap[emp.idUser] : {};
+      for (var day = 1; day <= daysInMonth; day++) {
+        var existingCell = empDays[day];
+        var codeVal = existingCell ? mapShiftNameToShortCode(existingCell.namaShift, existingCell.idShift) : '';
+        row.push(codeVal);
+      }
+      sheetData.push(row);
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(sheetData);
+      var colWidths = [{ wch: 16 }, { wch: 24 }, { wch: 16 }];
+      for (var cw = 1; cw <= daysInMonth; cw++) {
+        colWidths.push({ wch: 14 });
+      }
+      ws['!cols'] = colWidths;
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Roster_' + res.month + '_' + res.year);
+
+      var guideData = [
+        ['Kode_Shift', 'Nama_Jadwal_Shift', 'Jam_Kerja', 'Keterangan_Pengisian'],
+        ['SP', 'Shift Pagi', '07:00 - 15:00', 'Ketik SP untuk Shift Pagi'],
+        ['SS', 'Shift Siang', '15:00 - 23:00', 'Ketik SS untuk Shift Siang'],
+        ['SM', 'Shift Malam', '23:00 - 07:00', 'Ketik SM untuk Shift Malam'],
+        ['REG', 'Reguler', '08:00 - 17:00', 'Ketik REG untuk Staff Office / Management / Manager'],
+        ['OFF', 'OFF / Libur', '-', 'Ketik OFF atau biarkan kosong untuk Libur'],
+        ['', '', '', ''],
+        ['Tanggal_Libur_Nasional', 'Hari', 'Nama_Hari_Libur_Indonesia', '']
+      ];
+      if (holidaysInMonth.length === 0) {
+        guideData.push(['Tidak ada tanggal merah nasional pada bulan ini', '-', '-', '']);
+      } else {
+        for (var h = 0; h < holidaysInMonth.length; h++) {
+          guideData.push([holidaysInMonth[h][0], holidaysInMonth[h][1], holidaysInMonth[h][2], '']);
+        }
+      }
+      var wsGuide = XLSX.utils.aoa_to_sheet(guideData);
+      wsGuide['!cols'] = [{ wch: 24 }, { wch: 22 }, { wch: 28 }, { wch: 42 }];
+      XLSX.utils.book_append_sheet(wb, wsGuide, 'Panduan_Kode_&_Libur');
+
+      XLSX.writeFile(wb, 'Template_Roster_Shift_PT_Petir_' + res.year + '_' + res.month + '.xlsx');
+      showToast('Template Excel Roster (.xlsx) berhasil diunduh!', 'success');
+    } else {
+      var csv = '\uFEFF' + sheetData.map(function(r) {
+        return r.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Template_Roster_Shift_PT_Petir_' + res.year + '_' + res.month + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Template Roster (.csv) berhasil diunduh!', 'success');
+    }
+  }
+
+  function normalizeImportedShiftCode(rawVal) {
+    var clean = (rawVal === null || rawVal === undefined) ? '' : String(rawVal).trim();
+    if (!clean) return { code: 'OFF', label: 'OFF', pillStyle: 'background:#f1f5f9;color:#64748b;' };
+
+    var up = clean.toUpperCase();
+    if (up === 'SP' || up === 'PAGI' || up.indexOf('SHIFT PAGI') !== -1) {
+      return { code: 'SP', label: 'SP (Pagi)', pillStyle: 'background:#dbeafe;color:#1d4ed8;' };
+    }
+    if (up === 'SS' || up === 'SIANG' || up.indexOf('SHIFT SIANG') !== -1) {
+      return { code: 'SS', label: 'SS (Siang)', pillStyle: 'background:#fef3c7;color:#b45309;' };
+    }
+    if (up === 'SM' || up === 'MALAM' || up.indexOf('SHIFT MALAM') !== -1) {
+      return { code: 'SM', label: 'SM (Malam)', pillStyle: 'background:#ede9fe;color:#6d28d9;' };
+    }
+    if (up === 'REG' || up === 'R' || up.indexOf('REGULER') !== -1 || up.indexOf('REGULAR') !== -1 || up.indexOf('OFFICE') !== -1 || up.indexOf('MANAGEMENT') !== -1) {
+      return { code: 'REG', label: 'REG (08-17)', pillStyle: 'background:#dcfce7;color:#15803d;' };
+    }
+    if (up === 'OFF' || up === 'LIBUR' || up === 'L') {
+      return { code: 'OFF', label: 'OFF', pillStyle: 'background:#f1f5f9;color:#64748b;' };
+    }
+    return { code: clean, label: clean, pillStyle: 'background:#e0f2fe;color:#0369a1;' };
+  }
+
+  function handleRosterExcelFileSelected(event) {
+    var file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    if (typeof XLSX === 'undefined') {
+      showToast('Library pembaca Excel sedang dimuat, silakan coba beberapa detik lagi.', 'error');
+      return;
+    }
+
+    var res = _cachedRosterResponse;
+    var daysInMonth = (res && res.daysInMonth) ? res.daysInMonth : 31;
+    var emps = (res && res.employees) ? res.employees : [];
+
+    var empById = {};
+    var empByName = {};
+    for (var e = 0; e < emps.length; e++) {
+      if (emps[e].idUser) empById[emps[e].idUser.toUpperCase()] = emps[e];
+      if (emps[e].nama) empByName[emps[e].nama.toLowerCase().trim()] = emps[e];
+    }
+
+    var reader = new FileReader();
+    reader.onload = function(evt) {
+      try {
+        var data = new Uint8Array(evt.target.result);
+        var wb = XLSX.read(data, { type: 'array' });
+        var firstSheet = wb.Sheets[wb.SheetNames[0]];
+        var rawRows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
+
+        if (!rawRows || rawRows.length === 0) {
+          showToast('File Excel/CSV kosong atau tidak memiliki baris data.', 'error');
+          return;
+        }
+
+        _parsedRosterImportRows = [];
+
+        for (var r = 0; r < rawRows.length; r++) {
+          var rowObj = rawRows[r];
+          var rawId = String(rowObj['ID_User'] || rowObj['id_user'] || rowObj['ID'] || '').trim();
+          var rawNama = String(rowObj['Nama_Karyawan'] || rowObj['Nama'] || rowObj['nama'] || rowObj['Nama Karyawan'] || '').trim();
+
+          if (!rawId && !rawNama) continue;
+          if (rawId.toUpperCase() === 'KETERANGAN_HARI' || rawNama.toLowerCase().indexOf('hari / libur') !== -1) {
+            continue;
+          }
+
+          var matchedEmp = (rawId ? empById[rawId.toUpperCase()] : null) || (rawNama ? empByName[rawNama.toLowerCase()] : null);
+          var dailyShifts = {};
+
+          for (var d = 1; d <= daysInMonth; d++) {
+            var cellRaw = '';
+            var possibleKeys = ['Tgl_' + d, 'Tgl ' + d, String(d), ('0' + d).slice(-2)];
+            for (var k = 0; k < possibleKeys.length; k++) {
+              if (rowObj[possibleKeys[k]] !== undefined && rowObj[possibleKeys[k]] !== null && String(rowObj[possibleKeys[k]]).trim() !== '') {
+                cellRaw = rowObj[possibleKeys[k]];
+                break;
+              }
+            }
+            dailyShifts[d] = normalizeImportedShiftCode(cellRaw);
+          }
+
+          _parsedRosterImportRows.push({
+            idUser: matchedEmp ? matchedEmp.idUser : rawId,
+            nama: matchedEmp ? matchedEmp.nama : rawNama,
+            role: matchedEmp ? matchedEmp.role : (rowObj['Divisi'] || '-'),
+            isMatched: !!matchedEmp,
+            dailyShifts: dailyShifts
+          });
+        }
+
+        if (_parsedRosterImportRows.length === 0) {
+          showToast('Tidak ditemukan baris karyawan yang terbaca pada file tersebut.', 'error');
+          return;
+        }
+
+        renderRosterImportPreviewTable();
+        showToast('Berhasil membaca ' + _parsedRosterImportRows.length + ' baris jadwal roster dari file!', 'success');
+      } catch (err) {
+        showToast('Gagal membaca file Excel/CSV: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function renderRosterImportPreviewTable() {
+    var wrap = document.getElementById('rosterImportPreviewWrap');
+    var tblDiv = document.getElementById('rosterImportPreviewTable');
+    var titleEl = document.getElementById('rosterImportPreviewTitle');
+    if (!wrap || !tblDiv) return;
+
+    var res = _cachedRosterResponse || {};
+    var mInt = parseInt(res.month || document.getElementById('rosterMonthSelect').value, 10);
+    var yInt = parseInt(res.year || document.getElementById('rosterYearSelect').value, 10);
+    var daysInMonth = res.daysInMonth || new Date(yInt, mInt, 0).getDate();
+
+    wrap.style.display = 'block';
+    var validEmps = _parsedRosterImportRows.filter(function(x) { return x.isMatched; }).length;
+    if (titleEl) {
+      titleEl.innerText = 'Pratinjau ' + _parsedRosterImportRows.length + ' Karyawan (' + validEmps + ' Cocok Database)';
+    }
+
+    var tbl = '<div class="hris-table-wrap" style="max-height: 250px;">';
+    tbl += '<table class="hris-excel-table">';
+    tbl += '<thead><tr>';
+    tbl += '  <th style="position:sticky;left:0;z-index:4;background:#f1f5f9;min-width:155px;">Nama Karyawan</th>';
+    for (var d = 1; d <= daysInMonth; d++) {
+      var meta = getIndonesianDateDayMeta(yInt, mInt, d);
+      var bg = meta.isNationalHoliday ? '#fee2e2' : (meta.isWeekend ? '#ffedd5' : '#f1f5f9');
+      var clr = meta.isNationalHoliday ? '#b91c1c' : (meta.isWeekend ? '#c2410c' : '#334155');
+      tbl += '<th style="text-align:center;min-width:68px;background:' + bg + ';color:' + clr + ';" title="' + (meta.holidayName || meta.dayName) + '">';
+      tbl += '  <div>' + d + '</div><div style="font-size:9px;">' + meta.dayName + '</div>';
+      tbl += '</th>';
+    }
+    tbl += '</tr></thead><tbody>';
+
+    for (var i = 0; i < _parsedRosterImportRows.length; i++) {
+      var r = _parsedRosterImportRows[i];
+      tbl += '<tr>';
+      tbl += '  <td style="position:sticky;left:0;z-index:2;background:#ffffff;border-right:1.5px solid #cbd5e1;">';
+      tbl += '    <strong>' + (r.nama || '-') + '</strong>';
+      tbl +=      r.isMatched
+        ? '<div style="font-size:10px;color:#059669;font-weight:700;">✓ ' + r.idUser + '</div>'
+        : '<div style="font-size:10px;color:#dc2626;font-weight:700;">Nama/ID tidak ditemukan</div>';
+      tbl += '  </td>';
+
+      for (var day = 1; day <= daysInMonth; day++) {
+        var cMeta = getIndonesianDateDayMeta(yInt, mInt, day);
+        var tdBg = cMeta.isNationalHoliday ? 'background:#fef2f2;' : (cMeta.isWeekend ? 'background:#fffbeb;' : '');
+        var sObj = r.dailyShifts[day] || { code: 'OFF', label: 'OFF', pillStyle: 'background:#f1f5f9;color:#64748b;' };
+        tbl += '<td style="text-align:center;padding:5px;' + tdBg + '">';
+        tbl += '  <span style="display:inline-block;padding:2px 6px;border-radius:6px;font-size:10.5px;font-weight:800;' + sObj.pillStyle + '">' + sObj.code + '</span>';
+        tbl += '</td>';
+      }
+      tbl += '</tr>';
+    }
+
+    tbl += '</tbody></table></div>';
+    tblDiv.innerHTML = tbl;
+  }
+
+  function submitImportedRosterToServer() {
+    var validRows = _parsedRosterImportRows.filter(function(x) { return x.isMatched && x.idUser; });
+    if (validRows.length === 0) {
+      showToast('Tidak ada baris karyawan yang cocok dengan database untuk diimpor.', 'error');
+      return;
+    }
+
+    var res = _cachedRosterResponse || {};
+    var mVal = document.getElementById('rosterMonthSelect').value;
+    var yVal = document.getElementById('rosterYearSelect').value;
+    var daysInMonth = res.daysInMonth || new Date(parseInt(yVal, 10), parseInt(mVal, 10), 0).getDate();
+
+    var entries = [];
+    for (var i = 0; i < validRows.length; i++) {
+      var empRow = validRows[i];
+      for (var d = 1; d <= daysInMonth; d++) {
+        var sObj = empRow.dailyShifts[d];
+        entries.push({
+          idUser: empRow.idUser,
+          nama: empRow.nama,
+          day: d,
+          idShift: sObj ? sObj.code : 'OFF'
+        });
+      }
+    }
+
+    var btn = document.getElementById('btnConfirmImportRoster');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Mengimpor ' + validRows.length + ' Karyawan...</span>';
+
+    callServer('saveBulkRosterBatch', {
+      month: mVal,
+      year: yVal,
+      entries: entries
+    }, function(srvRes) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan & Import Roster ke Database</span>';
+      if (srvRes && srvRes.success) {
+        showToast(srvRes.message, 'success');
+        toggleRosterImportBox(false);
+        loadMonthlyRosterView();
+      } else {
+        showToast(srvRes ? srvRes.message : 'Gagal mengimpor roster shift', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Simpan & Import Roster ke Database</span>';
+    });
+  }
+
   function exportRosterToExcel() {
     var res = _cachedRosterResponse;
     if (!res || !res.employees || res.employees.length === 0) {
@@ -626,18 +1593,23 @@
       return;
     }
 
+    var mInt = parseInt(res.month, 10);
+    var yInt = parseInt(res.year, 10);
     var headers = ['ID_User', 'Nama_Karyawan', 'Divisi'];
+    var infoRow = ['KETERANGAN_HARI', 'Hari / Libur Nasional', '-'];
     for (var d = 1; d <= res.daysInMonth; d++) {
       headers.push('Tgl_' + d);
+      var meta = getIndonesianDateDayMeta(yInt, mInt, d);
+      infoRow.push(meta.isNationalHoliday ? (meta.dayName + ' [LIBUR: ' + meta.holidayName + ']') : (meta.isWeekend ? (meta.dayName + ' [Akhir Pekan]') : meta.dayName));
     }
 
-    var sheetData = [headers];
+    var sheetData = [headers, infoRow];
     for (var i = 0; i < res.employees.length; i++) {
       var emp = res.employees[i];
       var row = [emp.idUser, emp.nama, emp.role];
       var empDays = (res.rosterMap && res.rosterMap[emp.idUser]) ? res.rosterMap[emp.idUser] : {};
       for (var day = 1; day <= res.daysInMonth; day++) {
-        row.push(empDays[day] ? empDays[day].namaShift : 'OFF / Libur');
+        row.push(empDays[day] ? mapShiftNameToShortCode(empDays[day].namaShift, empDays[day].idShift) : 'OFF');
       }
       sheetData.push(row);
     }
@@ -652,14 +1624,15 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. KPI & PENILAIAN KINERJA BULANAN KARYAWAN
+     3. KPI & PENILAIAN KINERJA BULANAN KARYAWAN (+ INTEGRASI RATING KLIEN)
      -------------------------------------------------------------------------- */
   var _kpiModalMode = 'employee';
   var _cachedKPIRecords = [];
 
   function openKPIEvaluationModal(mode) {
     if (!AppState.user) return;
-    _kpiModalMode = (mode === 'admin' && AppState.user.role === 'Super Admin') ? 'admin' : 'employee';
+    var canEvaluateKPI = hasManagementWorkspaceAccess(AppState.user.role);
+    _kpiModalMode = (mode === 'admin' && canEvaluateKPI) ? 'admin' : 'employee';
 
     var now = new Date();
     var pad = function(n) { return (n < 10 ? '0' : '') + n; };
@@ -671,7 +1644,7 @@
     if (_kpiModalMode === 'admin') {
       openDesktopInlineAdminPanel('kpiEvaluationModal', 'sidebarMenuKPIAdmin');
       document.getElementById('kpiModalTitle').innerText = 'KPI & Penilaian Kinerja Bulanan';
-      document.getElementById('kpiModalSub').innerText = 'Evaluasi kinerja karyawan (50% Otomatis Kehadiran/Ops + 50% Penilaian Atasan)';
+      document.getElementById('kpiModalSub').innerText = 'Evaluasi kinerja karyawan (50% Otomatis Kehadiran/Ops/Rating Klien + 50% Penilaian Atasan)';
       if (adminFormCard) adminFormCard.style.display = 'block';
     } else {
       var modalEl = document.getElementById('kpiEvaluationModal');
@@ -723,6 +1696,7 @@
     var opts = '';
     for (var i = 0; i < _cachedKPIRecords.length; i++) {
       var r = _cachedKPIRecords[i];
+      if (isSystemMasterRole(r.role)) continue;
       opts += '<option value="' + r.idUser + '">' + r.nama + ' — ' + r.role + ' (Auto: ' + r.skorOtomatis + ')</option>';
     }
     sel.innerHTML = opts;
@@ -740,6 +1714,16 @@
     document.getElementById('kpiQualityInput').value = rec.isEvaluated ? rec.skorKualitas : 85;
     document.getElementById('kpiAttitudeInput').value = rec.isEvaluated ? rec.skorSikap : 85;
     document.getElementById('kpiNotesInput').value = (rec.catatanEvaluasi && rec.catatanEvaluasi !== '-') ? rec.catatanEvaluasi : '';
+
+    var hintBox = document.getElementById('kpiClientRatingHintBox');
+    if (hintBox) {
+      if (rec.ratingKlien && rec.ratingKlien > 0) {
+        hintBox.style.display = 'block';
+        hintBox.innerText = 'Penilaian Kepuasan Klien (' + (rec.penempatanKlien || 'Site Mitra') + '): ' + rec.ratingKlien + ' / 5.0 Bintang' + (rec.catatanKlien ? (' — "' + rec.catatanKlien + '"') : '');
+      } else {
+        hintBox.style.display = 'none';
+      }
+    }
     recalcKPILivePreview();
   }
 
@@ -771,7 +1755,7 @@
       skorKualitas: document.getElementById('kpiQualityInput').value,
       skorSikap: document.getElementById('kpiAttitudeInput').value,
       catatanEvaluasi: document.getElementById('kpiNotesInput').value.trim(),
-      dinilaiOleh: AppState.user ? AppState.user.nama : 'Super Admin'
+      dinilaiOleh: AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : 'Manajemen'
     };
 
     callServer('saveEmployeeKPIEvaluation', payload, function(res) {
@@ -797,16 +1781,22 @@
     html += '<div class="hris-table-wrap">';
     html += '<table class="hris-excel-table">';
     html += '<thead><tr>';
-    html += '  <th>Karyawan</th><th>Divisi</th><th style="text-align:center;">Skor Sistem (50%)</th><th style="text-align:center;">Kualitas (25%)</th><th style="text-align:center;">Sikap (25%)</th><th style="text-align:center;">Nilai Akhir</th><th style="text-align:center;">Predikat</th><th>Aksi</th>';
+    html += '  <th>Karyawan</th><th>Divisi</th><th style="text-align:center;">Skor Sistem (50%)</th><th style="text-align:center;">Rating Klien</th><th style="text-align:center;">Kualitas (25%)</th><th style="text-align:center;">Sikap (25%)</th><th style="text-align:center;">Nilai Akhir</th><th style="text-align:center;">Predikat</th><th>Aksi</th>';
     html += '</tr></thead><tbody>';
 
     for (var i = 0; i < _cachedKPIRecords.length; i++) {
       var r = _cachedKPIRecords[i];
+      if (isSystemMasterRole(r.role)) continue;
       var badgeCls = r.isEvaluated ? (r.skorAkhir >= 78 ? 'pill-approved' : 'pill-pending') : 'pill-rejected';
+      var ratingText = (r.ratingKlien && r.ratingKlien > 0)
+        ? ('<span class="pill pill-approved" style="background:#fef3c7;color:#92400e;">' + r.ratingKlien + ' / 5 ★</span>')
+        : '<span style="font-size:11px;color:var(--text-muted);">-</span>';
+
       html += '<tr>';
       html += '  <td><strong>' + r.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">Hadir: ' + r.hariHadir + ' Hr • Telat: ' + r.kaliTerlambat + 'x</div></td>';
       html += '  <td><span class="att-user-role-pill">' + r.role + '</span></td>';
       html += '  <td style="text-align:center;font-weight:700;color:#0369a1;">' + r.skorOtomatis + '</td>';
+      html += '  <td style="text-align:center;">' + ratingText + '</td>';
       html += '  <td style="text-align:center;">' + (r.isEvaluated ? r.skorKualitas : '-') + '</td>';
       html += '  <td style="text-align:center;">' + (r.isEvaluated ? r.skorSikap : '-') + '</td>';
       html += '  <td style="text-align:center;font-weight:800;color:#059669;">' + (r.isEvaluated ? r.skorAkhir : '-') + '</td>';
@@ -867,11 +1857,420 @@
     html += '  </div>';
     html += '</div>';
 
+    if (rec.ratingKlien && rec.ratingKlien > 0) {
+      html += '<div class="list-item-card" style="background:#fffbeb;border-color:#fde68a;margin-bottom:10px;">';
+      html += '  <div style="font-size:11.5px;font-weight:800;color:#92400e;margin-bottom:3px;">Penilaian Kepuasan Lokasi Penempatan (' + (rec.penempatanKlien || 'Klien') + '): ' + rec.ratingKlien + ' / 5.0 ★</div>';
+      if (rec.catatanKlien) {
+        html += '  <div style="font-size:12px;color:#78350f;">"' + rec.catatanKlien + '"</div>';
+      }
+      html += '</div>';
+    }
+
     html += '<div class="list-item-card" style="background:#f8fafc;">';
-    html += '  <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">💬 Catatan Evaluasi Atasan:</div>';
+    html += '  <div style="font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">Catatan Evaluasi Atasan:</div>';
     html += '  <div style="font-size:13px;color:#0f172a;line-height:1.5;">' + (rec.catatanEvaluasi || 'Belum ada catatan evaluasi.') + '</div>';
     html += '</div>';
 
     cont.innerHTML = html;
+  }
+
+  /* --------------------------------------------------------------------------
+     4. SURAT JALAN DRIVER (TUGAS BARU & TUGAS LANJUTAN ANTAR KOTA)
+     -------------------------------------------------------------------------- */
+  var _cachedAdminSuratJalanList = [];
+
+  function formatIndonesianLicensePlate(raw) {
+    var clean = (raw || '').toString().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) return '';
+    var m = clean.match(/^([A-Z]{1,2})([0-9]{1,4})([A-Z]{0,3})(.*)$/);
+    if (m) {
+      var parts = [m[1], m[2]];
+      if (m[3]) parts.push(m[3]);
+      if (m[4]) parts.push(m[4]);
+      return parts.join(' ');
+    }
+    return clean;
+  }
+
+  function formatSjNoPolisiInput(inp) {
+    if (!inp) return;
+    var formatted = formatIndonesianLicensePlate(inp.value);
+    if (inp.value !== formatted) {
+      inp.value = formatted;
+    }
+  }
+
+  function toggleAdminSuratJalanForm(forceOpen) {
+    var card = document.getElementById('adminSuratJalanFormCard');
+    var btnToggle = document.getElementById('btnToggleCreateSuratJalan');
+    if (!card) return;
+
+    var shouldShow = (typeof forceOpen === 'boolean') ? forceOpen : (card.style.display === 'none');
+    card.style.display = shouldShow ? 'block' : 'none';
+
+    if (btnToggle) {
+      btnToggle.setAttribute('aria-expanded', shouldShow ? 'true' : 'false');
+    }
+
+    if (shouldShow) {
+      var dateInp = document.getElementById('sjTanggalJalan');
+      if (dateInp && !dateInp.value) {
+        var now = new Date();
+        var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+        dateInp.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+      }
+      var drvSel = document.getElementById('sjDriverSelect');
+      if (drvSel && typeof drvSel.focus === 'function') {
+        drvSel.focus();
+      }
+      if (typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }
+
+  function openSuratJalanAdminModal() {
+    openDesktopInlineAdminPanel('suratJalanAdminModal', 'sidebarMenuSuratJalan');
+    toggleAdminSuratJalanForm(false);
+    var dateInp = document.getElementById('sjTanggalJalan');
+    if (dateInp && !dateInp.value) {
+      var now = new Date();
+      var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+      dateInp.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    }
+    loadAdminSuratJalanWorkspace();
+  }
+
+  function onChangeSjJenisTugas() {
+    var jenis = document.getElementById('sjJenisTugas').value;
+    var parentGrp = document.getElementById('sjParentTripGroup');
+    var infoBanner = document.getElementById('sjContinuationInfoBanner');
+
+    if (jenis === 'LANJUTAN') {
+      if (parentGrp) parentGrp.style.display = 'block';
+      populateActiveParentSuratJalanOptions();
+    } else {
+      if (parentGrp) parentGrp.style.display = 'none';
+      if (infoBanner) infoBanner.style.display = 'none';
+      var parentSel = document.getElementById('sjParentSelect');
+      if (parentSel) parentSel.value = '';
+    }
+  }
+
+  function populateActiveParentSuratJalanOptions() {
+    var parentSel = document.getElementById('sjParentSelect');
+    if (!parentSel) return;
+
+    var selectedDriverId = document.getElementById('sjDriverSelect').value;
+    var list = _cachedAdminSuratJalanList || [];
+
+    var candidates = list.filter(function(sj) {
+      if (selectedDriverId && sj.idDriver !== selectedDriverId) return false;
+      return true;
+    });
+
+    if (candidates.length === 0) {
+      parentSel.innerHTML = '<option value="">-- Tidak ada Surat Jalan sebelumnya untuk Driver ini --</option>';
+      return;
+    }
+
+    var opts = '<option value="">-- Pilih Surat Jalan yang Disambung --</option>';
+    for (var i = 0; i < candidates.length; i++) {
+      var item = candidates[i];
+      var ruteTag = item.ruteKe ? (' [Rute ' + item.ruteKe + ']') : '';
+      opts += '<option value="' + item.idSuratJalan + '">' + item.idSuratJalan + ruteTag + ' • ' + item.namaDriver + ' (' + item.asalBerangkat + ' ➔ ' + item.tujuanPengiriman + ')</option>';
+    }
+    parentSel.innerHTML = opts;
+  }
+
+  function onSelectParentSuratJalan() {
+    var parentId = document.getElementById('sjParentSelect').value;
+    var infoBanner = document.getElementById('sjContinuationInfoBanner');
+    if (!parentId) {
+      if (infoBanner) infoBanner.style.display = 'none';
+      return;
+    }
+
+    var parentSj = null;
+    for (var i = 0; i < _cachedAdminSuratJalanList.length; i++) {
+      if (_cachedAdminSuratJalanList[i].idSuratJalan === parentId) {
+        parentSj = _cachedAdminSuratJalanList[i];
+        break;
+      }
+    }
+    if (!parentSj) return;
+
+    var drvSel = document.getElementById('sjDriverSelect');
+    if (drvSel && parentSj.idDriver) {
+      drvSel.value = parentSj.idDriver;
+    }
+
+    var asalInp = document.getElementById('sjAsalBerangkat');
+    if (asalInp && parentSj.tujuanPengiriman) {
+      asalInp.value = parentSj.tujuanPengiriman;
+    }
+
+    var nopolInp = document.getElementById('sjNoPolisi');
+    if (nopolInp && parentSj.noPolisi && parentSj.noPolisi !== '-') {
+      nopolInp.value = parentSj.noPolisi;
+    }
+
+    var nextRute = (parseInt(parentSj.ruteKe, 10) || 1) + 1;
+    if (infoBanner) {
+      infoBanner.style.display = 'block';
+      infoBanner.innerText = 'Tugas Lanjutan (Rute ke-' + nextRute + '): Menyambung perjalanan ' + parentSj.namaDriver + ' dari titik tiba "' + parentSj.tujuanPengiriman + '" (' + parentSj.idSuratJalan + ').';
+    }
+  }
+
+  function loadAdminSuratJalanWorkspace() {
+    var cont = document.getElementById('adminSuratJalanListContainer');
+    if (cont) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat data Surat Jalan & status perjalanan Driver...</p>';
+    }
+
+    callServer('getSuratJalanList', {
+      userId: AppState.user ? AppState.user.id : '',
+      role: 'Super Admin'
+    }, function(res) {
+      if (!res || !res.success) {
+        if (cont) cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--danger);padding:20px;">Gagal memuat Surat Jalan.</p>';
+        return;
+      }
+
+      _cachedAdminSuratJalanList = res.data || [];
+
+      var drvSel = document.getElementById('sjDriverSelect');
+      if (drvSel) {
+        var curDrv = drvSel.value;
+        var drivers = res.drivers || [];
+        if (drivers.length === 0) {
+          drvSel.innerHTML = '<option value="">-- Belum ada akun Driver aktif --</option>';
+        } else {
+          var dOpts = '<option value="">-- Pilih Driver Aktif --</option>';
+          for (var d = 0; d < drivers.length; d++) {
+            dOpts += '<option value="' + drivers[d].idUser + '">' + drivers[d].nama + ' (' + drivers[d].penempatanKlien + ')</option>';
+          }
+          drvSel.innerHTML = dOpts;
+          if (curDrv) drvSel.value = curDrv;
+        }
+      }
+
+      var dl = document.getElementById('sjLocationsDatalist');
+      if (dl) {
+        var locs = res.locations || [];
+        var lHtml = '<option value="Internal PT. Petir">';
+        for (var l = 0; l < locs.length; l++) {
+          lHtml += '<option value="' + locs[l] + '">';
+        }
+        dl.innerHTML = lHtml;
+      }
+
+      if (document.getElementById('sjJenisTugas').value === 'LANJUTAN') {
+        populateActiveParentSuratJalanOptions();
+      }
+
+      renderAdminSuratJalanList();
+    });
+  }
+
+  function handleCreateSuratJalanDriver() {
+    var btn = document.getElementById('btnCreateSuratJalan');
+    var idDriver = document.getElementById('sjDriverSelect').value;
+    var jenisTugas = document.getElementById('sjJenisTugas').value;
+    var parentSjId = (jenisTugas === 'LANJUTAN') ? document.getElementById('sjParentSelect').value : '';
+
+    if (!idDriver) {
+      showToast('Pilih Driver pelaksana terlebih dahulu!', 'error');
+      return;
+    }
+    if (jenisTugas === 'LANJUTAN' && !parentSjId) {
+      showToast('Pilih Surat Jalan sebelumnya yang ingin disambung sebagai Tugas Lanjutan!', 'error');
+      return;
+    }
+
+    var nextRute = 1;
+    if (parentSjId) {
+      for (var p = 0; p < _cachedAdminSuratJalanList.length; p++) {
+        if (_cachedAdminSuratJalanList[p].idSuratJalan === parentSjId) {
+          nextRute = (parseInt(_cachedAdminSuratJalanList[p].ruteKe, 10) || 1) + 1;
+          break;
+        }
+      }
+    }
+
+    var formattedNopol = formatIndonesianLicensePlate(document.getElementById('sjNoPolisi').value.trim());
+    document.getElementById('sjNoPolisi').value = formattedNopol;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menerbitkan Surat Jalan...</span>';
+
+    var payload = {
+      idDriver: idDriver,
+      asalBerangkat: document.getElementById('sjAsalBerangkat').value.trim(),
+      tujuanPengiriman: document.getElementById('sjTujuanPengiriman').value.trim(),
+      tanggalJalan: document.getElementById('sjTanggalJalan').value,
+      noPolisi: formattedNopol,
+      muatanInstruksi: document.getElementById('sjMuatanInstruksi').value.trim(),
+      dibuatOleh: AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : 'Admin',
+      isTugasLanjutan: (jenisTugas === 'LANJUTAN'),
+      idSuratJalanInduk: parentSjId,
+      ruteKe: nextRute
+    };
+
+    callServer('createSuratJalanDriver', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🚚 Terbitkan & Kirim Surat Jalan ke Driver</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('adminSuratJalanForm').reset();
+        document.getElementById('sjJenisTugas').value = 'BARU';
+        onChangeSjJenisTugas();
+        var now = new Date();
+        var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+        document.getElementById('sjTanggalJalan').value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+        toggleAdminSuratJalanForm(false);
+        loadAdminSuratJalanWorkspace();
+      } else {
+        showToast(res ? res.message : 'Gagal menerbitkan Surat Jalan', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>🚚 Terbitkan & Kirim Surat Jalan ke Driver</span>';
+    });
+  }
+
+  function renderAdminSuratJalanList() {
+    var cont = document.getElementById('adminSuratJalanListContainer');
+    if (!cont) return;
+
+    var qEl = document.getElementById('adminSjSearchInput');
+    var stEl = document.getElementById('adminSjStatusFilter');
+    var q = qEl ? qEl.value.toLowerCase().trim() : '';
+    var stFilter = stEl ? stEl.value : 'All';
+
+    var filtered = _cachedAdminSuratJalanList.filter(function(sj) {
+      if (stFilter !== 'All') {
+        var curSt = sj.statusTerkini || '';
+        if (stFilter === 'Kendala') {
+          if (curSt.indexOf('Kendala') === -1 && curSt.indexOf('Macet') === -1) return false;
+        } else if (stFilter === 'Dalam Perjalanan') {
+          if (curSt.indexOf('Dalam Perjalanan') === -1 && curSt.indexOf('Tiba di Titik') === -1) return false;
+        } else if (curSt.indexOf(stFilter) === -1) {
+          return false;
+        }
+      }
+      if (q) {
+        var match = (sj.idSuratJalan && sj.idSuratJalan.toLowerCase().indexOf(q) !== -1) ||
+                    (sj.namaDriver && sj.namaDriver.toLowerCase().indexOf(q) !== -1) ||
+                    (sj.asalBerangkat && sj.asalBerangkat.toLowerCase().indexOf(q) !== -1) ||
+                    (sj.tujuanPengiriman && sj.tujuanPengiriman.toLowerCase().indexOf(q) !== -1) ||
+                    (sj.noPolisi && sj.noPolisi.toLowerCase().indexOf(q) !== -1) ||
+                    (sj.idSuratJalanInduk && sj.idSuratJalanInduk.toLowerCase().indexOf(q) !== -1);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada data Surat Jalan yang sesuai filter.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < filtered.length; i++) {
+      var sj = filtered[i];
+      var st = sj.statusTerkini || 'Menunggu Respon Driver';
+      var isIssue = (st.indexOf('Kendala') !== -1 || st.indexOf('Macet') !== -1);
+      var isDone = (st.indexOf('Selesai') !== -1);
+      var pillCls = isIssue ? 'pill-rejected' : (isDone ? 'pill-approved' : 'pill-pending');
+      var cardStyle = isIssue ? 'background:#fef2f2;border-color:#fecaca;' : (isDone ? 'background:#f0fdf4;border-color:#bbf7d0;' : 'background:#ffffff;');
+
+      var lanjutanBadge = '';
+      if (sj.isTugasLanjutan && sj.idSuratJalanInduk) {
+        lanjutanBadge = '<div style="display:inline-block;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;border-radius:7px;padding:2px 8px;font-size:10.5px;font-weight:800;margin-top:4px;">Tugas Lanjutan • Rute ke-' + (sj.ruteKe || 2) + ' (Lanjutan dari ' + sj.idSuratJalanInduk + ')</div>';
+      }
+
+      html += '<div class="list-item-card" style="' + cardStyle + '">';
+      html += '  <div class="list-item-header">';
+      html += '    <div><code class="hris-code-id">' + sj.idSuratJalan + '</code> <strong style="margin-left:6px;font-size:13.5px;">' + sj.namaDriver + '</strong></div>';
+      html += '    <span class="pill ' + pillCls + '">' + st + '</span>';
+      html += '  </div>';
+      html +=    lanjutanBadge;
+      html += '  <div style="font-size:12.5px;font-weight:800;color:#0f172a;margin:4px 0;">' + sj.asalBerangkat + ' ➔ ' + sj.tujuanPengiriman + '</div>';
+      html += '  <div style="font-size:11.5px;color:#475569;">Tgl Jalan: <strong>' + sj.tanggalJalan + '</strong> | Nopol: <strong>' + sj.noPolisi + '</strong> | Instruksi: ' + sj.muatanInstruksi + '</div>';
+      html += '  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;margin-top:8px;font-size:11.5px;">';
+      html += '    <div><strong>Respon Terakhir (' + sj.waktuUpdateTerakhir + '):</strong> ' + sj.kendalaTerakhir + '</div>';
+      html += '    <div style="color:#b45309;font-weight:700;margin-top:2px;">Estimasi (ETA): ' + sj.estimasiETA + '</div>';
+      html += '  </div>';
+      html += '  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;">';
+      html += '    <div style="display:flex;gap:10px;font-size:11.5px;">';
+      if (sj.lokasiMapsTerakhir && sj.lokasiMapsTerakhir !== '-') {
+        html += '      <a href="' + sj.lokasiMapsTerakhir + '" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:underline;">Posisi Maps Driver ↗</a>';
+      }
+      if (sj.fotoBuktiTerakhir && sj.fotoBuktiTerakhir !== '-') {
+        html += '      <a href="' + sj.fotoBuktiTerakhir + '" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Foto Bukti ↗</a>';
+      }
+      html += '    </div>';
+      html += '    <div class="hris-tbl-actions">';
+      html += '      <button type="button" class="hris-tbl-btn edit" onclick="toggleAdminSjTimeline(\'' + sj.idSuratJalan + '\')">🕒 Riwayat Update</button>';
+      html += '      <button type="button" class="hris-tbl-btn danger" onclick="deleteAdminSuratJalan(\'' + sj.idSuratJalan + '\')">🗑️ Hapus</button>';
+      html += '    </div>';
+      html += '  </div>';
+      html += '  <div id="adminSjTimelineBox_' + sj.idSuratJalan + '" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1;"></div>';
+      html += '</div>';
+    }
+
+    cont.innerHTML = html;
+  }
+
+  function toggleAdminSjTimeline(idSuratJalan) {
+    var box = document.getElementById('adminSjTimelineBox_' + idSuratJalan);
+    if (!box) return;
+    if (box.style.display === 'block') {
+      box.style.display = 'none';
+      return;
+    }
+
+    box.style.display = 'block';
+    box.innerHTML = '<p style="font-size:11.5px;color:var(--text-muted);">Memuat riwayat status perjalanan...</p>';
+
+    callServer('getDriverTripWorkspaceData', {
+      userId: AppState.user ? AppState.user.id : '',
+      role: 'Super Admin',
+      filterRefId: idSuratJalan
+    }, function(res) {
+      var logs = (res && res.logs) ? res.logs : [];
+      if (logs.length === 0) {
+        box.innerHTML = '<p style="font-size:11.5px;color:var(--text-muted);">Driver belum mengirim log update untuk Surat Jalan ini.</p>';
+        return;
+      }
+
+      var h = '<div style="font-size:11.5px;font-weight:800;color:#0f172a;margin-bottom:6px;">Timeline Update dari Driver:</div>';
+      for (var i = 0; i < logs.length; i++) {
+        var lg = logs[i];
+        h += '<div style="font-size:11.5px;padding:6px 8px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:5px;">';
+        h += '  <strong>' + lg.waktuUpdate + '</strong> — <span style="font-weight:700;">' + lg.statusPerjalanan + '</span><br>';
+        h += '  <span>' + lg.kendalaDetail + ' (' + lg.lokasiWilayah + ')</span>';
+        if (lg.lokasiMaps && lg.lokasiMaps !== '-') {
+          h += ' • <a href="' + lg.lokasiMaps + '" target="_blank" style="color:#2563eb;font-weight:700;">Maps ↗</a>';
+        }
+        if (lg.fotoBukti && lg.fotoBukti !== '-') {
+          h += ' • <a href="' + lg.fotoBukti + '" target="_blank" style="color:#059669;font-weight:700;">Foto ↗</a>';
+        }
+        h += '</div>';
+      }
+      box.innerHTML = h;
+    });
+  }
+
+  function deleteAdminSuratJalan(idSuratJalan) {
+    callServer('deleteSuratJalanDriver', idSuratJalan, function(res) {
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        loadAdminSuratJalanWorkspace();
+      } else {
+        showToast(res ? res.message : 'Gagal menghapus Surat Jalan', 'error');
+      }
+    });
   }
 </script>
