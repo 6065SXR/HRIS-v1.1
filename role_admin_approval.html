@@ -1,0 +1,2454 @@
+<!-- ==========================================================================
+     MODUL KHUSUS ADMIN & MANAJEMEN (4/4 - APPROVAL BERJENJANG, AUDIT & ESKALASI)
+     File: role_admin_approval.html
+     ========================================================================== -->
+
+<!-- MODAL 3: PUSAT PERSETUJUAN KLAIM BIAYA SPJ, SPJ DINAS & SURAT LEMBUR (SPL) -->
+<div class="modal-overlay" id="adminClaimsModal">
+  <div class="modal-sheet" style="max-width: 820px;">
+    <div class="modal-header">
+      <div>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Pusat Persetujuan Operasional</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Verifikasi Tahap 1 (Officer), Pengesahan Akhir (Executive / Admin) & Rekonsiliasi Bulanan</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <button type="button" class="btn-back-home-hris desktop-inline-back-btn" onclick="closeModal('adminClaimsModal')">
+          <span>← Kembali ke Beranda</span>
+        </button>
+        <button class="close-modal-btn" onclick="closeModal('adminClaimsModal')">✕</button>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <button type="button" class="tab-item active" id="tabBtnAdminClaimSPJ" onclick="switchAdminClaimsTab('klaim')">Klaim BBM & Tol</button>
+      <button type="button" class="tab-item" id="tabBtnAdminClaimSPJApproval" onclick="switchAdminClaimsTab('spj')">SPJ Dinas</button>
+      <button type="button" class="tab-item" id="tabBtnAdminClaimSPL" onclick="switchAdminClaimsTab('spl')">Surat Lembur (SPL)</button>
+    </div>
+
+    <!-- TOOLBAR FILTER PERIODE BULAN, TAHUN, STATUS & EXPORT EXCEL/PDF -->
+    <div class="hris-toolbar" style="margin-bottom: 12px;">
+      <div class="hris-toolbar-filters">
+        <select id="claimsFilterMonth" class="form-control hris-filter-select" onchange="onAdminClaimsFilterChanged()">
+          <option value="ALL">Semua Bulan</option>
+          <option value="01">Januari</option>
+          <option value="02">Februari</option>
+          <option value="03">Maret</option>
+          <option value="04">April</option>
+          <option value="05">Mei</option>
+          <option value="06">Juni</option>
+          <option value="07">Juli</option>
+          <option value="08">Agustus</option>
+          <option value="09">September</option>
+          <option value="10">Oktober</option>
+          <option value="11">November</option>
+          <option value="12">Desember</option>
+        </select>
+        <select id="claimsFilterYear" class="form-control hris-filter-select" onchange="onAdminClaimsFilterChanged()">
+          <option value="ALL">Semua Tahun</option>
+          <option value="2025">2025</option>
+          <option value="2026">2026</option>
+          <option value="2027">2027</option>
+        </select>
+        <select id="claimsFilterStatus" class="form-control hris-filter-select" onchange="onAdminClaimsFilterChanged()">
+          <option value="All">Semua Status</option>
+          <option value="Pending">Menunggu Verifikasi (Pending)</option>
+          <option value="Verified Line 1">Terverifikasi Tahap 1</option>
+          <option value="Approved">Disetujui Final (Approved)</option>
+          <option value="Rejected">Ditolak (Rejected)</option>
+        </select>
+      </div>
+      <div class="hris-toolbar-actions">
+        <div class="export-btn-group">
+          <button type="button" class="btn-export-excel" onclick="exportAdminClaimsReconciliationExcel()" title="Unduh Rekonsiliasi Bulanan ke Excel">
+            <span>📥 Excel</span>
+          </button>
+          <button type="button" class="btn-export-pdf" onclick="exportAdminClaimsReconciliationPDF()" title="Cetak Laporan Rekonsiliasi PDF">
+            <span>🖨️ PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RINGKASAN REKONSILIASI BIAYA / OPERASIONAL PERIODE TERPILIH -->
+    <div id="adminClaimsReconciliationSummary" style="margin-bottom: 12px;"></div>
+
+    <div id="tabAdminClaimsSPJ">
+      <div id="adminClaimsSPJContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean klaim SPJ...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminClaimsSPJApproval" style="display: none;">
+      <div id="adminClaimsSPJApprovalContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean SPJ Dinas...</p>
+      </div>
+    </div>
+
+    <div id="tabAdminClaimsSPL" style="display: none;">
+      <div id="adminClaimsSPLContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat antrean SPL...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  /* ==========================================================================
+     LOGIKA TAB APPROVAL OPERASIONAL, JEJAK AUDIT 2-TAHAP & REKONSILIASI BULANAN
+     ========================================================================== */
+
+  /* --------------------------------------------------------------------------
+     1. HELPER STATUS, JEJAK AUDIT 2-TAHAP & AUTO-ESKALASI APPROVAL
+     -------------------------------------------------------------------------- */
+  function getFinancialApprovalPillHtml(status) {
+    var st = (status || 'Pending').toString().trim();
+    if (st === 'Approved') {
+      return '<span class="pill pill-approved">Approved Final</span>';
+    }
+    if (st === 'Rejected') {
+      return '<span class="pill pill-rejected">Rejected</span>';
+    }
+    if (st === 'Verified Line 1') {
+      return '<span class="pill pill-pending" style="background:#dbeafe;color:#1d4ed8;">Terverifikasi Tahap 1</span>';
+    }
+    return '<span class="pill pill-pending">Pending</span>';
+  }
+
+  function buildAutoEscalationBadgeHtml(item) {
+    if (!item || !item.isAutoEscalated) return '';
+    var note = item.escalationNote || 'Auto-Eskalasi: Atasan lapangan sedang cuti/izin hari ini';
+    return '<div style="background:#fef3c7;border:1px solid #fde68a;color:#92400e;border-radius:7px;padding:3px 8px;font-size:10.5px;font-weight:700;margin:4px 0;">' + note + '</div>';
+  }
+
+  function buildAuditTrailNoteHtml(auditTrail) {
+    var txt = (auditTrail || '').toString().trim();
+    if (!txt || txt === '-') return '';
+    return '<div style="background:#f0f9ff;border:1px solid #bae6fd;color:#0369a1;border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:600;margin-top:5px;">' + txt + '</div>';
+  }
+
+  function buildClaimKeteranganDetailHtml(keteranganText) {
+    var raw = (keteranganText || '-').toString().trim();
+    if (raw.indexOf('Rincian ') === 0 && raw.indexOf('Gerbang Tol:') !== -1) {
+      var colonIdx = raw.indexOf(':');
+      var headerPart = raw.substring(0, colonIdx + 1);
+      var restPart = raw.substring(colonIdx + 1).trim();
+      var segments = restPart.split(' | ');
+      var listHtml = '<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 9px;margin-top:5px;font-size:11.5px;color:#1e293b;">';
+      listHtml += '<div style="font-weight:800;color:#0369a1;margin-bottom:3px;">' + headerPart + '</div>';
+      listHtml += '<ul style="margin:0 0 0 16px;padding:0;line-height:1.45;">';
+      for (var i = 0; i < segments.length; i++) {
+        listHtml += '<li>' + segments[i] + '</li>';
+      }
+      listHtml += '</ul></div>';
+      return listHtml;
+    }
+    return '<div style="font-size: 11px; color: var(--text-muted);">Ket: ' + raw + '</div>';
+  }
+
+  function getFinancialApprovalButtonsHtml(status, approveOnclickTemplate, rejectOnclickCode, isTableMode) {
+    var st = (status || 'Pending').toString().trim();
+    if (st === 'Approved' || st === 'Rejected') {
+      return isTableMode ? '<span style="font-size:11px;color:var(--text-muted);">Selesai</span>' : '';
+    }
+
+    var role = AppState.user ? AppState.user.role : '';
+    var canFinalApprove = isSystemMasterRole(role) || isExecutiveManagerRole(role);
+
+    if (!canFinalApprove && st === 'Verified Line 1') {
+      return isTableMode
+        ? '<span style="font-size:10.5px;color:#1d4ed8;font-weight:700;">Menunggu Executive</span>'
+        : '<div style="font-size:11px;color:#1d4ed8;font-weight:700;margin-top:6px;">Menunggu pengesahan akhir dari Executive Management.</div>';
+    }
+
+    var nextStatus = canFinalApprove ? 'Approved' : 'Verified Line 1';
+    var approveBtnLabel = canFinalApprove
+      ? (isTableMode ? '✓ Approve Final' : '✓ Setujui Final (Approved)')
+      : (isTableMode ? '🔍 Verifikasi T1' : '🔍 Verifikasi Tahap 1');
+    var approveCode = approveOnclickTemplate.replace('__NEXT_STATUS__', nextStatus);
+
+    if (isTableMode) {
+      return '<div class="hris-tbl-actions" style="justify-content:center;">' +
+             '  <button type="button" class="hris-tbl-btn success" onclick="' + approveCode + '">' + approveBtnLabel + '</button>' +
+             '  <button type="button" class="hris-tbl-btn danger" onclick="' + rejectOnclickCode + '">✕ Tolak</button>' +
+             '</div>';
+    }
+
+    return '<div style="display:flex;gap:8px;margin-top:8px;">' +
+           '  <button type="button" class="btn-submit" style="padding:7px;font-size:12px;" onclick="' + approveCode + '">' + approveBtnLabel + '</button>' +
+           '  <button type="button" class="btn-submit" style="padding:7px;font-size:12px;background:#ef4444;" onclick="' + rejectOnclickCode + '">✕ Tolak</button>' +
+           '</div>';
+  }
+
+  /* --------------------------------------------------------------------------
+     2. PUSAT PERSETUJUAN KLAIM SPJ, SPJ DINAS & SURAT LEMBUR (SPL) + REKONSILIASI
+     -------------------------------------------------------------------------- */
+  var _activeAdminClaimsSubTab = 'klaim';
+  var _cachedClaimsModalKlaimList = [];
+  var _cachedClaimsModalSPJList = [];
+  var _cachedClaimsModalLemburList = [];
+  var _currentFilteredClaimsExportList = [];
+
+  function extractMonthYearForClaimRecord(dateStr, primaryId, secondaryId) {
+    var tryParseDate = function(raw) {
+      if (!raw) return null;
+      var clean = raw.toString().trim().split(' ')[0];
+      if (clean.indexOf('/') !== -1) {
+        var p = clean.split('/');
+        if (p.length === 3 && p[2].length === 4) {
+          return { month: ('0' + p[1]).slice(-2), year: p[2].trim() };
+        }
+      }
+      if (clean.indexOf('-') !== -1) {
+        var p2 = clean.split('-');
+        if (p2.length === 3 && p2[0].length === 4) {
+          return { month: ('0' + p2[1]).slice(-2), year: p2[0].trim() };
+        }
+      }
+      return null;
+    };
+
+    var byDate = tryParseDate(dateStr);
+    if (byDate) return byDate;
+
+    var idsToCheck = [primaryId, secondaryId];
+    for (var i = 0; i < idsToCheck.length; i++) {
+      var idVal = (idsToCheck[i] || '').toString().trim();
+      var m = idVal.match(/-(20\d{2})(0[1-9]|1[0-2])\d{2}-/);
+      if (m && m[1] && m[2]) {
+        return { year: m[1], month: m[2] };
+      }
+    }
+    return null;
+  }
+
+  function getSelectedClaimsPeriodInfo() {
+    var mSel = document.getElementById('claimsFilterMonth');
+    var ySel = document.getElementById('claimsFilterYear');
+    var sSel = document.getElementById('claimsFilterStatus');
+
+    var mVal = mSel ? mSel.value : 'ALL';
+    var yVal = ySel ? ySel.value : 'ALL';
+    var sVal = sSel ? sSel.value : 'All';
+
+    var mLabel = (mSel && mVal !== 'ALL') ? mSel.options[mSel.selectedIndex].text : 'Semua Bulan';
+    var periodeText = (mVal === 'ALL' && yVal === 'ALL')
+      ? 'Semua Periode'
+      : (mVal === 'ALL' ? ('Tahun ' + yVal) : (yVal === 'ALL' ? mLabel : (mLabel + ' ' + yVal)));
+
+    return {
+      month: mVal,
+      year: yVal,
+      status: sVal,
+      periodeText: periodeText
+    };
+  }
+
+  function matchesClaimsPeriodFilter(myObj, periodInfo) {
+    if (!periodInfo) return true;
+    if (periodInfo.month === 'ALL' && periodInfo.year === 'ALL') return true;
+    if (!myObj) return false;
+    if (periodInfo.month !== 'ALL' && myObj.month !== periodInfo.month) return false;
+    if (periodInfo.year !== 'ALL' && myObj.year !== periodInfo.year) return false;
+    return true;
+  }
+
+  function openAdminClaimsModal() {
+    openDesktopInlineAdminPanel('adminClaimsModal', 'sidebarMenuApprovalClaims');
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var mSel = document.getElementById('claimsFilterMonth');
+    var ySel = document.getElementById('claimsFilterYear');
+    var sSel = document.getElementById('claimsFilterStatus');
+
+    if (mSel) mSel.value = pad(now.getMonth() + 1);
+    if (ySel) ySel.value = now.getFullYear().toString();
+    if (sSel) sSel.value = 'All';
+
+    switchAdminClaimsTab('klaim');
+  }
+
+  function switchAdminClaimsTab(tab) {
+    _activeAdminClaimsSubTab = tab;
+    var tabKlaim = document.getElementById('tabAdminClaimsSPJ');
+    var tabSPJ = document.getElementById('tabAdminClaimsSPJApproval');
+    var tabSPL = document.getElementById('tabAdminClaimsSPL');
+    var btnKlaim = document.getElementById('tabBtnAdminClaimSPJ');
+    var btnSPJ = document.getElementById('tabBtnAdminClaimSPJApproval');
+    var btnSPL = document.getElementById('tabBtnAdminClaimSPL');
+
+    if (tabKlaim) tabKlaim.style.display = (tab === 'klaim') ? 'block' : 'none';
+    if (tabSPJ) tabSPJ.style.display = (tab === 'spj') ? 'block' : 'none';
+    if (tabSPL) tabSPL.style.display = (tab === 'spl') ? 'block' : 'none';
+
+    if (btnKlaim) btnKlaim.classList.toggle('active', tab === 'klaim');
+    if (btnSPJ) btnSPJ.classList.toggle('active', tab === 'spj');
+    if (btnSPL) btnSPL.classList.toggle('active', tab === 'spl');
+
+    if (tab === 'klaim') loadAdminClaimsList();
+    else if (tab === 'spj') loadAdminClaimsSPJApprovalList();
+    else loadAdminLemburList();
+  }
+
+  function onAdminClaimsFilterChanged() {
+    if (_activeAdminClaimsSubTab === 'klaim') {
+      renderAdminClaimsKlaimFiltered();
+    } else if (_activeAdminClaimsSubTab === 'spj') {
+      renderAdminClaimsSPJFiltered();
+    } else {
+      renderAdminClaimsLemburFiltered();
+    }
+  }
+
+  function loadAdminClaimsSPJApprovalList() {
+    var cont = document.getElementById('adminClaimsSPJApprovalContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (!cont) return;
+    if (sumCont) sumCont.innerHTML = '';
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPJ Dinas...</p>';
+
+    callServer('getSPJList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      _cachedClaimsModalSPJList = (res && res.data) ? res.data : [];
+      renderAdminClaimsSPJFiltered();
+    });
+  }
+
+  function renderAdminClaimsSPJFiltered() {
+    var cont = document.getElementById('adminClaimsSPJApprovalContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (!cont) return;
+
+    var period = getSelectedClaimsPeriodInfo();
+    var periodItems = (_cachedClaimsModalSPJList || []).filter(function(s) {
+      var my = extractMonthYearForClaimRecord(s.tanggalJalan, s.idSPJ, '');
+      return matchesClaimsPeriodFilter(my, period);
+    });
+
+    var approvedCount = 0;
+    var approvedKm = 0;
+    var processCount = 0;
+    var processKm = 0;
+    var totalActiveCount = 0;
+    var totalActiveKm = 0;
+
+    for (var k = 0; k < periodItems.length; k++) {
+      var sp = periodItems[k];
+      var kmVal = parseFloat(sp.jarakKM) || 0;
+      if (sp.statusApproval === 'Approved') {
+        approvedCount++;
+        approvedKm += kmVal;
+        totalActiveCount++;
+        totalActiveKm += kmVal;
+      } else if (sp.statusApproval === 'Pending' || sp.statusApproval === 'Verified Line 1') {
+        processCount++;
+        processKm += kmVal;
+        totalActiveCount++;
+        totalActiveKm += kmVal;
+      }
+    }
+
+    if (sumCont) {
+      sumCont.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">' +
+        '  <div class="eslip-metric-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
+        '    <div class="eslip-metric-label" style="color:#065f46;">SPJ Disetujui Final (' + period.periodeText + ')</div>' +
+        '    <div class="eslip-metric-val" style="color:#059669;">' + approvedCount + ' Perjalanan</div>' +
+        '    <div class="eslip-metric-sub">Total Jarak: ' + approvedKm.toLocaleString('id-ID') + ' KM</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box" style="background:#fffbeb;border-color:#fde68a;">' +
+        '    <div class="eslip-metric-label" style="color:#92400e;">Dalam Proses Verifikasi</div>' +
+        '    <div class="eslip-metric-val" style="color:#b45309;">' + processCount + ' Perjalanan</div>' +
+        '    <div class="eslip-metric-sub">Total Jarak: ' + processKm.toLocaleString('id-ID') + ' KM</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box">' +
+        '    <div class="eslip-metric-label">Total SPJ Aktif Periode Ini</div>' +
+        '    <div class="eslip-metric-val">' + totalActiveCount + ' Perjalanan</div>' +
+        '    <div class="eslip-metric-sub">Akumulasi: ' + totalActiveKm.toLocaleString('id-ID') + ' KM</div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var filtered = periodItems.filter(function(s) {
+      if (period.status !== 'All' && s.statusApproval !== period.status) return false;
+      return true;
+    });
+    _currentFilteredClaimsExportList = filtered;
+
+    if (filtered.length === 0) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px; background: #f8fafc; border-radius: 12px;">Tidak ada data SPJ Dinas pada periode <strong>' + period.periodeText + '</strong>.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < filtered.length; i++) {
+      var s = filtered[i];
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>' + s.nama + ' (' + s.jarakKM + ' KM)</strong>';
+      html +=      getFinancialApprovalPillHtml(s.statusApproval);
+      html += '  </div>';
+      html +=    buildAutoEscalationBadgeHtml(s);
+      html += '  <div style="font-size: 11px; color: var(--text-muted);">ID: ' + s.idSPJ + ' | Tgl Jalan: ' + s.tanggalJalan + '</div>';
+      html += '  <div style="font-size: 12px; font-weight: 700; color: #0d6b88; margin: 2px 0;">Rute: ' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</div>';
+      html += '  <div style="font-size: 12px; margin: 2px 0;">Keperluan: ' + s.keperluan + '</div>';
+      html +=    buildAuditTrailNoteHtml(s.auditTrail);
+      html +=    getFinancialApprovalButtonsHtml(
+        s.statusApproval,
+        "approveSPJFromClaimsModal('" + s.idSPJ + "', '__NEXT_STATUS__')",
+        "approveSPJFromClaimsModal('" + s.idSPJ + "', 'Rejected')",
+        false
+      );
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+  }
+
+  function approveSPJFromClaimsModal(idSPJ, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      var actorInfo = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : '';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminClaimsSPJApprovalList();
+            loadDashboardData();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses SPJ Dinas', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateSPJStatus(idSPJ, status, actorInfo);
+    }
+  }
+
+  function loadAdminClaimsList() {
+    var cont = document.getElementById('adminClaimsSPJContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (sumCont) sumCont.innerHTML = '';
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat klaim SPJ...</p>';
+
+    callServer('getKlaimSPJList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      _cachedClaimsModalKlaimList = (res && res.data) ? res.data : [];
+      renderAdminClaimsKlaimFiltered();
+    });
+  }
+
+  function renderAdminClaimsKlaimFiltered() {
+    var cont = document.getElementById('adminClaimsSPJContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (!cont) return;
+
+    var period = getSelectedClaimsPeriodInfo();
+    var periodItems = (_cachedClaimsModalKlaimList || []).filter(function(it) {
+      var my = extractMonthYearForClaimRecord('', it.idKlaim, it.idSPJ);
+      return matchesClaimsPeriodFilter(my, period);
+    });
+
+    var approvedNom = 0;
+    var approvedCnt = 0;
+    var processNom = 0;
+    var processCnt = 0;
+    var totalActiveNom = 0;
+    var totalActiveCnt = 0;
+
+    for (var k = 0; k < periodItems.length; k++) {
+      var item = periodItems[k];
+      var nom = parseFloat((item.nominal || '0').toString().replace(/[^0-9.-]/g, '')) || 0;
+      if (item.statusApproval === 'Approved') {
+        approvedNom += Math.round(nom);
+        approvedCnt++;
+        totalActiveNom += Math.round(nom);
+        totalActiveCnt++;
+      } else if (item.statusApproval === 'Pending' || item.statusApproval === 'Verified Line 1') {
+        processNom += Math.round(nom);
+        processCnt++;
+        totalActiveNom += Math.round(nom);
+        totalActiveCnt++;
+      }
+    }
+
+    if (sumCont) {
+      sumCont.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">' +
+        '  <div class="eslip-metric-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
+        '    <div class="eslip-metric-label" style="color:#065f46;">Biaya Klaim Disetujui Final (' + period.periodeText + ')</div>' +
+        '    <div class="eslip-metric-val" style="color:#059669;font-size:17px;">Rp ' + approvedNom.toLocaleString('id-ID') + '</div>' +
+        '    <div class="eslip-metric-sub">' + approvedCnt + ' Item Approved Final</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box" style="background:#fffbeb;border-color:#fde68a;">' +
+        '    <div class="eslip-metric-label" style="color:#92400e;">Dalam Proses Verifikasi</div>' +
+        '    <div class="eslip-metric-val" style="color:#b45309;font-size:17px;">Rp ' + processNom.toLocaleString('id-ID') + '</div>' +
+        '    <div class="eslip-metric-sub">' + processCnt + ' Item Pending / Tahap 1</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box">' +
+        '    <div class="eslip-metric-label">Total Pengajuan Klaim Periode Ini</div>' +
+        '    <div class="eslip-metric-val" style="font-size:17px;">Rp ' + totalActiveNom.toLocaleString('id-ID') + '</div>' +
+        '    <div class="eslip-metric-sub">' + totalActiveCnt + ' Item Aktif (Non-Rejected)</div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var filtered = periodItems.filter(function(it) {
+      if (period.status !== 'All' && it.statusApproval !== period.status) return false;
+      return true;
+    });
+    _currentFilteredClaimsExportList = filtered;
+
+    if (filtered.length === 0) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px; background: #f8fafc; border-radius: 12px;">Tidak ada data klaim BBM & Tol pada periode <strong>' + period.periodeText + '</strong>.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < filtered.length; i++) {
+      var it = filtered[i];
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>' + it.nama + ' - ' + it.kategori + '</strong>';
+      html +=      getFinancialApprovalPillHtml(it.statusApproval);
+      html += '  </div>';
+      html +=    buildAutoEscalationBadgeHtml(it);
+      html += '  <div style="font-size: 12px; font-weight: 700; color: #0d9488;">Item: Rp ' + Number(it.nominal).toLocaleString('id-ID') + ' | Total SPJ (' + it.idSPJ + '): Rp ' + Number(it.totalNominalSPJ || it.nominal).toLocaleString('id-ID') + '</div>';
+      html += '  <div style="font-size: 11px; color: var(--text-muted);">ID Klaim: ' + it.idKlaim + '</div>';
+      html +=    buildClaimKeteranganDetailHtml(it.keterangan);
+      if (it.fotoStruk && it.fotoStruk !== '-') {
+        html += '  <div style="margin: 4px 0;"><a href="' + it.fotoStruk + '" target="_blank" style="font-size: 11px; color: var(--primary-teal); text-decoration: underline;">Lihat Bukti Struk</a></div>';
+      }
+      html +=    buildAuditTrailNoteHtml(it.auditTrail);
+      html +=    getFinancialApprovalButtonsHtml(
+        it.statusApproval,
+        "approveKlaimItem('" + it.idKlaim + "', '__NEXT_STATUS__')",
+        "approveKlaimItem('" + it.idKlaim + "', 'Rejected')",
+        false
+      );
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+  }
+
+  function approveKlaimItem(idKlaim, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      var actorInfo = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : '';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminClaimsList();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses klaim', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateKlaimSPJStatus(idKlaim, status, actorInfo);
+    }
+  }
+
+  function loadAdminLemburList() {
+    var cont = document.getElementById('adminClaimsSPLContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (sumCont) sumCont.innerHTML = '';
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPL...</p>';
+
+    callServer('getLemburList', { userId: AppState.user.id, role: AppState.user.role }, function(res) {
+      _cachedClaimsModalLemburList = (res && res.data) ? res.data : [];
+      renderAdminClaimsLemburFiltered();
+    });
+  }
+
+  function renderAdminClaimsLemburFiltered() {
+    var cont = document.getElementById('adminClaimsSPLContainer');
+    var sumCont = document.getElementById('adminClaimsReconciliationSummary');
+    if (!cont) return;
+
+    var period = getSelectedClaimsPeriodInfo();
+    var periodItems = (_cachedClaimsModalLemburList || []).filter(function(it) {
+      var my = extractMonthYearForClaimRecord(it.tanggal, it.idLembur, '');
+      return matchesClaimsPeriodFilter(my, period);
+    });
+
+    var approvedHours = 0;
+    var approvedSplCnt = 0;
+    var processHours = 0;
+    var processSplCnt = 0;
+    var totalActiveHours = 0;
+    var totalActiveSplCnt = 0;
+
+    for (var k = 0; k < periodItems.length; k++) {
+      var lm = periodItems[k];
+      var jam = parseFloat(lm.estimasiJam) || 0;
+      if (lm.statusApproval === 'Approved') {
+        approvedHours += jam;
+        approvedSplCnt++;
+        totalActiveHours += jam;
+        totalActiveSplCnt++;
+      } else if (lm.statusApproval === 'Pending' || lm.statusApproval === 'Verified Line 1') {
+        processHours += jam;
+        processSplCnt++;
+        totalActiveHours += jam;
+        totalActiveSplCnt++;
+      }
+    }
+
+    if (sumCont) {
+      sumCont.innerHTML =
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(175px, 1fr));gap:10px;">' +
+        '  <div class="eslip-metric-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
+        '    <div class="eslip-metric-label" style="color:#065f46;">Lembur Disetujui Final (' + period.periodeText + ')</div>' +
+        '    <div class="eslip-metric-val" style="color:#059669;">' + (Math.round(approvedHours * 10) / 10) + ' Jam</div>' +
+        '    <div class="eslip-metric-sub">' + approvedSplCnt + ' Surat Lembur Approved</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box" style="background:#fffbeb;border-color:#fde68a;">' +
+        '    <div class="eslip-metric-label" style="color:#92400e;">Dalam Proses Verifikasi</div>' +
+        '    <div class="eslip-metric-val" style="color:#b45309;">' + (Math.round(processHours * 10) / 10) + ' Jam</div>' +
+        '    <div class="eslip-metric-sub">' + processSplCnt + ' SPL Pending / Tahap 1</div>' +
+        '  </div>' +
+        '  <div class="eslip-metric-box">' +
+        '    <div class="eslip-metric-label">Total Jam Lembur Periode Ini</div>' +
+        '    <div class="eslip-metric-val">' + (Math.round(totalActiveHours * 10) / 10) + ' Jam</div>' +
+        '    <div class="eslip-metric-sub">' + totalActiveSplCnt + ' Surat Lembur Aktif</div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var filtered = periodItems.filter(function(it) {
+      if (period.status !== 'All' && it.statusApproval !== period.status) return false;
+      return true;
+    });
+    _currentFilteredClaimsExportList = filtered;
+
+    if (filtered.length === 0) {
+      cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px; background: #f8fafc; border-radius: 12px;">Tidak ada data Surat Lembur (SPL) pada periode <strong>' + period.periodeText + '</strong>.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < filtered.length; i++) {
+      var it = filtered[i];
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>' + it.nama + ' (' + it.estimasiJam + ' Jam)</strong>';
+      html +=      getFinancialApprovalPillHtml(it.statusApproval);
+      html += '  </div>';
+      html +=    buildAutoEscalationBadgeHtml(it);
+      html += '  <div style="font-size: 12px; color: var(--text-muted);">ID: ' + it.idLembur + ' | Tgl: ' + it.tanggal + ' (' + it.jamMulai + ' - ' + it.jamSelesai + ')</div>';
+      html += '  <div style="font-size: 12px; margin: 4px 0;">Tugas: ' + it.uraianTugas + '</div>';
+      html +=    buildAuditTrailNoteHtml(it.auditTrail);
+      html +=    getFinancialApprovalButtonsHtml(
+        it.statusApproval,
+        "approveLemburItem('" + it.idLembur + "', '__NEXT_STATUS__')",
+        "approveLemburItem('" + it.idLembur + "', 'Rejected')",
+        false
+      );
+      html += '</div>';
+    }
+    cont.innerHTML = html;
+  }
+
+  function approveLemburItem(idLembur, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      var actorInfo = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : '';
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminLemburList();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses SPL', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateLemburStatus(idLembur, status, actorInfo);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     EXPORT EXCEL & CETAK PDF REKONSILIASI BULANAN (KLAIM, SPJ & SPL)
+     -------------------------------------------------------------------------- */
+  function exportAdminClaimsReconciliationExcel() {
+    var rows = _currentFilteredClaimsExportList || [];
+    if (rows.length === 0) {
+      showToast('Tidak ada data pada periode terpilih untuk diekspor ke Excel.', 'error');
+      return;
+    }
+
+    var period = getSelectedClaimsPeriodInfo();
+    var sheetData = [];
+    var fileBase = 'Rekonsiliasi_Operasional_PT_Petir';
+    var sheetTitle = 'Rekonsiliasi';
+
+    if (_activeAdminClaimsSubTab === 'klaim') {
+      fileBase = 'Rekonsiliasi_Klaim_BBM_Tol_PT_Petir';
+      sheetTitle = 'Klaim_BBM_Tol';
+      sheetData.push(['No', 'ID_Klaim', 'Ref_SPJ_SuratJalan', 'ID_Karyawan', 'Nama_Karyawan', 'Kategori', 'Nominal_Rp', 'Keterangan_Rincian_Gerbang_Tol', 'Status_Approval', 'Jejak_Audit_Berjenjang']);
+
+      var sumApproved = 0;
+      var sumAll = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var it = rows[i];
+        var nom = Math.round(parseFloat((it.nominal || '0').toString().replace(/[^0-9.-]/g, '')) || 0);
+        if (it.statusApproval === 'Approved') sumApproved += nom;
+        if (it.statusApproval !== 'Rejected') sumAll += nom;
+        sheetData.push([
+          i + 1, it.idKlaim, it.idSPJ, it.idUser, it.nama,
+          it.kategori, nom, it.keterangan, it.statusApproval, it.auditTrail || '-'
+        ]);
+      }
+      sheetData.push(['', '', '', '', '', 'TOTAL APPROVED FINAL', sumApproved, '', '', '']);
+      sheetData.push(['', '', '', '', '', 'TOTAL AKTIF (NON-REJECTED)', sumAll, '', '', '']);
+    } else if (_activeAdminClaimsSubTab === 'spj') {
+      fileBase = 'Rekonsiliasi_SPJ_Dinas_PT_Petir';
+      sheetTitle = 'SPJ_Dinas';
+      sheetData.push(['No', 'ID_SPJ', 'ID_Karyawan', 'Nama_Karyawan', 'Kota_Asal', 'Kota_Tujuan', 'Jarak_KM', 'Tanggal_Jalan', 'Keperluan', 'Status_Approval', 'Jejak_Audit_Berjenjang']);
+
+      var sumKmApproved = 0;
+      var sumKmAll = 0;
+      for (var j = 0; j < rows.length; j++) {
+        var s = rows[j];
+        var km = parseFloat(s.jarakKM) || 0;
+        if (s.statusApproval === 'Approved') sumKmApproved += km;
+        if (s.statusApproval !== 'Rejected') sumKmAll += km;
+        sheetData.push([
+          j + 1, s.idSPJ, s.idUser, s.nama, s.kotaAsal,
+          s.kotaTujuan, km, s.tanggalJalan, s.keperluan, s.statusApproval, s.auditTrail || '-'
+        ]);
+      }
+      sheetData.push(['', '', '', '', '', 'TOTAL KM APPROVED FINAL', sumKmApproved, '', '', '', '']);
+      sheetData.push(['', '', '', '', '', 'TOTAL KM AKTIF', sumKmAll, '', '', '', '']);
+    } else {
+      fileBase = 'Rekonsiliasi_Lembur_SPL_PT_Petir';
+      sheetTitle = 'Lembur_SPL';
+      sheetData.push(['No', 'ID_SPL', 'ID_Karyawan', 'Nama_Karyawan', 'Tanggal', 'Jam_Mulai', 'Jam_Selesai', 'Estimasi_Jam', 'Uraian_Tugas', 'Status_Approval', 'Jejak_Audit_Berjenjang']);
+
+      var sumJamApproved = 0;
+      var sumJamAll = 0;
+      for (var m = 0; m < rows.length; m++) {
+        var lm = rows[m];
+        var jam = parseFloat(lm.estimasiJam) || 0;
+        if (lm.statusApproval === 'Approved') sumJamApproved += jam;
+        if (lm.statusApproval !== 'Rejected') sumJamAll += jam;
+        sheetData.push([
+          m + 1, lm.idLembur, lm.idUser, lm.nama, lm.tanggal,
+          lm.jamMulai, lm.jamSelesai, jam, lm.uraianTugas, lm.statusApproval, lm.auditTrail || '-'
+        ]);
+      }
+      sheetData.push(['', '', '', '', '', '', 'TOTAL JAM APPROVED FINAL', Math.round(sumJamApproved * 10) / 10, '', '', '']);
+      sheetData.push(['', '', '', '', '', '', 'TOTAL JAM AKTIF', Math.round(sumJamAll * 10) / 10, '', '', '']);
+    }
+
+    var stamp = (period.year === 'ALL' ? 'AllYear' : period.year) + '_' + (period.month === 'ALL' ? 'AllMonth' : period.month);
+    if (typeof XLSX !== 'undefined') {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(sheetData);
+      XLSX.utils.book_append_sheet(wb, ws, sheetTitle);
+      XLSX.writeFile(wb, fileBase + '_' + stamp + '.xlsx');
+      showToast('Laporan rekonsiliasi berhasil diunduh (Excel)!', 'success');
+    } else {
+      var csv = '\uFEFF' + sheetData.map(function(r) {
+        return r.map(function(c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileBase + '_' + stamp + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Laporan rekonsiliasi berhasil diunduh (CSV)!', 'success');
+    }
+  }
+
+  function exportAdminClaimsReconciliationPDF() {
+    var rows = _currentFilteredClaimsExportList || [];
+    if (rows.length === 0) {
+      showToast('Tidak ada data pada periode terpilih untuk dicetak ke PDF.', 'error');
+      return;
+    }
+
+    var period = getSelectedClaimsPeriodInfo();
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+    var printedBy = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : 'Manajemen';
+
+    var reportTitle = 'LAPORAN REKONSILIASI KLAIM BBM & TOL';
+    if (_activeAdminClaimsSubTab === 'spj') reportTitle = 'LAPORAN REKONSILIASI SPJ PERJALANAN DINAS';
+    else if (_activeAdminClaimsSubTab === 'spl') reportTitle = 'LAPORAN REKONSILIASI SURAT PERINTAH LEMBUR (SPL)';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + reportTitle + ' - PT. Petir</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 24px; color: #1e293b; }';
+    html += '.hdr { border-bottom: 2px solid #0d6b88; padding-bottom: 10px; margin-bottom: 14px; }';
+    html += '.hdr h2 { margin: 0 0 4px 0; color: #0d6b88; font-size: 18px; }';
+    html += '.hdr p { margin: 2px 0; font-size: 11.5px; color: #475569; }';
+    html += 'table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; }';
+    html += 'th, td { border: 1px solid #cbd5e1; padding: 7px 9px; text-align: left; vertical-align: top; }';
+    html += 'th { background: #0d6b88; color: #ffffff; font-weight: 700; }';
+    html += 'tr:nth-child(even) { background: #f8fafc; }';
+    html += '.sum-row { background: #ecfdf5 !important; font-weight: 800; color: #065f46; }';
+    html += '.ftr { margin-top: 20px; font-size: 10.5px; color: #64748b; text-align: right; }';
+    html += '@media print { @page { size: landscape; margin: 14mm; } }';
+    html += '</style></head><body>';
+    html += '<div class="hdr">';
+    html += '  <h2>PT. PETIR — ' + reportTitle + '</h2>';
+    html += '  <p>Periode: <strong>' + period.periodeText + '</strong> | Filter Status: <strong>' + period.status + '</strong></p>';
+    html += '  <p>Dicetak pada: ' + printTime + ' | Dicetak oleh: ' + printedBy + '</p>';
+    html += '</div>';
+
+    if (_activeAdminClaimsSubTab === 'klaim') {
+      html += '<table><thead><tr><th>No</th><th>ID Klaim</th><th>Ref Tugas</th><th>Karyawan</th><th>Kategori</th><th>Rincian Transaksi / Gerbang Tol</th><th>Status</th><th>Jejak Audit</th><th style="text-align:right;">Nominal (Rp)</th></tr></thead><tbody>';
+      var totApproved = 0;
+      var totActive = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var it = rows[i];
+        var nom = Math.round(parseFloat((it.nominal || '0').toString().replace(/[^0-9.-]/g, '')) || 0);
+        if (it.statusApproval === 'Approved') totApproved += nom;
+        if (it.statusApproval !== 'Rejected') totActive += nom;
+        html += '<tr><td>' + (i + 1) + '</td><td>' + it.idKlaim + '</td><td>' + it.idSPJ + '</td><td><strong>' + it.nama + '</strong></td><td>' + it.kategori + '</td><td>' + it.keterangan + '</td><td>' + it.statusApproval + '</td><td>' + (it.auditTrail || '-') + '</td><td align="right">Rp ' + nom.toLocaleString('id-ID') + '</td></tr>';
+      }
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL BIAYA KLAIM DISETUJUI FINAL (APPROVED)</td><td align="right">Rp ' + totApproved.toLocaleString('id-ID') + '</td></tr>';
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL KESELURUHAN PENGAJUAN AKTIF (NON-REJECTED)</td><td align="right">Rp ' + totActive.toLocaleString('id-ID') + '</td></tr>';
+      html += '</tbody></table>';
+    } else if (_activeAdminClaimsSubTab === 'spj') {
+      html += '<table><thead><tr><th>No</th><th>ID SPJ</th><th>Karyawan</th><th>Rute Perjalanan</th><th>Tgl Jalan</th><th>Keperluan</th><th>Status</th><th>Jejak Audit</th><th style="text-align:right;">Jarak (KM)</th></tr></thead><tbody>';
+      var kmApproved = 0;
+      var kmActive = 0;
+      for (var j = 0; j < rows.length; j++) {
+        var s = rows[j];
+        var km = parseFloat(s.jarakKM) || 0;
+        if (s.statusApproval === 'Approved') kmApproved += km;
+        if (s.statusApproval !== 'Rejected') kmActive += km;
+        html += '<tr><td>' + (j + 1) + '</td><td>' + s.idSPJ + '</td><td><strong>' + s.nama + '</strong></td><td>' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</td><td>' + s.tanggalJalan + '</td><td>' + s.keperluan + '</td><td>' + s.statusApproval + '</td><td>' + (s.auditTrail || '-') + '</td><td align="right">' + km.toLocaleString('id-ID') + ' KM</td></tr>';
+      }
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL JARAK SPJ DISETUJUI FINAL (APPROVED)</td><td align="right">' + kmApproved.toLocaleString('id-ID') + ' KM</td></tr>';
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL JARAK SPJ AKTIF (NON-REJECTED)</td><td align="right">' + kmActive.toLocaleString('id-ID') + ' KM</td></tr>';
+      html += '</tbody></table>';
+    } else {
+      html += '<table><thead><tr><th>No</th><th>ID SPL</th><th>Karyawan</th><th>Tanggal</th><th>Jam Kerja</th><th>Uraian Tugas</th><th>Status</th><th>Jejak Audit</th><th style="text-align:right;">Durasi (Jam)</th></tr></thead><tbody>';
+      var jamApproved = 0;
+      var jamActive = 0;
+      for (var m = 0; m < rows.length; m++) {
+        var lm = rows[m];
+        var jam = parseFloat(lm.estimasiJam) || 0;
+        if (lm.statusApproval === 'Approved') jamApproved += jam;
+        if (lm.statusApproval !== 'Rejected') jamActive += jam;
+        html += '<tr><td>' + (m + 1) + '</td><td>' + lm.idLembur + '</td><td><strong>' + lm.nama + '</strong></td><td>' + lm.tanggal + '</td><td>' + lm.jamMulai + ' - ' + lm.jamSelesai + '</td><td>' + lm.uraianTugas + '</td><td>' + lm.statusApproval + '</td><td>' + (lm.auditTrail || '-') + '</td><td align="right">' + jam + ' Jam</td></tr>';
+      }
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL JAM LEMBUR DISETUJUI FINAL (APPROVED)</td><td align="right">' + (Math.round(jamApproved * 10) / 10) + ' Jam</td></tr>';
+      html += '<tr class="sum-row"><td colspan="8" align="right">TOTAL JAM LEMBUR AKTIF (NON-REJECTED)</td><td align="right">' + (Math.round(jamActive * 10) / 10) + ' Jam</td></tr>';
+      html += '</tbody></table>';
+    }
+
+    html += '<div class="ftr">Dokumen rekonsiliasi ini dihasilkan secara otomatis oleh Sistem Operasional & HRIS PT. Petir.</div>';
+    html += '</body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up terblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     TAB 3 RENDER: ABSENSI HARIAN & RIWAYAT (KOLOM KETERANGAN TERPISAH, POLOS,
+                   JAM KERJA AKTUAL & STATUS CHECKOUT OTOMATIS 18 JAM)
+     -------------------------------------------------------------------------- */
+  var _cachedDailyMonitoringSummary = null;
+  var _cachedDailyMonitoringDateLabel = '';
+  var _dailyMonitoringCacheByKey = {};
+  var _cachedHistoryMonitoringAllLogs = null;
+  var _currentFilteredAdminMonitoringList = [];
+
+  // Sinkron dengan batas reset sesi absen terbuka pada backend (code_presensi.gs -> 18 jam)
+  var MONITORING_MAX_OPEN_SESSION_MS_ = 18 * 60 * 60 * 1000;
+
+  function escapeMonitoringHtml(str) {
+    return (str === null || str === undefined ? '' : str.toString())
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function resolveMonitoringShiftDisplay(item, isDailyMode) {
+    if (isDailyMode && item && item.jadwalShift) {
+      return {
+        jadwalShift: item.jadwalShift,
+        jamKerja: item.jamKerja || '-',
+        sumberJadwal: item.sumberJadwal || ''
+      };
+    }
+
+    var rawStatus = (item && item.statusHadir) ? item.statusHadir.toString().trim() : '';
+    var hasBackupTag = (rawStatus.indexOf('[Backup Shift]') !== -1);
+    var cleaned = rawStatus.replace(/\s*\[Backup Shift\]/gi, '').replace(/\s*\[Koreksi\]/gi, '').trim();
+    var extracted = '';
+
+    var lateMatch = cleaned.match(/-\s*([^)]+)\)/);
+    if (lateMatch && lateMatch[1]) {
+      extracted = lateMatch[1].trim();
+    } else {
+      var anyMatch = cleaned.match(/\(([^)]+)\)/);
+      if (anyMatch && anyMatch[1]) {
+        extracted = anyMatch[1].trim();
+      }
+    }
+
+    var sumber = '';
+    if (extracted.indexOf('[Tukar Shift]') !== -1) {
+      sumber = 'Tukar Shift';
+      extracted = extracted.replace(/\s*\[Tukar Shift\]/gi, '').trim();
+    } else if (extracted.indexOf('[Ganti Shift]') !== -1) {
+      sumber = 'Ganti Shift';
+      extracted = extracted.replace(/\s*\[Ganti Shift\]/gi, '').trim();
+    } else if (extracted.indexOf('[Roster]') !== -1) {
+      sumber = 'Roster';
+      extracted = extracted.replace(/\s*\[Roster\]/gi, '').trim();
+    }
+
+    if (hasBackupTag && !sumber) {
+      sumber = 'Ganti Shift';
+    }
+
+    return {
+      jadwalShift: extracted || '-',
+      jamKerja: '-',
+      sumberJadwal: sumber
+    };
+  }
+
+  function buildMonitoringShiftBadgeHtml(item, isDailyMode) {
+    var meta = resolveMonitoringShiftDisplay(item, isDailyMode);
+    if (!meta.jadwalShift || meta.jadwalShift === '-') {
+      return '<span style="color:var(--text-muted);">-</span>';
+    }
+
+    var html = '<div style="font-size:12px;font-weight:700;color:#0f172a;line-height:1.35;">' + escapeMonitoringHtml(meta.jadwalShift) + '</div>';
+    if (meta.jamKerja && meta.jamKerja !== '-') {
+      html += '<div style="font-size:10.5px;color:#475569;margin-top:2px;white-space:nowrap;">' + escapeMonitoringHtml(meta.jamKerja) + '</div>';
+    }
+    if (meta.sumberJadwal) {
+      html += '<div style="margin-top:2px;font-size:10.5px;font-weight:500;color:#64748b;">' + escapeMonitoringHtml(meta.sumberJadwal) + '</div>';
+    }
+    return html;
+  }
+
+  function formatMonitoringTextIndoAndKm(rawText) {
+    if (!rawText) return '';
+    var txt = rawText.toString();
+
+    var replacements = [
+      [/\bOutside Radius\b/gi, 'Luar Area'],
+      [/\bOut of Radius\b/gi, 'Luar Area'],
+      [/\bWithin Radius\b/gi, 'Dalam Radius'],
+      [/\bInside Radius\b/gi, 'Dalam Radius'],
+      [/\bNot Checked Out\b/gi, 'Belum Checkout'],
+      [/\bOn Time\b/gi, 'Tepat Waktu'],
+      [/\bLate\b/gi, 'Terlambat']
+    ];
+    for (var i = 0; i < replacements.length; i++) {
+      txt = txt.replace(replacements[i][0], replacements[i][1]);
+    }
+
+    // Format durasi telat lama seperti +647m menjadi 10 Jam 47 Menit
+    txt = txt.replace(/\+(\d+)\s*m\b/gi, function(match, mStr) {
+      var mins = parseInt(mStr, 10) || 0;
+      if (mins <= 0) return '0 Menit';
+      var h = Math.floor(mins / 60);
+      var rem = mins % 60;
+      if (h > 0 && rem > 0) return h + ' Jam ' + rem + ' Menit';
+      if (h > 0) return h + ' Jam';
+      return rem + ' Menit';
+    });
+
+    // Konversi otomatis jarak radius >= 1000m menjadi Km (contoh: 1000m -> 1 Km, 11078m -> 11,08 Km)
+    txt = txt.replace(/(\d+(?:\.\d+)?)\s*m\b/g, function(match, numStr) {
+      var m = Math.round(parseFloat(numStr) || 0);
+      if (m >= 1000) {
+        var km = m / 1000;
+        var formattedKm = (m % 1000 === 0)
+          ? km.toString()
+          : km.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+        return formattedKm + ' Km';
+      }
+      return match;
+    });
+
+    return txt;
+  }
+
+  // Parse timestamp database Indonesia ("dd/MM/yyyy H:mm:ss" / "yyyy-MM-dd HH:mm:ss") ke epoch WIB
+  function parseMonitoringDateTimeWib_(rawStr) {
+    if (!rawStr) return null;
+    var clean = rawStr.toString().trim();
+    if (!clean || clean === '-') return null;
+
+    var parts = clean.split(/\s+/);
+    var datePart = parts[0] || '';
+    var timePart = parts[1] || '00:00:00';
+
+    var d = 0, m = 0, y = 0;
+    if (datePart.indexOf('/') !== -1) {
+      var dp = datePart.split('/');
+      if (dp.length !== 3) return null;
+      d = parseInt(dp[0], 10);
+      m = parseInt(dp[1], 10);
+      y = parseInt(dp[2], 10);
+    } else if (datePart.indexOf('-') !== -1) {
+      var ip = datePart.split('-');
+      if (ip.length !== 3) return null;
+      if (ip[0].length === 4) {
+        y = parseInt(ip[0], 10);
+        m = parseInt(ip[1], 10);
+        d = parseInt(ip[2], 10);
+      } else {
+        d = parseInt(ip[0], 10);
+        m = parseInt(ip[1], 10);
+        y = parseInt(ip[2], 10);
+      }
+    } else {
+      return null;
+    }
+
+    var tp = timePart.split(':');
+    var hh = tp.length >= 1 ? (parseInt(tp[0], 10) || 0) : 0;
+    var mm = tp.length >= 2 ? (parseInt(tp[1], 10) || 0) : 0;
+    var ss = tp.length >= 3 ? (parseInt(tp[2], 10) || 0) : 0;
+
+    if (isNaN(d) || isNaN(m) || isNaN(y) || d < 1 || d > 31 || m < 1 || m > 12 || y < 1970) {
+      return null;
+    }
+    return new Date(Date.UTC(y, m - 1, d, hh - 7, mm, ss));
+  }
+
+  // Hitung durasi kerja aktual (Waktu Keluar - Waktu Masuk, mendukung shift malam lintas hari)
+  function computeActualWorkDurationText_(waktuMasuk, waktuKeluar) {
+    var inDt = parseMonitoringDateTimeWib_(waktuMasuk);
+    var outDt = parseMonitoringDateTimeWib_(waktuKeluar);
+    if (!inDt || !outDt) return '-';
+    var diffMs = outDt.getTime() - inDt.getTime();
+    if (diffMs < 0) return '-';
+
+    var totalMinutes = Math.floor(diffMs / 60000);
+    var hours = Math.floor(totalMinutes / 60);
+    var mins = totalMinutes % 60;
+    if (hours > 0 && mins > 0) return hours + ' Jam ' + mins + ' Menit';
+    if (hours > 0) return hours + ' Jam';
+    return mins + ' Menit';
+  }
+
+  // Tentukan label Waktu Keluar: timestamp database / "Belum Checkout" / "Tidak Absen Pulang" (lewat 18 jam)
+  function resolveMonitoringCheckoutLabel_(item, isActualPresent) {
+    if (!isActualPresent) return '-';
+    var rawOut = (item && item.waktuKeluar) ? item.waktuKeluar.toString().trim() : '';
+    if (rawOut && rawOut !== '-') {
+      return rawOut;
+    }
+
+    var rawIn = (item && item.waktuMasuk) ? item.waktuMasuk.toString().trim() : '';
+    var inDt = parseMonitoringDateTimeWib_(rawIn);
+    if (!inDt) {
+      return 'Belum Checkout';
+    }
+
+    var serverOffset = (typeof _shiftServerOffsetMs === 'number' && !isNaN(_shiftServerOffsetMs)) ? _shiftServerOffsetMs : 0;
+    var nowMs = Date.now() + serverOffset;
+    if ((nowMs - inDt.getTime()) > MONITORING_MAX_OPEN_SESSION_MS_) {
+      return 'Tidak Absen Pulang';
+    }
+    return 'Belum Checkout';
+  }
+
+  function ensureAdminMonitoringFilterDefaults() {
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var curMonth = pad(now.getMonth() + 1);
+    var curYear = now.getFullYear().toString();
+    var curIso = curYear + '-' + curMonth + '-' + pad(now.getDate());
+
+    var mSel = document.getElementById('adminMonitorMonthSelect');
+    var ySel = document.getElementById('adminMonitorYearSelect');
+    var dInp = document.getElementById('adminMonitorDate');
+
+    if (mSel && !mSel.dataset.inited) {
+      mSel.value = curMonth;
+      mSel.dataset.inited = '1';
+    }
+    if (ySel && !ySel.dataset.inited) {
+      ySel.value = curYear;
+      ySel.dataset.inited = '1';
+    }
+    if (dInp && !dInp.value) {
+      dInp.value = curIso;
+    }
+  }
+
+  function onAdminMonitorPeriodModeChanged() {
+    ensureAdminMonitoringFilterDefaults();
+    var modeEl = document.getElementById('adminMonitorPeriodMode');
+    var mode = modeEl ? modeEl.value : 'TODAY';
+
+    var customMonthWrap = document.getElementById('adminMonitorCustomMonthWrap');
+    var specificDateWrap = document.getElementById('adminMonitorSpecificDateWrap');
+    var statusSel = document.getElementById('adminMonitorStatusCategoryFilter');
+
+    if (customMonthWrap) {
+      customMonthWrap.style.display = (mode === 'CUSTOM_MONTH') ? 'flex' : 'none';
+    }
+    if (specificDateWrap) {
+      specificDateWrap.style.display = (mode === 'SPECIFIC_DATE') ? 'block' : 'none';
+    }
+
+    var isDailyMode = (mode === 'TODAY' || mode === 'SPECIFIC_DATE');
+    if (statusSel) {
+      if (isDailyMode) {
+        statusSel.innerHTML =
+          '<option value="ALL">Semua Status</option>' +
+          '<option value="HADIR">Sudah Hadir</option>' +
+          '<option value="BELUM_ABSEN">Belum Absen</option>' +
+          '<option value="BELUM_WAKTUNYA">Belum Waktunya Shift</option>' +
+          '<option value="IZIN_CUTI">Cuti / Sakit / Izin</option>' +
+          '<option value="SHIFT_OFF">Ganti Shift / Libur OFF</option>';
+      } else {
+        statusSel.innerHTML =
+          '<option value="ALL">Semua Log Kehadiran</option>' +
+          '<option value="TEPAT_WAKTU">Hadir Tepat Waktu</option>' +
+          '<option value="TERLAMBAT">Terlambat</option>';
+      }
+      statusSel.value = 'ALL';
+    }
+
+    loadAdminAttendance(false);
+  }
+
+  function filterAdminMonitoringBySummaryCard(catKey) {
+    var statusSel = document.getElementById('adminMonitorStatusCategoryFilter');
+    if (!statusSel) return;
+    statusSel.value = (statusSel.value === catKey) ? 'ALL' : catKey;
+    _adminCurrentPage.monitoring = 1;
+    renderAdminAttendanceView();
+  }
+
+  function loadAdminAttendance(forceRefresh) {
+    ensureAdminMonitoringFilterDefaults();
+    var c = document.getElementById('adminMonitoringListContainer');
+    var sumCont = document.getElementById('adminMonitoringSummaryCards');
+    var pagEl = document.getElementById('adminMonitoringPagination');
+    var modeEl = document.getElementById('adminMonitorPeriodMode');
+    var mode = modeEl ? modeEl.value : 'TODAY';
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+
+    if (forceRefresh) {
+      _dailyMonitoringCacheByKey = {};
+      _cachedHistoryMonitoringAllLogs = null;
+    }
+
+    if (mode === 'TODAY' || mode === 'SPECIFIC_DATE') {
+      var dateInput = document.getElementById('adminMonitorDate');
+      var targetIso = (mode === 'SPECIFIC_DATE' && dateInput && dateInput.value) ? dateInput.value : '';
+      var cacheKey = targetIso || 'TODAY_DEFAULT';
+
+      if (!forceRefresh && _dailyMonitoringCacheByKey[cacheKey]) {
+        var cached = _dailyMonitoringCacheByKey[cacheKey];
+        _cachedAdminMonitoringList = cached.data || [];
+        _cachedDailyMonitoringSummary = cached.summary || null;
+        _cachedDailyMonitoringDateLabel = cached.targetDateIndo || '';
+        _adminCurrentPage.monitoring = 1;
+        renderAdminAttendanceView();
+        return;
+      }
+
+      if (sumCont) sumCont.innerHTML = '';
+      if (pagEl) pagEl.innerHTML = '';
+      c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat data absensi...</p>';
+
+      callServer('getDailyAttendanceRecapWithExceptions', {
+        targetDate: targetIso,
+        requestingRole: uRole
+      }, function(res) {
+        if (!res || res.success === false) {
+          c.innerHTML = '<div style="text-align:center;padding:22px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;font-size:12px;color:#b91c1c;">' +
+            '<strong>Gagal memuat data absensi:</strong> ' + (res && res.message ? res.message : 'Respon server tidak valid.') +
+            '<div style="margin-top:8px;"><button type="button" class="hris-tbl-btn edit" onclick="loadAdminAttendance(true)">🔄 Coba Lagi</button></div>' +
+            '</div>';
+          return;
+        }
+        _dailyMonitoringCacheByKey[cacheKey] = res;
+        _cachedAdminMonitoringList = res.data || [];
+        _cachedDailyMonitoringSummary = res.summary || null;
+        _cachedDailyMonitoringDateLabel = res.targetDateIndo || '';
+        _adminCurrentPage.monitoring = 1;
+        renderAdminAttendanceView();
+      }, function(err) {
+        c.innerHTML = '<div style="text-align:center;padding:22px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;font-size:12px;color:#b91c1c;">' +
+          '<strong>Koneksi ke server lambat / terputus:</strong> ' + (err && err.message ? err.message : 'Timeout') +
+          '<div style="margin-top:8px;"><button type="button" class="hris-tbl-btn edit" onclick="loadAdminAttendance(true)">🔄 Muat Ulang</button></div>' +
+          '</div>';
+      });
+    } else {
+      _cachedDailyMonitoringSummary = null;
+      _cachedDailyMonitoringDateLabel = '';
+
+      if (!forceRefresh && _cachedHistoryMonitoringAllLogs) {
+        _cachedAdminMonitoringList = _cachedHistoryMonitoringAllLogs;
+        _adminCurrentPage.monitoring = 1;
+        renderAdminAttendanceView();
+        return;
+      }
+
+      if (sumCont) sumCont.innerHTML = '';
+      if (pagEl) pagEl.innerHTML = '';
+      c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat riwayat absensi...</p>';
+
+      callServer('getAttendanceMonitoring', {
+        page: 1,
+        limit: 500,
+        filterRole: 'All',
+        requestingRole: uRole,
+        filterDate: 'ALL'
+      }, function(res) {
+        var logs = (res && res.data) ? res.data : [];
+        _cachedHistoryMonitoringAllLogs = logs;
+        _cachedAdminMonitoringList = logs;
+        _adminCurrentPage.monitoring = 1;
+        renderAdminAttendanceView();
+      }, function(err) {
+        c.innerHTML = '<div style="text-align:center;padding:22px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;font-size:12px;color:#b91c1c;">' +
+          '<strong>Gagal memuat riwayat absensi:</strong> ' + (err && err.message ? err.message : 'Timeout') +
+          '<div style="margin-top:8px;"><button type="button" class="hris-tbl-btn edit" onclick="loadAdminAttendance(true)">🔄 Muat Ulang</button></div>' +
+          '</div>';
+      });
+    }
+  }
+
+  function onFilterAdminMonitoringChanged() {
+    _adminCurrentPage.monitoring = 1;
+    renderAdminAttendanceView();
+  }
+
+  function changeAdminMonitoringPage(newPage) {
+    _adminCurrentPage.monitoring = newPage;
+    renderAdminAttendanceView();
+  }
+
+  function getMonitoringCompactStatusLabel(item, isDailyMode) {
+    var stText = formatMonitoringTextIndoAndKm((item && item.statusHadir) ? item.statusHadir : '-').trim();
+    var cat = (item && item.statusCategory) ? item.statusCategory : 'HADIR';
+
+    if (isDailyMode) {
+      if (cat === 'SHIFT_OFF') {
+        return stText || 'Libur (OFF)';
+      }
+      if (cat === 'BELUM_WAKTUNYA') {
+        var extraBackup = stText.match(/•\s*([^)]+)\)/);
+        if (extraBackup && extraBackup[1]) {
+          var noteTxt = extraBackup[1].trim();
+          if (noteTxt.toLowerCase().indexOf('tukar shift') !== -1) {
+            return 'Belum Waktunya';
+          }
+          return 'Belum Waktunya (' + noteTxt + ')';
+        }
+        return 'Belum Waktunya';
+      }
+      if (cat === 'BELUM_ABSEN') {
+        return stText.replace(/\s*\(Tukar Shift\)/gi, '').trim() || 'Belum Absen';
+      }
+      if (cat === 'IZIN_CUTI') {
+        return stText;
+      }
+    }
+
+    // Ringkas status hadir tanpa mengulang nama shift yang sudah ada di kolom Jadwal Shift
+    var hasBackup = (stText.indexOf('[Backup Shift]') !== -1);
+    var hasKoreksi = (stText.indexOf('[Koreksi]') !== -1);
+    var cleaned = stText.replace(/\s*\[Backup Shift\]/gi, '').replace(/\s*\[Koreksi\]/gi, '').trim();
+
+    var label = cleaned;
+    if (cleaned.indexOf('Terlambat') !== -1) {
+      var lateMatch = cleaned.match(/Terlambat\s*\(([^-)]+)/i);
+      label = (lateMatch && lateMatch[1]) ? ('Terlambat ' + lateMatch[1].trim()) : 'Terlambat';
+    } else if (cleaned.indexOf('Tepat Waktu') !== -1) {
+      label = 'Tepat Waktu';
+    } else if (cleaned.indexOf('Koreksi Disetujui') !== -1) {
+      label = 'Hadir • Koreksi';
+    } else if (cleaned.indexOf('Hadir') === 0) {
+      label = 'Hadir';
+    }
+
+    if (hasBackup) label += ' • Backup Shift';
+    if (hasKoreksi && label.indexOf('Koreksi') === -1) label += ' • Koreksi';
+    return label;
+  }
+
+  function getMonitoringStatusBadgeHtml(item, isDailyMode) {
+    var compactText = getMonitoringCompactStatusLabel(item, isDailyMode);
+    if (!compactText) return '';
+    return escapeMonitoringHtml(compactText);
+  }
+
+  function renderAdminAttendanceView() {
+    var c = document.getElementById('adminMonitoringListContainer');
+    var sumCont = document.getElementById('adminMonitoringSummaryCards');
+    if (!c) return;
+
+    var modeEl = document.getElementById('adminMonitorPeriodMode');
+    var mode = modeEl ? modeEl.value : 'TODAY';
+    var isDailyMode = (mode === 'TODAY' || mode === 'SPECIFIC_DATE');
+
+    var statusEl = document.getElementById('adminMonitorStatusCategoryFilter');
+    var statusFilter = statusEl ? statusEl.value : 'ALL';
+
+    var qEl = document.getElementById('adminMonitorSearchInput');
+    var q = qEl ? qEl.value.toLowerCase().trim() : '';
+
+    // Render 4 Kartu Ringkasan Status pada Mode Tanggal Berjalan (Hari Ini / Pilih Tanggal)
+    if (sumCont) {
+      if (isDailyMode && _cachedDailyMonitoringSummary) {
+        var s = _cachedDailyMonitoringSummary;
+        var dateTag = _cachedDailyMonitoringDateLabel ? (' • ' + _cachedDailyMonitoringDateLabel) : '';
+        var belumSubTxt = (s.belumWaktunya && s.belumWaktunya > 0)
+          ? (s.belumWaktunya + ' Belum Waktunya • ' + (s.totalKaryawan || 0) + ' Aktif')
+          : ('Dari ' + (s.totalKaryawan || 0) + ' Karyawan Aktif');
+
+        sumCont.innerHTML =
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(165px, 1fr));gap:10px;">' +
+          '  <div class="eslip-metric-box mon-summary-card ' + (statusFilter === 'HADIR' ? 'active-filter' : '') + '" style="background:#ecfdf5;border-color:#a7f3d0;" onclick="filterAdminMonitoringBySummaryCard(\'HADIR\')">' +
+          '    <div class="eslip-metric-label" style="color:#065f46;">Sudah Hadir' + dateTag + '</div>' +
+          '    <div class="eslip-metric-val" style="color:#059669;">' + (s.sudahHadir || 0) + ' Orang</div>' +
+          '    <div class="eslip-metric-sub">Ketuk untuk saring</div>' +
+          '  </div>' +
+          '  <div class="eslip-metric-box mon-summary-card ' + (statusFilter === 'IZIN_CUTI' ? 'active-filter' : '') + '" style="background:#f0f9ff;border-color:#bae6fd;" onclick="filterAdminMonitoringBySummaryCard(\'IZIN_CUTI\')">' +
+          '    <div class="eslip-metric-label" style="color:#0369a1;">Cuti / Sakit / Izin</div>' +
+          '    <div class="eslip-metric-val" style="color:#0284c7;">' + (s.izinCuti || 0) + ' Orang</div>' +
+          '    <div class="eslip-metric-sub">Tidak dihitung Belum Absen</div>' +
+          '  </div>' +
+          '  <div class="eslip-metric-box mon-summary-card ' + (statusFilter === 'SHIFT_OFF' ? 'active-filter' : '') + '" style="background:#f8fafc;border-color:#cbd5e1;" onclick="filterAdminMonitoringBySummaryCard(\'SHIFT_OFF\')">' +
+          '    <div class="eslip-metric-label" style="color:#334155;">Ganti Shift / Libur OFF</div>' +
+          '    <div class="eslip-metric-val" style="color:#475569;">' + (s.gantiShiftLibur || 0) + ' Orang</div>' +
+          '    <div class="eslip-metric-sub">Digantikan / Jadwal OFF</div>' +
+          '  </div>' +
+          '  <div class="eslip-metric-box mon-summary-card ' + (statusFilter === 'BELUM_ABSEN' ? 'active-filter' : '') + '" style="background:#fef2f2;border-color:#fecaca;" onclick="filterAdminMonitoringBySummaryCard(\'BELUM_ABSEN\')">' +
+          '    <div class="eslip-metric-label" style="color:#991b1b;">Belum Absen</div>' +
+          '    <div class="eslip-metric-val" style="color:#dc2626;">' + (s.belumAbsen || 0) + ' Orang</div>' +
+          '    <div class="eslip-metric-sub">' + belumSubTxt + '</div>' +
+          '  </div>' +
+          '</div>';
+      } else {
+        sumCont.innerHTML = '';
+      }
+    }
+
+    var now = new Date();
+    var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var dayOfWeek = todayStart.getDay();
+    var diffToMonday = (dayOfWeek === 0) ? 6 : (dayOfWeek - 1);
+    var weekMonday = new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() - diffToMonday);
+    var weekSunday = new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + 6, 23, 59, 59, 999);
+
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var thisMonthStr = pad(now.getMonth() + 1);
+    var thisYearStr = now.getFullYear().toString();
+
+    var customMonthSel = document.getElementById('adminMonitorMonthSelect');
+    var customYearSel = document.getElementById('adminMonitorYearSelect');
+    var customMonthVal = customMonthSel ? customMonthSel.value : thisMonthStr;
+    var customYearVal = customYearSel ? customYearSel.value : thisYearStr;
+
+    var filtered = (_cachedAdminMonitoringList || []).filter(function(a) {
+      if (!isDailyMode) {
+        var baseDate = a.waktuMasuk || a.waktuKeluar || '';
+        var comp = (typeof extractDateComponentsFromRecord === 'function')
+          ? extractDateComponentsFromRecord(baseDate)
+          : null;
+
+        if (mode === 'THIS_WEEK') {
+          if (!comp || !comp.dateObj) return false;
+          if (comp.dateObj.getTime() < weekMonday.getTime() || comp.dateObj.getTime() > weekSunday.getTime()) return false;
+        } else if (mode === 'THIS_MONTH') {
+          if (!comp || comp.month !== thisMonthStr || comp.year !== thisYearStr) return false;
+        } else if (mode === 'CUSTOM_MONTH') {
+          if (!comp || comp.month !== customMonthVal || comp.year !== customYearVal) return false;
+        }
+
+        if (statusFilter === 'TEPAT_WAKTU') {
+          if ((a.statusHadir || '').indexOf('Terlambat') !== -1) return false;
+        } else if (statusFilter === 'TERLAMBAT') {
+          if ((a.statusHadir || '').indexOf('Terlambat') === -1) return false;
+        }
+      } else {
+        if (statusFilter !== 'ALL' && (a.statusCategory || 'HADIR') !== statusFilter) return false;
+      }
+
+      if (q) {
+        var wilFmt = formatMonitoringTextIndoAndKm(a.lokasiWilayah || '').toLowerCase();
+        var radFmt = formatMonitoringTextIndoAndKm(a.statusRadius || '').toLowerCase();
+        var stFmt = formatMonitoringTextIndoAndKm(a.statusHadir || '').toLowerCase();
+        var shMeta = resolveMonitoringShiftDisplay(a, isDailyMode);
+        var match = (a.nama && a.nama.toLowerCase().indexOf(q) !== -1) ||
+                    (a.role && a.role.toLowerCase().indexOf(q) !== -1) ||
+                    (shMeta.jadwalShift && shMeta.jadwalShift.toLowerCase().indexOf(q) !== -1) ||
+                    (shMeta.jamKerja && shMeta.jamKerja.toLowerCase().indexOf(q) !== -1) ||
+                    (shMeta.sumberJadwal && shMeta.sumberJadwal.toLowerCase().indexOf(q) !== -1) ||
+                    (wilFmt.indexOf(q) !== -1) ||
+                    (radFmt.indexOf(q) !== -1) ||
+                    (stFmt.indexOf(q) !== -1);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    _currentFilteredAdminMonitoringList = filtered;
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data absensi untuk filter ini.</p>';
+      renderHrisPaginationBar('adminMonitoringPagination', 0, 1, ADMIN_PAGE_SIZE, 'changeAdminMonitoringPage', 'data absensi');
+      return;
+    }
+
+    var totalPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+    if (_adminCurrentPage.monitoring > totalPages) _adminCurrentPage.monitoring = totalPages;
+    if (_adminCurrentPage.monitoring < 1) _adminCurrentPage.monitoring = 1;
+
+    var startIdx = (_adminCurrentPage.monitoring - 1) * ADMIN_PAGE_SIZE;
+    var pageItems = filtered.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
+
+    if (_adminTabViewMode.monitoring === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>Nama Karyawan</th>';
+      tbl += '  <th>Divisi</th>';
+      tbl += '  <th>Jadwal Shift</th>';
+      tbl += '  <th style="white-space:nowrap;">Waktu Masuk</th>';
+      tbl += '  <th>Keterangan</th>';
+      tbl += '  <th style="white-space:nowrap;">Waktu Keluar</th>';
+      tbl += '  <th>Wilayah Maps</th>';
+      tbl += '  <th>Status Radius</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < pageItems.length; i++) {
+        var a = pageItems[i];
+        var globalNo = startIdx + i + 1;
+        var cat = a.statusCategory || 'HADIR';
+        var isActualPresent = (cat === 'HADIR');
+        var radiusFmt = formatMonitoringTextIndoAndKm(a.statusRadius || '-');
+        var wilayahFmt = formatMonitoringTextIndoAndKm(a.lokasiWilayah || '-');
+        var compactLabel = getMonitoringCompactStatusLabel(a, isDailyMode);
+        var waktuMasukCell = isActualPresent ? escapeMonitoringHtml(a.waktuMasuk || '-') : '-';
+        var waktuKeluarCell = resolveMonitoringCheckoutLabel_(a, isActualPresent);
+
+        var rowHighlight = '';
+        if (isDailyMode && cat === 'BELUM_ABSEN') {
+          rowHighlight = 'style="background:#fff5f5;"';
+        } else if (isDailyMode && cat === 'BELUM_WAKTUNYA') {
+          rowHighlight = 'style="background:#fffdf2;"';
+        }
+
+        tbl += '<tr ' + rowHighlight + '>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + globalNo + '</td>';
+        tbl += '  <td><strong>' + escapeMonitoringHtml(a.nama) + '</strong></td>';
+        tbl += '  <td style="white-space:nowrap;color:#334155;">' + escapeMonitoringHtml(a.role || '-') + '</td>';
+        tbl += '  <td>' + buildMonitoringShiftBadgeHtml(a, isDailyMode) + '</td>';
+        tbl += '  <td style="white-space:nowrap;color:#1e293b;">' + waktuMasukCell + '</td>';
+        tbl += '  <td style="color:#334155;">' + escapeMonitoringHtml(compactLabel || '-') + '</td>';
+        tbl += '  <td style="white-space:nowrap;color:#334155;">' + escapeMonitoringHtml(waktuKeluarCell) + '</td>';
+        tbl += '  <td style="color:#334155;">' + escapeMonitoringHtml(wilayahFmt) + '</td>';
+        tbl += '  <td style="color:#334155;">' + escapeMonitoringHtml(radiusFmt) + '</td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < pageItems.length; j++) {
+        var ac = pageItems[j];
+        var catCard = ac.statusCategory || 'HADIR';
+        var isPresentCard = (catCard === 'HADIR');
+        var radiusCardFmt = formatMonitoringTextIndoAndKm(ac.statusRadius || '-');
+        var wilayahCardFmt = formatMonitoringTextIndoAndKm(ac.lokasiWilayah || '-');
+        var compactCardText = getMonitoringCompactStatusLabel(ac, isDailyMode);
+        var waktuKeluarCardTxt = resolveMonitoringCheckoutLabel_(ac, isPresentCard);
+        var cardBgStyle = '';
+        if (isDailyMode && catCard === 'BELUM_ABSEN') {
+          cardBgStyle = 'background:#fef2f2;border-color:#fecaca;';
+        } else if (isDailyMode && catCard === 'BELUM_WAKTUNYA') {
+          cardBgStyle = 'background:#fffbeb;border-color:#fde68a;';
+        }
+        var shiftCardMeta = resolveMonitoringShiftDisplay(ac, isDailyMode);
+        var shiftCardTxt = shiftCardMeta.jadwalShift +
+          ((shiftCardMeta.jamKerja && shiftCardMeta.jamKerja !== '-') ? (' (' + shiftCardMeta.jamKerja + ')') : '') +
+          (shiftCardMeta.sumberJadwal ? (' • ' + shiftCardMeta.sumberJadwal) : '');
+
+        html += '<div class="list-item-card" style="margin-bottom:0;' + cardBgStyle + '">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + escapeMonitoringHtml(ac.nama) + ' (' + escapeMonitoringHtml(ac.role) + ')</strong>';
+        if (radiusCardFmt !== '-') {
+          html += '    <span style="font-size:11.5px;color:#334155;font-weight:600;">' + escapeMonitoringHtml(radiusCardFmt) + '</span>';
+        }
+        html += '  </div>';
+        html += '  <div style="font-size:11.5px;color:#475569;font-weight:600;margin-bottom:3px;">Shift: ' + escapeMonitoringHtml(shiftCardTxt) + '</div>';
+        if (isPresentCard) {
+          html += '  <div style="font-size:12px;">Masuk: ' + escapeMonitoringHtml(ac.waktuMasuk || '-') + ' | Keluar: ' + escapeMonitoringHtml(waktuKeluarCardTxt) + '</div>';
+          html += '  <div style="font-size:11.5px;color:#334155;margin-top:3px;">Keterangan: ' + escapeMonitoringHtml(compactCardText || '-') + '</div>';
+          html += '  <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Wilayah: ' + escapeMonitoringHtml(wilayahCardFmt) + '</div>';
+        } else {
+          html += '  <div style="font-size:11.5px;color:#334155;margin-top:2px;">Keterangan: ' + escapeMonitoringHtml(compactCardText || '-') + '</div>';
+          html += '  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Penempatan: ' + escapeMonitoringHtml(wilayahCardFmt) + '</div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+
+    renderHrisPaginationBar('adminMonitoringPagination', filtered.length, _adminCurrentPage.monitoring, ADMIN_PAGE_SIZE, 'changeAdminMonitoringPage', 'data absensi');
+  }
+
+  function getMonitoringExportContextMeta() {
+    var modeEl = document.getElementById('adminMonitorPeriodMode');
+    var mode = modeEl ? modeEl.value : 'TODAY';
+    var isDailyMode = (mode === 'TODAY' || mode === 'SPECIFIC_DATE');
+    var statusEl = document.getElementById('adminMonitorStatusCategoryFilter');
+    var statusLabel = (statusEl && statusEl.selectedIndex >= 0) ? statusEl.options[statusEl.selectedIndex].text : 'Semua Status';
+
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var todayIndo = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear();
+    var fileStamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate());
+    var periodLabel = 'Hari Ini (' + (_cachedDailyMonitoringDateLabel || todayIndo) + ')';
+
+    if (mode === 'SPECIFIC_DATE') {
+      var dVal = document.getElementById('adminMonitorDate') ? document.getElementById('adminMonitorDate').value : '';
+      periodLabel = 'Tanggal ' + (_cachedDailyMonitoringDateLabel || dVal || todayIndo);
+      if (dVal) fileStamp = dVal.replace(/-/g, '');
+    } else if (mode === 'THIS_WEEK') {
+      periodLabel = 'Minggu Ini';
+      fileStamp = 'Minggu_Ini_' + fileStamp;
+    } else if (mode === 'THIS_MONTH') {
+      var monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      periodLabel = 'Bulan Ini (' + monthNames[now.getMonth()] + ' ' + now.getFullYear() + ')';
+      fileStamp = now.getFullYear() + '_' + pad(now.getMonth() + 1);
+    } else if (mode === 'CUSTOM_MONTH') {
+      var mSel = document.getElementById('adminMonitorMonthSelect');
+      var ySel = document.getElementById('adminMonitorYearSelect');
+      var mTxt = (mSel && mSel.selectedIndex >= 0) ? mSel.options[mSel.selectedIndex].text : '';
+      var yTxt = ySel ? ySel.value : now.getFullYear().toString();
+      periodLabel = mTxt + ' ' + yTxt;
+      fileStamp = yTxt + '_' + (mSel ? mSel.value : pad(now.getMonth() + 1));
+    }
+
+    return {
+      mode: mode,
+      isDailyMode: isDailyMode,
+      periodLabel: periodLabel,
+      statusLabel: statusLabel,
+      fileStamp: fileStamp
+    };
+  }
+
+  function exportAdminMonitoringToExcel() {
+    var rows = _currentFilteredAdminMonitoringList || [];
+    if (rows.length === 0) {
+      showToast('Tidak ada data absensi pada filter ini untuk diekspor ke Excel.', 'error');
+      return;
+    }
+
+    var meta = getMonitoringExportContextMeta();
+    var headers = [
+      'No', 'Nama Karyawan', 'Divisi', 'Jadwal Shift',
+      'Waktu Masuk', 'Keterangan', 'Waktu Keluar', 'Jam Kerja',
+      'Wilayah Maps / Penempatan', 'Status Radius (Km/m)'
+    ];
+    var sheetData = [headers];
+
+    for (var i = 0; i < rows.length; i++) {
+      var item = rows[i];
+      var cat = item.statusCategory || 'HADIR';
+      var isActualPresent = (cat === 'HADIR');
+      var shiftMeta = resolveMonitoringShiftDisplay(item, meta.isDailyMode);
+      var shiftLabel = shiftMeta.jadwalShift + (shiftMeta.sumberJadwal ? (' [' + shiftMeta.sumberJadwal + ']') : '');
+      var compactSt = getMonitoringCompactStatusLabel(item, meta.isDailyMode);
+      var waktuMasukExport = isActualPresent ? (item.waktuMasuk || '-') : '-';
+      var waktuKeluarExport = resolveMonitoringCheckoutLabel_(item, isActualPresent);
+      var jamKerjaExport = isActualPresent ? computeActualWorkDurationText_(item.waktuMasuk, item.waktuKeluar) : '-';
+
+      sheetData.push([
+        i + 1,
+        item.nama || '-',
+        item.role || '-',
+        shiftLabel,
+        waktuMasukExport,
+        compactSt || '-',
+        waktuKeluarExport,
+        jamKerjaExport,
+        formatMonitoringTextIndoAndKm(item.lokasiWilayah || '-'),
+        formatMonitoringTextIndoAndKm(item.statusRadius || '-')
+      ]);
+    }
+
+    if (typeof XLSX !== 'undefined') {
+      var wb = XLSX.utils.book_new();
+      var ws = XLSX.utils.aoa_to_sheet(sheetData);
+      ws['!cols'] = [
+        { wch: 5 }, { wch: 24 }, { wch: 18 }, { wch: 26 },
+        { wch: 22 }, { wch: 26 }, { wch: 22 }, { wch: 18 },
+        { wch: 30 }, { wch: 30 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, 'Monitoring_Absensi');
+      XLSX.writeFile(wb, 'Monitoring_Absensi_PT_Petir_' + meta.fileStamp + '.xlsx');
+      showToast('Data monitoring absensi berhasil diunduh (Excel)!', 'success');
+    } else {
+      var csv = '\uFEFF' + sheetData.map(function(row) {
+        return row.map(function(cell) {
+          var str = (cell === null || cell === undefined) ? '' : cell.toString();
+          return '"' + str.replace(/"/g, '""') + '"';
+        }).join(',');
+      }).join('\r\n');
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute('download', 'Monitoring_Absensi_PT_Petir_' + meta.fileStamp + '.csv');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Data monitoring absensi berhasil diunduh (CSV)!', 'success');
+    }
+  }
+
+  function exportAdminMonitoringToPDF() {
+    var rows = _currentFilteredAdminMonitoringList || [];
+    if (rows.length === 0) {
+      showToast('Tidak ada data absensi pada filter ini untuk dicetak ke PDF.', 'error');
+      return;
+    }
+
+    var meta = getMonitoringExportContextMeta();
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var printTime = pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' +
+                    pad(now.getHours()) + ':' + pad(now.getMinutes()) + ' WIB';
+    var printedBy = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : 'Manajemen';
+
+    var summaryStripHtml = '';
+    if (meta.isDailyMode && _cachedDailyMonitoringSummary) {
+      var s = _cachedDailyMonitoringSummary;
+      summaryStripHtml =
+        '<div class="sum-strip">' +
+        '  <div class="sum-box green">Sudah Hadir: <strong>' + (s.sudahHadir || 0) + ' Orang</strong></div>' +
+        '  <div class="sum-box blue">Cuti / Sakit / Izin: <strong>' + (s.izinCuti || 0) + ' Orang</strong></div>' +
+        '  <div class="sum-box slate">Ganti Shift / Libur OFF: <strong>' + (s.gantiShiftLibur || 0) + ' Orang</strong></div>' +
+        '  <div class="sum-box amber">Belum Waktunya: <strong>' + (s.belumWaktunya || 0) + ' Orang</strong></div>' +
+        '  <div class="sum-box red">Belum Absen: <strong>' + (s.belumAbsen || 0) + ' Orang</strong></div>' +
+        '</div>';
+    } else {
+      var lateCnt = 0;
+      for (var k = 0; k < rows.length; k++) {
+        if ((rows[k].statusHadir || '').indexOf('Terlambat') !== -1) lateCnt++;
+      }
+      summaryStripHtml =
+        '<div class="sum-strip">' +
+        '  <div class="sum-box slate">Total Log Ditampilkan: <strong>' + rows.length + ' Data</strong></div>' +
+        '  <div class="sum-box green">Tepat Waktu: <strong>' + (rows.length - lateCnt) + ' Data</strong></div>' +
+        '  <div class="sum-box amber">Terlambat: <strong>' + lateCnt + ' Data</strong></div>' +
+        '</div>';
+    }
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8">';
+    html += '<title>Laporan Monitoring & Rekap Absensi - PT. Petir</title>';
+    html += '<style>';
+    html += 'body { font-family: "Segoe UI", Arial, sans-serif; margin: 22px; color: #1e293b; }';
+    html += '.hdr { border-bottom: 2px solid #2eb8ae; padding-bottom: 10px; margin-bottom: 12px; }';
+    html += '.hdr h2 { margin: 0 0 4px 0; color: #177d75; font-size: 18px; }';
+    html += '.hdr p { margin: 2px 0; font-size: 11.5px; color: #475569; }';
+    html += '.sum-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }';
+    html += '.sum-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; font-size: 11px; }';
+    html += '.sum-box.green { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }';
+    html += '.sum-box.blue { background: #f0f9ff; border-color: #bae6fd; color: #0369a1; }';
+    html += '.sum-box.slate { background: #f8fafc; border-color: #cbd5e1; color: #334155; }';
+    html += '.sum-box.amber { background: #fffbeb; border-color: #fde68a; color: #92400e; }';
+    html += '.sum-box.red { background: #fef2f2; border-color: #fecaca; color: #991b1b; }';
+    html += 'table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-top: 6px; }';
+    html += 'th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; }';
+    html += 'th { background: #2eb8ae; color: #ffffff; font-weight: 700; }';
+    html += 'tr:nth-child(even) { background: #f8fafc; }';
+    html += 'tr.row-absent { background: #fff5f5 !important; }';
+    html += 'tr.row-notstarted { background: #fffdf2 !important; }';
+    html += '.ftr { margin-top: 18px; font-size: 10.5px; color: #64748b; text-align: right; }';
+    html += '@media print { @page { size: landscape; margin: 12mm; } }';
+    html += '</style></head><body>';
+    html += '<div class="hdr">';
+    html += '  <h2>PT. PETIR — LAPORAN MONITORING & REKAP ABSENSI</h2>';
+    html += '  <p>Periode: <strong>' + escapeMonitoringHtml(meta.periodLabel) + '</strong> | Filter Status: <strong>' + escapeMonitoringHtml(meta.statusLabel) + '</strong></p>';
+    html += '  <p>Dicetak pada: ' + escapeMonitoringHtml(printTime) + ' | Dicetak oleh: ' + escapeMonitoringHtml(printedBy) + '</p>';
+    html += '</div>';
+    html += summaryStripHtml;
+
+    html += '<table><thead><tr>';
+    html += '<th>No</th><th>Nama Karyawan</th><th>Divisi</th><th>Jadwal Shift</th><th>Waktu Masuk</th><th>Keterangan</th><th>Waktu Keluar</th><th>Jam Kerja</th><th>Wilayah Maps / Penempatan</th><th>Status Radius (Km/m)</th>';
+    html += '</tr></thead><tbody>';
+
+    for (var i = 0; i < rows.length; i++) {
+      var item = rows[i];
+      var cat = item.statusCategory || 'HADIR';
+      var isActualPresent = (cat === 'HADIR');
+      var shiftMeta = resolveMonitoringShiftDisplay(item, meta.isDailyMode);
+      var shiftText = shiftMeta.jadwalShift + (shiftMeta.sumberJadwal ? (' [' + shiftMeta.sumberJadwal + ']') : '');
+      var compactStPdf = getMonitoringCompactStatusLabel(item, meta.isDailyMode);
+      var waktuMasukPdf = isActualPresent ? escapeMonitoringHtml(item.waktuMasuk || '-') : '-';
+      var waktuKeluarPdf = escapeMonitoringHtml(resolveMonitoringCheckoutLabel_(item, isActualPresent));
+      var jamKerjaPdf = escapeMonitoringHtml(isActualPresent ? computeActualWorkDurationText_(item.waktuMasuk, item.waktuKeluar) : '-');
+      var trCls = (meta.isDailyMode && cat === 'BELUM_ABSEN')
+        ? ' class="row-absent"'
+        : ((meta.isDailyMode && cat === 'BELUM_WAKTUNYA') ? ' class="row-notstarted"' : '');
+
+      html += '<tr' + trCls + '>';
+      html += '<td>' + (i + 1) + '</td>';
+      html += '<td><strong>' + escapeMonitoringHtml(item.nama || '-') + '</strong></td>';
+      html += '<td>' + escapeMonitoringHtml(item.role || '-') + '</td>';
+      html += '<td>' + escapeMonitoringHtml(shiftText) + '</td>';
+      html += '<td style="white-space:nowrap;">' + waktuMasukPdf + '</td>';
+      html += '<td>' + escapeMonitoringHtml(compactStPdf || '-') + '</td>';
+      html += '<td style="white-space:nowrap;">' + waktuKeluarPdf + '</td>';
+      html += '<td style="white-space:nowrap;">' + jamKerjaPdf + '</td>';
+      html += '<td>' + escapeMonitoringHtml(formatMonitoringTextIndoAndKm(item.lokasiWilayah || '-')) + '</td>';
+      html += '<td>' + escapeMonitoringHtml(formatMonitoringTextIndoAndKm(item.statusRadius || '-')) + '</td>';
+      html += '</tr>';
+    }
+
+    html += '</tbody></table>';
+    html += '<div class="ftr">Dokumen resmi dihasilkan secara otomatis oleh Sistem HRIS & Monitoring PT. Petir.</div>';
+    html += '</body></html>';
+
+    var win = window.open('', '_blank');
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(function() { win.print(); }, 450);
+    } else {
+      showToast('Pop-up terblokir browser. Harap izinkan pop-up untuk mencetak PDF.', 'error');
+    }
+  }
+
+  // TAB 4: APPROVAL CUTI & IZIN + TRACK RECORD CUTI 1 TAHUN
+  function loadAdminIzinApproval() {
+    var c = document.getElementById('adminIzinApprovalContainer');
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean cuti & izin...</p>';
+
+    callServer('getAdminAllPerizinanData', {
+      userId: AppState.user ? AppState.user.id : '',
+      role: uRole
+    }, function(res) {
+      if (!res || res.success === false) {
+        c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">' + (res && res.message ? res.message : 'Gagal memuat antrean cuti & izin.') + '</p>';
+        return;
+      }
+      _cachedAdminIzinList = res.data || [];
+      syncAdminSubTabNewBadge('approvalIzin', _cachedAdminIzinList);
+      renderAdminIzinView();
+    }, function() {
+      c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--danger); padding: 20px;">Gagal terhubung ke server saat memuat antrean cuti & izin.</p>';
+    });
+  }
+
+  function buildAdminIzinTrackRecordSummaryHtml(item) {
+    var trList = item.trackRecordCutiTahunIni || [];
+    var yr = item.tahun || new Date().getFullYear().toString();
+    var sisaTxt = (item.sisaCutiUser !== undefined && item.sisaCutiUser !== null)
+      ? (item.sisaCutiUser + ' Hari')
+      : '-';
+
+    var totalTaken = 0;
+    var dateTokens = [];
+    for (var i = 0; i < trList.length; i++) {
+      var dCnt = parseInt(trList[i].jumlahHari, 10) || 1;
+      totalTaken += dCnt;
+      var rangeLbl = (trList[i].tanggalMulai === trList[i].tanggalSelesai)
+        ? trList[i].tanggalMulai
+        : (trList[i].tanggalMulai + ' s/d ' + trList[i].tanggalSelesai);
+      dateTokens.push(rangeLbl + ' (' + dCnt + 'h)');
+    }
+
+    var trSummary = (dateTokens.length > 0)
+      ? (totalTaken + ' Hari: ' + dateTokens.join(', '))
+      : 'Belum pernah ambil cuti di ' + yr;
+
+    return '<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:6px 9px;margin:6px 0;font-size:11px;color:#0369a1;line-height:1.45;">' +
+           '  <div><strong>Sisa Kuota Cuti:</strong> <span style="font-weight:800;color:#0f172a;">' + sisaTxt + '</span></div>' +
+           '  <div><strong>Track Record Cuti ' + yr + ':</strong> ' + trSummary + '</div>' +
+           '</div>';
+  }
+
+  function renderAdminIzinView() {
+    var c = document.getElementById('adminIzinApprovalContainer');
+    if (!c) return;
+
+    var statusEl = document.getElementById('adminIzinStatusFilter');
+    var stFilter = statusEl ? statusEl.value : 'All';
+
+    var filtered = _cachedAdminIzinList.filter(function(it) {
+      var normSt = (it.statusApproval || 'Pending').toString().trim();
+      if (stFilter !== 'All' && normSt.toLowerCase() !== stFilter.toLowerCase()) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data perizinan sesuai filter.</p>';
+      return;
+    }
+
+    if (_adminTabViewMode.approvalIzin === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>Karyawan & Kuota</th>';
+      tbl += '  <th>Jenis & Durasi</th>';
+      tbl += '  <th>Periode Tanggal</th>';
+      tbl += '  <th>Track Record Cuti 1 Tahun</th>';
+      tbl += '  <th>Alasan</th>';
+      tbl += '  <th style="text-align:center;">Lampiran</th>';
+      tbl += '  <th style="text-align:center;">Status</th>';
+      tbl += '  <th style="text-align:center;min-width:155px;">Keputusan</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < filtered.length; i++) {
+        var it = filtered[i];
+        var stNorm = (it.statusApproval || 'Pending').toString().trim();
+        var isPending = (stNorm.toLowerCase() === 'pending');
+        var pClass = (stNorm === 'Approved') ? 'pill-approved' : (stNorm === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var durHari = (parseInt(it.jumlahHari, 10) || 1) + ' Hari';
+        var sisaCutiStr = (it.sisaCutiUser !== undefined && it.sisaCutiUser !== null) ? ('Sisa Cuti: ' + it.sisaCutiUser + ' Hr') : '';
+
+        var trList = it.trackRecordCutiTahunIni || [];
+        var trDates = trList.map(function(x) {
+          return (x.tanggalMulai === x.tanggalSelesai) ? x.tanggalMulai : (x.tanggalMulai + ' s/d ' + x.tanggalSelesai);
+        });
+        var trCellHtml = (trDates.length > 0)
+          ? '<strong style="color:#0369a1;">' + trDates.length + 'x Approved:</strong><div style="font-size:10.5px;color:#334155;">' + trDates.join('<br>') + '</div>'
+          : '<span style="font-size:11px;color:var(--text-muted);">Belum ada cuti</span>';
+
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td><strong>' + it.nama + '</strong><div style="font-size:10.5px;color:#0d6b88;font-weight:700;">' + sisaCutiStr + '</div><div style="font-size:10px;color:var(--text-muted);">' + it.idIzin + '</div></td>';
+        tbl += '  <td><span class="att-user-role-pill">' + it.tipeIzin + '</span><div style="font-size:11px;font-weight:700;margin-top:3px;">' + durHari + '</div></td>';
+        tbl += '  <td style="white-space:nowrap;">' + it.tanggalMulai + ' s/d ' + it.tanggalSelesai + '</td>';
+        tbl += '  <td>' + trCellHtml + '</td>';
+        tbl += '  <td>' + it.alasan + buildAutoEscalationBadgeHtml(it) + '</td>';
+        tbl += '  <td style="text-align:center;">' + ((it.fileLampiran && it.fileLampiran !== '-') ? '<a href="' + it.fileLampiran + '" target="_blank" style="color:var(--primary-teal);font-weight:700;text-decoration:underline;">Lihat ↗</a>' : '-') + '</td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + pClass + '">' + stNorm + '</span></td>';
+        tbl += '  <td style="text-align:center;">';
+        if (isPending) {
+          tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
+          tbl += '      <button type="button" class="hris-tbl-btn success" onclick="approveIzin(\'' + it.idIzin + '\', \'Approved\', this)">✓ Setujui</button>';
+          tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="approveIzin(\'' + it.idIzin + '\', \'Rejected\', this)">✕ Tolak</button>';
+          tbl += '    </div>';
+        } else {
+          tbl += '    <span style="font-size:11px;color:var(--text-muted);">Selesai</span>';
+        }
+        tbl += '  </td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < filtered.length; j++) {
+        var ic = filtered[j];
+        var stCardNorm = (ic.statusApproval || 'Pending').toString().trim();
+        var isCardPending = (stCardNorm.toLowerCase() === 'pending');
+        var pillCls = (stCardNorm === 'Approved') ? 'pill-approved' : (stCardNorm === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var durCard = (parseInt(ic.jumlahHari, 10) || 1) + ' Hari';
+
+        html += '<div class="list-item-card" style="margin-bottom:0;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + ic.nama + ' — ' + ic.tipeIzin + ' (' + durCard + ')</strong>';
+        html += '    <span class="pill ' + pillCls + '">' + stCardNorm + '</span>';
+        html += '  </div>';
+        html +=    buildAutoEscalationBadgeHtml(ic);
+        html += '  <div style="font-size:12px;font-weight:700;color:#0f172a;">Tgl: ' + ic.tanggalMulai + ' s/d ' + ic.tanggalSelesai + ' <span style="font-weight:400;color:var(--text-muted);">(' + ic.idIzin + ')</span></div>';
+        html +=    buildAdminIzinTrackRecordSummaryHtml(ic);
+        html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + ic.alasan + '</div>';
+        if (ic.fileLampiran && ic.fileLampiran !== '-') {
+          html += '  <div style="margin:4px 0;"><a href="' + ic.fileLampiran + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Lampiran Dokumen ↗</a></div>';
+        }
+        if (isCardPending) {
+          html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Approved\', this)">✓ Setujui</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;background:#ef4444;" onclick="approveIzin(\'' + ic.idIzin + '\', \'Rejected\', this)">✕ Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+  }
+
+  function approveIzin(idIzin, status, btnEl) {
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.innerText = 'Memproses...';
+    }
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminIzinApproval();
+            loadDashboardData();
+          } else {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.innerText = (status === 'Approved') ? '✓ Setujui' : '✕ Tolak';
+            }
+            showToast(res ? res.message : 'Gagal memperbarui status izin', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerText = (status === 'Approved') ? '✓ Setujui' : '✕ Tolak';
+          }
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updatePerizinanStatus(idIzin, status);
+    }
+  }
+
+  // TAB 5: APPROVAL SPJ PERJALANAN DINAS (BERJENJANG: OFFICER TAHAP 1 -> EXECUTIVE FINAL)
+  function loadAdminSPJApproval() {
+    var c = document.getElementById('adminSPJApprovalContainer');
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean SPJ...</p>';
+
+    callServer('getSPJList', { userId: AppState.user.id, role: uRole }, function(res) {
+      _cachedAdminSPJList = (res && res.data) ? res.data : [];
+      syncAdminSubTabNewBadge('approvalSPJ', _cachedAdminSPJList);
+      renderAdminSPJView();
+    });
+  }
+
+  function renderAdminSPJView() {
+    var c = document.getElementById('adminSPJApprovalContainer');
+    if (!c) return;
+
+    var statusEl = document.getElementById('adminSPJStatusFilter');
+    var stFilter = statusEl ? statusEl.value : 'All';
+
+    var filtered = _cachedAdminSPJList.filter(function(s) {
+      if (stFilter !== 'All' && s.statusApproval !== stFilter) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data SPJ sesuai filter.</p>';
+      return;
+    }
+
+    if (_adminTabViewMode.approvalSPJ === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>ID SPJ</th>';
+      tbl += '  <th>Karyawan</th>';
+      tbl += '  <th>Rute Perjalanan</th>';
+      tbl += '  <th style="text-align:center;">Jarak</th>';
+      tbl += '  <th>Tgl Jalan</th>';
+      tbl += '  <th>Keperluan & Jejak Audit</th>';
+      tbl += '  <th style="text-align:center;">Status</th>';
+      tbl += '  <th style="text-align:center;min-width:185px;">Keputusan</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < filtered.length; i++) {
+        var s = filtered[i];
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td><code class="hris-code-id">' + s.idSPJ + '</code></td>';
+        tbl += '  <td><strong>' + s.nama + '</strong></td>';
+        tbl += '  <td>' + s.kotaAsal + ' ➔ ' + s.kotaTujuan + '</td>';
+        tbl += '  <td style="text-align:center;font-weight:700;color:#0d6b88;">' + s.jarakKM + ' KM</td>';
+        tbl += '  <td style="white-space:nowrap;">' + s.tanggalJalan + '</td>';
+        tbl += '  <td>' + s.keperluan + buildAuditTrailNoteHtml(s.auditTrail) + '</td>';
+        tbl += '  <td style="text-align:center;">' + getFinancialApprovalPillHtml(s.statusApproval) + '</td>';
+        tbl += '  <td style="text-align:center;">';
+        tbl +=      getFinancialApprovalButtonsHtml(
+          s.statusApproval,
+          "approveSPJ('" + s.idSPJ + "', '__NEXT_STATUS__')",
+          "approveSPJ('" + s.idSPJ + "', 'Rejected')",
+          true
+        );
+        tbl += '  </td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < filtered.length; j++) {
+        var sc = filtered[j];
+        html += '<div class="list-item-card" style="margin-bottom:0;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + sc.nama + ' (' + sc.jarakKM + ' KM)</strong>';
+        html +=      getFinancialApprovalPillHtml(sc.statusApproval);
+        html += '  </div>';
+        html +=    buildAutoEscalationBadgeHtml(sc);
+        html += '  <div style="font-size:11px;color:var(--text-muted);">ID: ' + sc.idSPJ + ' | Tgl: ' + sc.tanggalJalan + '</div>';
+        html += '  <div style="font-size:12px;">Rute: ' + sc.kotaAsal + ' ➔ ' + sc.kotaTujuan + '</div>';
+        html += '  <div style="font-size:12px;margin:4px 0;">Keperluan: ' + sc.keperluan + '</div>';
+        html +=    buildAuditTrailNoteHtml(sc.auditTrail);
+        html +=    getFinancialApprovalButtonsHtml(
+          sc.statusApproval,
+          "approveSPJ('" + sc.idSPJ + "', '__NEXT_STATUS__')",
+          "approveSPJ('" + sc.idSPJ + "', 'Rejected')",
+          false
+        );
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+  }
+
+  function approveSPJ(idSPJ, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      var actorInfo = AppState.user ? (AppState.user.nama + ' (' + AppState.user.role + ')') : '';
+      google.script.run.withSuccessHandler(function(res) {
+        showToast(res.message, 'success');
+        loadAdminSPJApproval();
+        loadDashboardData();
+      }).updateSPJStatus(idSPJ, status, actorInfo);
+    }
+  }
+
+  // TAB 6: MONITORING CHECKPOINT
+  function loadAdminCheckpointMonitoring() {
+    var c = document.getElementById('adminCheckpointContainer');
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat log checkpoint...</p>';
+
+    callServer('getCheckpointList', { userId: AppState.user.id, role: uRole }, function(res) {
+      _cachedAdminCheckpointList = (res && res.data) ? res.data : [];
+      syncAdminSubTabNewBadge('checkpoint', _cachedAdminCheckpointList);
+      renderAdminCheckpointView();
+    });
+  }
+
+  function renderAdminCheckpointView() {
+    var c = document.getElementById('adminCheckpointContainer');
+    if (!c) return;
+
+    var qEl = document.getElementById('adminCheckpointSearchInput');
+    var q = qEl ? qEl.value.toLowerCase().trim() : '';
+
+    var filtered = _cachedAdminCheckpointList.filter(function(it) {
+      if (!q) return true;
+      return (it.nama && it.nama.toLowerCase().indexOf(q) !== -1) ||
+             (it.role && it.role.toLowerCase().indexOf(q) !== -1) ||
+             (it.lokasiWilayah && it.lokasiWilayah.toLowerCase().indexOf(q) !== -1) ||
+             (it.catatan && it.catatan.toLowerCase().indexOf(q) !== -1);
+    });
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada catatan titik checkpoint lapangan.</p>';
+      return;
+    }
+
+    if (_adminTabViewMode.checkpoint === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>Waktu Check</th>';
+      tbl += '  <th>Petugas</th>';
+      tbl += '  <th>Divisi</th>';
+      tbl += '  <th>Wilayah Maps</th>';
+      tbl += '  <th>Catatan Lapangan</th>';
+      tbl += '  <th style="text-align:center;">Bukti Foto</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < filtered.length; i++) {
+        var it = filtered[i];
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td style="white-space:nowrap;">' + it.waktuCheck + '</td>';
+        tbl += '  <td><strong>' + it.nama + '</strong></td>';
+        tbl += '  <td><span class="att-user-role-pill">' + it.role + '</span></td>';
+        tbl += '  <td><span class="pill pill-approved">' + it.lokasiWilayah + '</span></td>';
+        tbl += '  <td>' + it.catatan + '</td>';
+        tbl += '  <td style="text-align:center;">' + ((it.fotoBukti && it.fotoBukti !== '-') ? '<a href="' + it.fotoBukti + '" target="_blank" style="color:var(--primary-teal);font-weight:700;text-decoration:underline;">Foto ↗</a>' : '-') + '</td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < filtered.length; j++) {
+        var cc = filtered[j];
+        html += '<div class="list-item-card" style="margin-bottom:0;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + cc.nama + ' (' + cc.role + ')</strong>';
+        html += '    <span class="pill pill-approved">' + cc.lokasiWilayah + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:11px;color:var(--text-muted);">Waktu: ' + cc.waktuCheck + '</div>';
+        html += '  <div style="font-size:12px;margin:4px 0;">Catatan: ' + cc.catatan + '</div>';
+        if (cc.fotoBukti && cc.fotoBukti !== '-') {
+          html += '  <a href="' + cc.fotoBukti + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Foto Bukti</a>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+  }
+
+  // TAB 7: APPROVAL KOREKSI ABSENSI
+  function loadAdminKoreksiApproval() {
+    var c = document.getElementById('adminKoreksiContainer');
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean koreksi absensi...</p>';
+
+    callServer('getKoreksiAbsensiList', { userId: AppState.user.id, role: uRole }, function(res) {
+      _cachedAdminKoreksiList = (res && res.data) ? res.data : [];
+      syncAdminSubTabNewBadge('koreksi', _cachedAdminKoreksiList);
+      renderAdminKoreksiView();
+    });
+  }
+
+  function getFallbackMaxKoreksiByRole(roleName) {
+    if (roleName === 'Driver' || roleName === 'Security' || roleName === 'Supervisor Driver' || roleName === 'Komandan Regu' || roleName === 'Supervisor') return 3;
+    if (roleName === 'Staff' || roleName === 'Admin Finance' || roleName === 'Staff HR' || roleName === 'Staff Finance' || isExecutiveManagerRole(roleName)) return 7;
+    return 99;
+  }
+
+  function renderAdminKoreksiView() {
+    var c = document.getElementById('adminKoreksiContainer');
+    if (!c) return;
+
+    var statusEl = document.getElementById('adminKoreksiStatusFilter');
+    var stFilter = statusEl ? statusEl.value : 'All';
+
+    var filtered = _cachedAdminKoreksiList.filter(function(it) {
+      if (stFilter !== 'All' && it.statusApproval !== stFilter) return false;
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada pengajuan koreksi absensi.</p>';
+      return;
+    }
+
+    if (_adminTabViewMode.koreksi === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>Karyawan & Role</th>';
+      tbl += '  <th>Kuota Bulan Ini</th>';
+      tbl += '  <th>Tgl & Jenis</th>';
+      tbl += '  <th>Jam Baru</th>';
+      tbl += '  <th>Alasan</th>';
+      tbl += '  <th style="text-align:center;">Bukti</th>';
+      tbl += '  <th style="text-align:center;">Status</th>';
+      tbl += '  <th style="text-align:center;min-width:165px;">Keputusan</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < filtered.length; i++) {
+        var it = filtered[i];
+        var pClass = (it.statusApproval === 'Approved') ? 'pill-approved' : (it.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var maxLim = it.maxLimit || getFallbackMaxKoreksiByRole(it.role);
+        var usedCnt = it.usedCount || 0;
+        var quotaTxt = isSystemMasterRole(it.role) ? 'Tanpa Batas' : (usedCnt + ' / ' + maxLim + 'x');
+        var isOver = (!isSystemMasterRole(it.role) && usedCnt >= maxLim);
+
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td><strong>' + it.nama + '</strong><div style="font-size:10.5px;color:var(--text-muted);">' + it.role + '</div></td>';
+        tbl += '  <td><span class="pill ' + (isOver ? 'pill-rejected' : 'pill-approved') + '">' + quotaTxt + '</span></td>';
+        tbl += '  <td><strong>' + it.jenisKoreksi + '</strong><div style="font-size:11px;color:var(--text-muted);">' + it.tanggalAbsen + '</div></td>';
+        tbl += '  <td style="font-weight:800;color:#0d6b88;white-space:nowrap;">' + it.jamBaru + ' WIB</td>';
+        tbl += '  <td>' + it.alasan + buildAutoEscalationBadgeHtml(it) + '</td>';
+        tbl += '  <td style="text-align:center;">' + ((it.fotoBukti && it.fotoBukti !== '-') ? '<a href="' + it.fotoBukti + '" target="_blank" style="color:var(--primary-teal);font-weight:700;text-decoration:underline;">Foto ↗</a>' : '-') + '</td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + pClass + '">' + it.statusApproval + '</span></td>';
+        tbl += '  <td style="text-align:center;">';
+        if (it.statusApproval === 'Pending') {
+          tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
+          tbl += '      <button type="button" class="hris-tbl-btn success" onclick="approveKoreksiItem(\'' + it.idKoreksi + '\', \'Approved\')">✓ Setujui</button>';
+          tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="approveKoreksiItem(\'' + it.idKoreksi + '\', \'Rejected\')">✕ Tolak</button>';
+          tbl += '    </div>';
+        } else {
+          tbl += '    <span style="font-size:11px;color:var(--text-muted);">Selesai</span>';
+        }
+        tbl += '  </td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < filtered.length; j++) {
+        var kc = filtered[j];
+        var pillCls = (kc.statusApproval === 'Approved') ? 'pill-approved' : (kc.statusApproval === 'Rejected' ? 'pill-rejected' : 'pill-pending');
+        var maxLimC = kc.maxLimit || getFallbackMaxKoreksiByRole(kc.role);
+        var usedCntC = kc.usedCount || 0;
+        var quotaBadgeText = isSystemMasterRole(kc.role)
+          ? 'Tanpa Batas'
+          : ('Kuota Bulan Ini: ' + usedCntC + ' / ' + maxLimC + ' Kali');
+        var quotaBadgeStyle = (!isSystemMasterRole(kc.role) && usedCntC >= maxLimC)
+          ? 'background:#fee2e2;color:#b91c1c;border:1px solid #fecaca;'
+          : 'background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;';
+
+        html += '<div class="list-item-card" style="margin-bottom:0;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + kc.nama + ' (' + kc.role + ')</strong>';
+        html += '    <span class="pill ' + pillCls + '">' + kc.statusApproval + '</span>';
+        html += '  </div>';
+        html +=    buildAutoEscalationBadgeHtml(kc);
+        html += '  <div style="margin-bottom:6px;">';
+        html += '    <span style="display:inline-block;padding:2px 8px;border-radius:8px;font-size:11px;font-weight:700;' + quotaBadgeStyle + '">' + quotaBadgeText + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:12px;font-weight:700;color:#0d6b88;">Koreksi ' + kc.jenisKoreksi + ' • Tgl: ' + kc.tanggalAbsen + ' • Jam: ' + kc.jamBaru + ' WIB</div>';
+        html += '  <div style="font-size:12px;margin:4px 0;">Alasan: ' + kc.alasan + '</div>';
+        if (kc.fotoBukti && kc.fotoBukti !== '-') {
+          html += '  <div style="margin:4px 0;"><a href="' + kc.fotoBukti + '" target="_blank" style="font-size:11px;color:var(--primary-teal);text-decoration:underline;">Lihat Foto Bukti</a></div>';
+        }
+        if (kc.statusApproval === 'Pending') {
+          html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;" onclick="approveKoreksiItem(\'' + kc.idKoreksi + '\', \'Approved\')">Setujui & Sinkronkan</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:8px;font-size:12px;background:#ef4444;" onclick="approveKoreksiItem(\'' + kc.idKoreksi + '\', \'Rejected\')">Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+  }
+
+  function approveKoreksiItem(idKoreksi, status) {
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminKoreksiApproval();
+            loadDashboardData();
+          } else {
+            showToast(res ? res.message : 'Gagal memproses koreksi absensi', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateKoreksiAbsensiStatus(idKoreksi, status);
+    }
+  }
+
+  // TAB 8: APPROVAL TUKAR / GANTI SHIFT
+  function loadAdminTukarShiftApproval() {
+    var c = document.getElementById('adminTukarShiftContainer');
+    var uRole = AppState.user ? AppState.user.role : 'Super Admin';
+    c.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 20px;">Memuat antrean tukar shift...</p>';
+
+    callServer('getTukarShiftList', { userId: AppState.user.id, role: uRole }, function(res) {
+      _cachedAdminTukarShiftList = (res && res.data) ? res.data : [];
+      syncAdminSubTabNewBadge('tukarShift', _cachedAdminTukarShiftList);
+      renderAdminTukarShiftView();
+    });
+  }
+
+  function renderAdminTukarShiftView() {
+    var c = document.getElementById('adminTukarShiftContainer');
+    if (!c) return;
+
+    var statusEl = document.getElementById('adminTukarShiftStatusFilter');
+    var stFilter = statusEl ? statusEl.value : 'All';
+    var filLow = (stFilter || 'All').toString().trim().toLowerCase();
+
+    var filtered = _cachedAdminTukarShiftList.filter(function(it) {
+      var rowSt = (it.statusHRD || '').toString().trim().toLowerCase();
+      if (filLow !== 'all') {
+        if (filLow === 'pending hrd') {
+          if (rowSt !== 'pending hrd' && rowSt !== 'pending') return false;
+        } else if (rowSt !== filLow) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      c.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Tidak ada data tukar / ganti shift sesuai filter.</p>';
+      return;
+    }
+
+    // Helper normalisasi status agar tombol Approve/Tolak tetap tampil untuk Pending HRD maupun Override Menunggu Rekan
+    var getSwapStatusMeta = function(item) {
+      var stHrd = (item.statusHRD || 'Pending HRD').toString().trim();
+      var stHrdLow = stHrd.toLowerCase();
+      var stRekan = (item.statusRekan || '-').toString().trim();
+      var stRekanLow = stRekan.toLowerCase();
+      var isApproved = (stHrdLow === 'approved');
+      var isRejected = (stHrdLow === 'rejected');
+      var isFinal = (isApproved || isRejected);
+      var isWaitingPeer = (stHrdLow === 'menunggu rekan');
+
+      return {
+        stHrd: stHrd,
+        stRekan: stRekan,
+        isFinal: isFinal,
+        isWaitingPeer: isWaitingPeer,
+        hrdClass: isApproved ? 'pill-approved' : (isRejected ? 'pill-rejected' : 'pill-pending'),
+        peerClass: (stRekanLow.indexOf('disetujui') === 0) ? 'pill-approved' : (stRekanLow.indexOf('ditolak') === 0 ? 'pill-rejected' : 'pill-pending')
+      };
+    };
+
+    var safeJsId = function(rawId) {
+      return escapeMonitoringHtml((rawId || '').toString().replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+    };
+
+    if (_adminTabViewMode.tukarShift === 'table') {
+      var tbl = '<div class="hris-table-wrap">';
+      tbl += '<table class="hris-excel-table">';
+      tbl += '<thead><tr>';
+      tbl += '  <th style="width:42px;text-align:center;">No</th>';
+      tbl += '  <th>Jenis & Tgl Shift</th>';
+      tbl += '  <th>Pemohon</th>';
+      tbl += '  <th>Pengganti</th>';
+      tbl += '  <th>Perubahan Shift</th>';
+      tbl += '  <th>Alasan</th>';
+      tbl += '  <th style="text-align:center;">Status Rekan</th>';
+      tbl += '  <th style="text-align:center;">Status Approval</th>';
+      tbl += '  <th style="text-align:center;min-width:175px;">Keputusan</th>';
+      tbl += '</tr></thead><tbody>';
+
+      for (var i = 0; i < filtered.length; i++) {
+        var it = filtered[i];
+        var meta = getSwapStatusMeta(it);
+        var jsId = safeJsId(it.idTukar);
+
+        tbl += '<tr>';
+        tbl += '  <td style="text-align:center;color:var(--text-muted);">' + (i + 1) + '</td>';
+        tbl += '  <td><strong>' + escapeMonitoringHtml(it.tanggalShift) + '</strong><div style="font-size:10.5px;color:#0d6b88;font-weight:700;">' + escapeMonitoringHtml(it.jenisPengajuan) + '</div></td>';
+        tbl += '  <td><strong>' + escapeMonitoringHtml(it.namaPemohon) + '</strong><div style="font-size:10px;color:var(--text-muted);">' + escapeMonitoringHtml(it.idPemohon) + '</div></td>';
+        tbl += '  <td><strong>' + escapeMonitoringHtml(it.namaPengganti) + '</strong><div style="font-size:10px;color:var(--text-muted);">' + escapeMonitoringHtml(it.idPengganti) + '</div></td>';
+        tbl += '  <td>' + escapeMonitoringHtml(it.shiftPemohon) + ' ⇄ ' + escapeMonitoringHtml(it.shiftPengganti) + '</td>';
+        tbl += '  <td>' + escapeMonitoringHtml(it.alasan) + buildAutoEscalationBadgeHtml(it) + '</td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + meta.peerClass + '">' + escapeMonitoringHtml(meta.stRekan) + '</span></td>';
+        tbl += '  <td style="text-align:center;"><span class="pill ' + meta.hrdClass + '">' + escapeMonitoringHtml(meta.stHrd) + '</span></td>';
+        tbl += '  <td style="text-align:center;">';
+        if (!meta.isFinal) {
+          var tblApproveLbl = meta.isWaitingPeer ? '✓ Setujui (Override)' : '✓ Setujui';
+          var tblApproveTitle = meta.isWaitingPeer ? 'Setujui langsung tanpa menunggu konfirmasi rekan' : 'Setujui pengajuan tukar shift';
+          tbl += '    <div class="hris-tbl-actions" style="justify-content:center;">';
+          tbl += '      <button type="button" class="hris-tbl-btn success" title="' + tblApproveTitle + '" onclick="approveTukarShiftHRD(\'' + jsId + '\', \'Approved\', this)">' + tblApproveLbl + '</button>';
+          tbl += '      <button type="button" class="hris-tbl-btn danger" onclick="approveTukarShiftHRD(\'' + jsId + '\', \'Rejected\', this)">✕ Tolak</button>';
+          tbl += '    </div>';
+          if (meta.isWaitingPeer) {
+            tbl += '    <div style="font-size:10px;color:#b45309;margin-top:3px;">Rekan belum konfirmasi</div>';
+          }
+        } else {
+          tbl += '    <span style="font-size:11px;color:var(--text-muted);">Selesai</span>';
+        }
+        tbl += '  </td>';
+        tbl += '</tr>';
+      }
+
+      tbl += '</tbody></table></div>';
+      c.innerHTML = tbl;
+    } else {
+      var html = '<div class="hris-card-grid-2">';
+      for (var j = 0; j < filtered.length; j++) {
+        var tc = filtered[j];
+        var cMeta = getSwapStatusMeta(tc);
+        var cJsId = safeJsId(tc.idTukar);
+
+        html += '<div class="list-item-card" style="margin-bottom:0;">';
+        html += '  <div class="list-item-header">';
+        html += '    <strong>' + escapeMonitoringHtml(tc.jenisPengajuan) + ' • ' + escapeMonitoringHtml(tc.tanggalShift) + '</strong>';
+        html += '    <span class="pill ' + cMeta.hrdClass + '">' + escapeMonitoringHtml(cMeta.stHrd) + '</span>';
+        html += '  </div>';
+        html +=    buildAutoEscalationBadgeHtml(tc);
+        html += '  <div style="font-size:12px;">Pemohon: <strong>' + escapeMonitoringHtml(tc.namaPemohon) + '</strong> ➔ Pengganti: <strong>' + escapeMonitoringHtml(tc.namaPengganti) + '</strong></div>';
+        html += '  <div style="font-size:12px;color:#0d6b88;font-weight:700;margin:3px 0;">Shift: ' + escapeMonitoringHtml(tc.shiftPemohon) + ' ⇄ ' + escapeMonitoringHtml(tc.shiftPengganti) + '</div>';
+        html += '  <div style="font-size:11.5px;color:var(--text-muted);">Konfirmasi Rekan: <strong>' + escapeMonitoringHtml(cMeta.stRekan) + '</strong> | Alasan: ' + escapeMonitoringHtml(tc.alasan) + '</div>';
+        if (!cMeta.isFinal) {
+          if (cMeta.isWaitingPeer) {
+            html += '  <div style="font-size:11px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:5px 8px;margin-top:7px;">Rekan pengganti belum konfirmasi. Admin / Manager dapat langsung menyetujui (override) atau menolak.</div>';
+          }
+          var cardApproveLbl = cMeta.isWaitingPeer ? '✓ Setujui (Override)' : '✓ Setujui';
+          html += '  <div style="display:flex;gap:8px;margin-top:8px;">';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;" onclick="approveTukarShiftHRD(\'' + cJsId + '\', \'Approved\', this)">' + cardApproveLbl + '</button>';
+          html += '    <button type="button" class="btn-submit" style="padding:7px;font-size:12px;background:#ef4444;" onclick="approveTukarShiftHRD(\'' + cJsId + '\', \'Rejected\', this)">✕ Tolak</button>';
+          html += '  </div>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+      c.innerHTML = html;
+    }
+  }
+
+  function approveTukarShiftHRD(idTukar, status, btnEl) {
+    var origHtml = btnEl ? btnEl.innerHTML : '';
+    var siblingBtns = [];
+    if (btnEl && btnEl.parentNode) {
+      siblingBtns = btnEl.parentNode.querySelectorAll('button');
+      for (var s = 0; s < siblingBtns.length; s++) {
+        siblingBtns[s].disabled = true;
+      }
+      btnEl.innerHTML = 'Memproses...';
+    }
+
+    var restoreBtns = function() {
+      for (var r = 0; r < siblingBtns.length; r++) {
+        siblingBtns[r].disabled = false;
+      }
+      if (btnEl && origHtml) {
+        btnEl.innerHTML = origHtml;
+      }
+    };
+
+    if (typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) {
+            showToast(res.message, 'success');
+            loadAdminTukarShiftApproval();
+            loadDashboardData();
+          } else {
+            restoreBtns();
+            showToast(res ? res.message : 'Gagal memproses tukar shift', 'error');
+          }
+        })
+        .withFailureHandler(function(err) {
+          restoreBtns();
+          showToast('Error Server: ' + err.message, 'error');
+        })
+        .updateTukarShiftHRDStatus(idTukar, status);
+    } else {
+      restoreBtns();
+      showToast('Koneksi server Google Apps Script tidak tersedia.', 'error');
+    }
+  }
+</script>
