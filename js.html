@@ -1,9 +1,36 @@
 <script>
   /* ==========================================================================
-     MODUL LOGIKA UTAMA: STATE, AUTENTIKASI, HAK AKSES ROLE, DASHBOARD,
-                         SINGLE-OPEN SIDEBAR ACCORDION & FAST IMAGE COMPRESSOR
+     MODUL LOGIKA UTAMA (JS): KONFIGURASI ROLE, CACHE SWR, LOGIN, MINI-SIDEBAR
+                              DESKTOP (DEFAULT TERTUTUP), DASHBOARD & CALLSERVER
      File: js.html
      ========================================================================== */
+
+  /* --------------------------------------------------------------------------
+     1. KONSTANTA GLOBAL, STATE APLIKASI, ROLE HELPER & UTILITAS BERSAMA
+     -------------------------------------------------------------------------- */
+  var SESSION_STORAGE_KEY = 'pt_petir_session_v1';
+  var SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
+  var MIN_WORK_HOURS_MS = 9 * 60 * 60 * 1000;
+
+  // Preferensi Mini-Sidebar Desktop (Default awal: tertutup / hanya ikon)
+  var SIDEBAR_COLLAPSED_STORAGE_KEY = 'pt_petir_sidebar_collapsed_v1';
+  var _isDesktopSidebarCollapsed = true;
+  var _sidebarLayoutModeDetected = false;
+  var _sidebarLayoutMode = 'flex';
+  var _sidebarTooltipBound = false;
+  var _wasDesktopViewportForSidebar = (window.innerWidth >= 1024);
+
+  // Pengaturan Stale-While-Revalidate (SWR) cache lokal agar refresh instan
+  var APP_CACHE_PREFIX = 'pt_petir_swr_v1_';
+  var OFFICE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+  var STATS_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+  var _desktopClockTimer = null;
+  var _isFeatureGridExpanded = false;
+  var _bgInitTimers = [];
+  var _isLoadingDashboardStats = false;
+  var _dashboardStatsReqSeq = 0;
+  var _lastProfileSyncedAtMs = 0;
 
   var AppState = {
     user: null,
@@ -11,91 +38,574 @@
     currentLat: 0,
     currentLong: 0,
     currentAccuracy: null,
+    isGpsValid: false,
+    isFakeGpsSuspected: false,
+    gpsWarningMessage: '',
     nearestOfficeText: '',
-    capturedBase64: null,
     cameraStream: null,
     cameraTimeoutTimer: null,
-    faceModel: null,
     faceDetectionInterval: null,
-    isFaceDetected: false,
+    capturedBase64: null,
     todayCheckInFull: '',
     todayCheckOutFull: '',
+    todaySessionCount: 0,
+    isBackupSession: false,
     currentRoleFilter: 'All',
     cachedAttendanceData: []
   };
 
-  var MIN_WORK_HOURS_MS = 9 * 60 * 60 * 1000;
-  var SESSION_STORAGE_KEY = 'pt_petir_hris_session_v1';
-  var SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
-  var _desktopClockTimer = null;
+  var ALL_SIDEBAR_GROUP_IDS = [
+    'sidebarGroupPresensi',
+    'sidebarGroupKinerja',
+    'sidebarGroupOperasional',
+    'sidebarGroupHRD',
+    'sidebarGroupPengaturan'
+  ];
 
-  /* --------------------------------------------------------------------------
-     0. HELPER KOMPRESI GAMBAR CEPAT GLOBAL (540PX / 68% -> ~40-60 KB)
-     -------------------------------------------------------------------------- */
+  var ALL_MANAGED_MENU_IDS = [
+    // Sidebar Grup 1: Absensi & Jadwal Kerja
+    'sidebarMenuPresensiCam',
+    'sidebarMenuRiwayat',
+    'sidebarMenuRosterSaya',
+    'sidebarMenuKoreksi',
+    'sidebarMenuIzin',
+    // Sidebar Grup 2: Kinerja & Penghasilan
+    'sidebarMenuKPISaya',
+    'sidebarMenuRekap',
+    'sidebarMenuSlipGaji',
+    // Sidebar Grup 3: Operasional & Lapangan
+    'sidebarMenuSuratJalan',
+    'sidebarMenuSPJ',
+    'sidebarMenuDriverTracking',
+    'sidebarMenuKlaimSPJ',
+    'sidebarMenuVisitor',
+    'sidebarMenuTukarShift',
+    'sidebarMenuCheckpoint',
+    'sidebarMenuLembur',
+    'sidebarMenuInsiden',
+    // Sidebar Grup 4: HRD, Payroll & Evaluasi
+    'sidebarMenuAdmin',
+    'sidebarMenuPayrollAdmin',
+    'sidebarMenuTagihanKlien',
+    'sidebarMenuKPIAdmin',
+    'sidebarMenuAnalitik',
+    'sidebarMenuApprovalClaims',
+    // Sidebar Grup 5: Pengaturan Shift & Lokasi
+    'sidebarMenuPengumuman',
+    'sidebarMenuLokasi',
+    'sidebarMenuShift',
+    'sidebarMenuRosterAdmin',
+    // Grid Layanan Utama di Beranda
+    'menuHomeIzin',
+    'menuKoreksiAbsen',
+    'menuHomeRoster',
+    'menuHomeKPI',
+    'menuSPJ',
+    'menuDriverTripTracking',
+    'menuDriverKlaim',
+    'menuSecurityVisitor',
+    'menuSecurityTukarShift',
+    'menuCheckpoint',
+    'menuStaffLembur',
+    'menuInsidenLapangan',
+    'menuAdmin',
+    'menuAdminSuratJalan',
+    'menuAdminClaims',
+    'menuAdminPayroll',
+    'menuAdminTagihanKlien',
+    'menuAdminKPI',
+    'menuAdminAnalitik',
+    'menuAdminRoster',
+    'menuAdminPengumuman',
+    'menuAdminLokasi',
+    'menuAdminShift',
+    'menuHomeHistory',
+    'menuMonthlyRecap',
+    'menuSlipGaji',
+    'menuHomeProfil'
+  ];
+
+  function isSystemMasterRole(role) {
+    var r = (role || '').toString().trim();
+    return (r === 'Super Admin' || r === 'Admin');
+  }
+
+  function isExecutiveManagerRole(role) {
+    var r = (role || '').toString().trim();
+    return (
+      r === 'Manager HR' ||
+      r === 'Manager Finance' ||
+      r === 'Manager Operasional' ||
+      r === 'Manager Staff'
+    );
+  }
+
+  function isOfficerLeaderRole(role) {
+    var r = (role || '').toString().trim();
+    return (
+      r === 'Staff HR' ||
+      r === 'Staff Finance' ||
+      r === 'Supervisor' ||
+      r === 'Komandan Regu' ||
+      r === 'Supervisor Driver'
+    );
+  }
+
+  function hasManagementWorkspaceAccess(role) {
+    return (
+      isSystemMasterRole(role) ||
+      isExecutiveManagerRole(role) ||
+      isOfficerLeaderRole(role)
+    );
+  }
+
+  function isClientPortalRole(role) {
+    return ((role || '').toString().trim() === 'Rekanan');
+  }
+
+  function canAccessAllDivisionAttendance(role) {
+    return hasManagementWorkspaceAccess(role);
+  }
+
+  function isSuperAdminUserClient() {
+    return !!(AppState.user && AppState.user.role === 'Super Admin');
+  }
+
+  function getRoleConfig(role) {
+    var r = (role || 'Staff').toString().trim();
+
+    if (isClientPortalRole(r)) {
+      return {
+        isClientPortal: true,
+        homeTitle: 'Portal Monitoring Klien',
+        homeSubtitle: 'Pantau kehadiran, pergantian shift & kinerja personel PT. Petir di lokasi Anda.',
+        sidebarGroups: [],
+        allowedMenus: [],
+        priorityGrid: []
+      };
+    }
+
+    if (isSystemMasterRole(r)) {
+      return {
+        isClientPortal: false,
+        homeTitle: 'Pusat Kendali & Administrasi',
+        homeSubtitle: 'Kelola master karyawan, penempatan klien, surat jalan & persetujuan operasional.',
+        sidebarGroups: [
+          'sidebarGroupPresensi',
+          'sidebarGroupKinerja',
+          'sidebarGroupOperasional',
+          'sidebarGroupHRD',
+          'sidebarGroupPengaturan'
+        ],
+        allowedMenus: [
+          'sidebarMenuRiwayat',
+          'sidebarMenuRekap',
+          'sidebarMenuSlipGaji',
+          'sidebarMenuSuratJalan',
+          'sidebarMenuInsiden',
+          'sidebarMenuAdmin',
+          'sidebarMenuPayrollAdmin',
+          'sidebarMenuTagihanKlien',
+          'sidebarMenuKPIAdmin',
+          'sidebarMenuAnalitik',
+          'sidebarMenuApprovalClaims',
+          'sidebarMenuPengumuman',
+          'sidebarMenuLokasi',
+          'sidebarMenuShift',
+          'sidebarMenuRosterAdmin',
+          'menuAdmin',
+          'menuAdminSuratJalan',
+          'menuAdminClaims',
+          'menuAdminPayroll',
+          'menuAdminTagihanKlien',
+          'menuAdminKPI',
+          'menuAdminAnalitik',
+          'menuAdminRoster',
+          'menuAdminPengumuman',
+          'menuAdminLokasi',
+          'menuAdminShift',
+          'menuInsidenLapangan',
+          'menuHomeHistory',
+          'menuMonthlyRecap',
+          'menuSlipGaji',
+          'menuHomeProfil'
+        ],
+        priorityGrid: [
+          'menuAdmin',
+          'menuAdminSuratJalan',
+          'menuAdminClaims',
+          'menuAdminPayroll',
+          'menuAdminTagihanKlien',
+          'menuAdminKPI',
+          'menuAdminAnalitik',
+          'menuAdminRoster',
+          'menuAdminPengumuman',
+          'menuAdminLokasi',
+          'menuAdminShift',
+          'menuInsidenLapangan',
+          'menuHomeHistory',
+          'menuMonthlyRecap'
+        ]
+      };
+    }
+
+    // Menu dasar bagi seluruh karyawan wajib absen
+    var baseMenus = [
+      'sidebarMenuPresensiCam',
+      'sidebarMenuRiwayat',
+      'sidebarMenuRosterSaya',
+      'sidebarMenuKoreksi',
+      'sidebarMenuIzin',
+      'sidebarMenuKPISaya',
+      'sidebarMenuRekap',
+      'sidebarMenuSlipGaji',
+      'sidebarMenuInsiden',
+      'menuHomeIzin',
+      'menuKoreksiAbsen',
+      'menuHomeRoster',
+      'menuHomeKPI',
+      'menuInsidenLapangan',
+      'menuHomeHistory',
+      'menuMonthlyRecap',
+      'menuSlipGaji',
+      'menuHomeProfil'
+    ];
+
+    if (isExecutiveManagerRole(r)) {
+      var execMenus = baseMenus.concat([
+        'sidebarMenuSuratJalan',
+        'sidebarMenuAdmin',
+        'sidebarMenuKPIAdmin',
+        'sidebarMenuAnalitik',
+        'sidebarMenuApprovalClaims',
+        'sidebarMenuPengumuman',
+        'sidebarMenuRosterAdmin',
+        'sidebarMenuTagihanKlien',
+        'menuAdmin',
+        'menuAdminSuratJalan',
+        'menuAdminClaims',
+        'menuAdminKPI',
+        'menuAdminAnalitik',
+        'menuAdminRoster',
+        'menuAdminPengumuman',
+        'menuAdminTagihanKlien'
+      ]);
+      if (r === 'Manager Finance') {
+        execMenus.push('sidebarMenuPayrollAdmin', 'menuAdminPayroll');
+      }
+      if (r === 'Manager HR') {
+        execMenus.push('sidebarMenuLokasi', 'sidebarMenuShift', 'menuAdminLokasi', 'menuAdminShift');
+      }
+      return {
+        isClientPortal: false,
+        homeTitle: 'Kehadiran & Manajemen',
+        homeSubtitle: 'Absensi kamera selfie GPS, persetujuan akhir & evaluasi kinerja divisi.',
+        sidebarGroups: [
+          'sidebarGroupPresensi',
+          'sidebarGroupKinerja',
+          'sidebarGroupOperasional',
+          'sidebarGroupHRD',
+          'sidebarGroupPengaturan'
+        ],
+        allowedMenus: execMenus,
+        priorityGrid: [
+          'menuAdmin',
+          'menuAdminClaims',
+          'menuAdminPayroll',
+          'menuAdminTagihanKlien',
+          'menuAdminKPI',
+          'menuAdminAnalitik',
+          'menuAdminSuratJalan',
+          'menuAdminRoster',
+          'menuHomeIzin',
+          'menuKoreksiAbsen'
+        ]
+      };
+    }
+
+    if (r === 'Staff HR' || r === 'Staff Finance') {
+      var officerMenus = baseMenus.concat([
+        'sidebarMenuAdmin',
+        'sidebarMenuApprovalClaims',
+        'menuAdmin',
+        'menuAdminClaims'
+      ]);
+      if (r === 'Staff Finance') {
+        officerMenus.push('sidebarMenuPayrollAdmin', 'sidebarMenuTagihanKlien', 'menuAdminPayroll', 'menuAdminTagihanKlien');
+      } else {
+        officerMenus.push('sidebarMenuAnalitik', 'sidebarMenuRosterAdmin', 'sidebarMenuPengumuman', 'sidebarMenuKPIAdmin', 'menuAdminAnalitik', 'menuAdminRoster', 'menuAdminPengumuman', 'menuAdminKPI');
+      }
+      return {
+        isClientPortal: false,
+        homeTitle: 'Kehadiran & Operasional HR/Finance',
+        homeSubtitle: 'Absensi kamera selfie GPS dan verifikasi administrasi tahap pertama.',
+        sidebarGroups: [
+          'sidebarGroupPresensi',
+          'sidebarGroupKinerja',
+          'sidebarGroupOperasional',
+          'sidebarGroupHRD',
+          'sidebarGroupPengaturan'
+        ],
+        allowedMenus: officerMenus,
+        priorityGrid: [
+          'menuAdmin',
+          'menuAdminClaims',
+          'menuAdminPayroll',
+          'menuAdminTagihanKlien',
+          'menuAdminAnalitik',
+          'menuAdminRoster',
+          'menuHomeIzin',
+          'menuKoreksiAbsen',
+          'menuHomeHistory',
+          'menuMonthlyRecap'
+        ]
+      };
+    }
+
+    if (r === 'Supervisor' || r === 'Komandan Regu' || r === 'Supervisor Driver') {
+      var leadMenus = baseMenus.concat([
+        'sidebarMenuAdmin',
+        'sidebarMenuApprovalClaims',
+        'sidebarMenuRosterAdmin',
+        'sidebarMenuKPIAdmin',
+        'sidebarMenuAnalitik',
+        'sidebarMenuCheckpoint',
+        'menuAdmin',
+        'menuAdminClaims',
+        'menuAdminRoster',
+        'menuAdminKPI',
+        'menuAdminAnalitik',
+        'menuCheckpoint'
+      ]);
+      if (r === 'Komandan Regu' || r === 'Supervisor') {
+        leadMenus.push('sidebarMenuVisitor', 'sidebarMenuTukarShift', 'menuSecurityVisitor', 'menuSecurityTukarShift');
+      }
+      if (r === 'Supervisor Driver' || r === 'Supervisor') {
+        leadMenus.push('sidebarMenuSuratJalan', 'sidebarMenuSPJ', 'sidebarMenuDriverTracking', 'sidebarMenuKlaimSPJ', 'menuAdminSuratJalan', 'menuSPJ', 'menuDriverTripTracking', 'menuDriverKlaim');
+      }
+      return {
+        isClientPortal: false,
+        homeTitle: 'Kehadiran & Kendali Lapangan',
+        homeSubtitle: 'Absensi kamera selfie GPS, pemantauan tim & verifikasi operasional lapangan.',
+        sidebarGroups: [
+          'sidebarGroupPresensi',
+          'sidebarGroupKinerja',
+          'sidebarGroupOperasional',
+          'sidebarGroupHRD',
+          'sidebarGroupPengaturan'
+        ],
+        allowedMenus: leadMenus,
+        priorityGrid: [
+          'menuAdmin',
+          'menuAdminClaims',
+          'menuAdminSuratJalan',
+          'menuCheckpoint',
+          'menuSecurityVisitor',
+          'menuSecurityTukarShift',
+          'menuDriverTripTracking',
+          'menuAdminRoster',
+          'menuInsidenLapangan',
+          'menuHomeHistory'
+        ]
+      };
+    }
+
+    if (r === 'Driver') {
+      return {
+        isClientPortal: false,
+        homeTitle: 'Kehadiran & Armada Driver',
+        homeSubtitle: 'Absensi kamera selfie GPS, surat jalan, laporan kendala & klaim BBM/Tol.',
+        sidebarGroups: ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional'],
+        allowedMenus: baseMenus.concat([
+          'sidebarMenuSPJ',
+          'sidebarMenuDriverTracking',
+          'sidebarMenuKlaimSPJ',
+          'sidebarMenuCheckpoint',
+          'menuSPJ',
+          'menuDriverTripTracking',
+          'menuDriverKlaim',
+          'menuCheckpoint'
+        ]),
+        priorityGrid: [
+          'menuDriverTripTracking',
+          'menuDriverKlaim',
+          'menuSPJ',
+          'menuCheckpoint',
+          'menuHomeIzin',
+          'menuKoreksiAbsen',
+          'menuHomeRoster',
+          'menuHomeHistory',
+          'menuInsidenLapangan',
+          'menuSlipGaji'
+        ]
+      };
+    }
+
+    if (r === 'Security') {
+      return {
+        isClientPortal: false,
+        homeTitle: 'Kehadiran & Pos Security',
+        homeSubtitle: 'Absensi kamera selfie GPS, patroli checkpoint, buku tamu & tukar shift.',
+        sidebarGroups: ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional'],
+        allowedMenus: baseMenus.concat([
+          'sidebarMenuVisitor',
+          'sidebarMenuTukarShift',
+          'sidebarMenuCheckpoint',
+          'menuSecurityVisitor',
+          'menuSecurityTukarShift',
+          'menuCheckpoint'
+        ]),
+        priorityGrid: [
+          'menuCheckpoint',
+          'menuSecurityVisitor',
+          'menuSecurityTukarShift',
+          'menuHomeIzin',
+          'menuKoreksiAbsen',
+          'menuHomeRoster',
+          'menuInsidenLapangan',
+          'menuHomeHistory',
+          'menuHomeKPI',
+          'menuSlipGaji'
+        ]
+      };
+    }
+
+    // Default: Staff / Admin Finance
+    return {
+      isClientPortal: false,
+      homeTitle: 'Kehadiran Anda',
+      homeSubtitle: 'Absensi kamera selfie GPS dengan pencocokan otomatis jadwal roster & shift.',
+      sidebarGroups: ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional'],
+      allowedMenus: baseMenus.concat([
+        'sidebarMenuLembur',
+        'sidebarMenuSPJ',
+        'menuStaffLembur',
+        'menuSPJ'
+      ]),
+      priorityGrid: [
+        'menuStaffLembur',
+        'menuHomeIzin',
+        'menuKoreksiAbsen',
+        'menuHomeRoster',
+        'menuHomeKPI',
+        'menuHomeHistory',
+        'menuInsidenLapangan',
+        'menuSPJ',
+        'menuMonthlyRecap',
+        'menuSlipGaji'
+      ]
+    };
+  }
+
+  function showToast(message, type) {
+    var container = document.getElementById('toastContainer');
+    var safeMsg = (message === null || message === undefined) ? '' : String(message).trim();
+    if (!container) {
+      console.log('[' + (type || 'info') + '] ' + safeMsg);
+      return;
+    }
+
+    // Batasi maksimal 3 kartu toast aktif agar area bawah layar HP tetap lega
+    while (container.children.length >= 3) {
+      container.removeChild(container.firstChild);
+    }
+
+    var isErr = (type === 'error');
+    var toast = document.createElement('div');
+    toast.className = 'toast ' + (isErr ? 'error' : 'success');
+    toast.setAttribute('role', isErr ? 'alert' : 'status');
+    toast.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
+
+    var closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'toast-close-btn';
+    closeBtn.setAttribute('aria-label', 'Tutup Notifikasi');
+    closeBtn.textContent = '✕';
+
+    var titleEl = document.createElement('div');
+    titleEl.className = 'toast-title';
+    titleEl.textContent = isErr ? '⚠️ Perhatian' : '✅ Berhasil';
+
+    var bodyEl = document.createElement('p');
+    bodyEl.className = 'toast-body';
+    bodyEl.textContent = safeMsg;
+
+    toast.appendChild(closeBtn);
+    toast.appendChild(titleEl);
+    toast.appendChild(bodyEl);
+    container.appendChild(toast);
+
+    var dismissTimer = null;
+    var isDismissed = false;
+    var dismissToast = function() {
+      if (isDismissed) return;
+      isDismissed = true;
+      if (dismissTimer) {
+        clearTimeout(dismissTimer);
+        dismissTimer = null;
+      }
+      toast.classList.add('is-hiding');
+      setTimeout(function() {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 260);
+    };
+
+    closeBtn.addEventListener('click', dismissToast);
+    // Durasi tampil toast (1.5 detik = 1500 ms; ubah angka ini sesuai kebutuhan)
+    dismissTimer = setTimeout(dismissToast, 1500);
+  }
+
   function compressImageFileToBase64(file, maxDim, quality, callback) {
     if (!file) {
       if (callback) callback('');
       return;
     }
     var targetMax = maxDim || 540;
-    var targetQuality = quality || 0.68;
+    var targetQual = (typeof quality === 'number') ? quality : 0.68;
 
-    var reader = new FileReader();
-    reader.onload = function(e) {
-      var img = new Image();
-      img.onload = function() {
-        var w = img.width;
-        var h = img.height;
-        if (w > targetMax || h > targetMax) {
-          if (w > h) {
-            h = Math.round((h * targetMax) / w);
-            w = targetMax;
-          } else {
-            w = Math.round((w * targetMax) / h);
-            h = targetMax;
+    try {
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        var rawDataUrl = evt.target.result;
+        var img = new Image();
+        img.onload = function() {
+          try {
+            var w = img.width;
+            var h = img.height;
+            if (w > targetMax || h > targetMax) {
+              if (w > h) {
+                h = Math.round((h * targetMax) / w);
+                w = targetMax;
+              } else {
+                w = Math.round((w * targetMax) / h);
+                h = targetMax;
+              }
+            }
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            if (callback) callback(canvas.toDataURL('image/jpeg', targetQual));
+          } catch (canvasErr) {
+            if (callback) callback(rawDataUrl);
           }
-        }
-        var canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        var ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        var compressed = canvas.toDataURL('image/jpeg', targetQuality);
-        if (callback) callback(compressed);
+        };
+        img.onerror = function() {
+          if (callback) callback(rawDataUrl);
+        };
+        img.src = rawDataUrl;
       };
-      img.onerror = function() {
-        if (callback) callback(e.target.result || '');
+      reader.onerror = function() {
+        if (callback) callback('');
       };
-      img.src = e.target.result;
-    };
-    reader.onerror = function() {
+      reader.readAsDataURL(file);
+    } catch (err) {
       if (callback) callback('');
-    };
-    reader.readAsDataURL(file);
+    }
   }
 
-  /* --------------------------------------------------------------------------
-     1. NOTIFIKASI TOAST & BRIDGE SERVER GOOGLE APPS SCRIPT
-     -------------------------------------------------------------------------- */
-  function showToast(message, type) {
-    var container = document.getElementById('toastContainer');
-    if (!container) return;
-
-    var toast = document.createElement('div');
-    toast.className = 'custom-toast ' + (type || 'success');
-    var icon = (type === 'error') ? '⚠️' : '✅';
-    toast.innerHTML = '<span>' + icon + '</span><span>' + message + '</span>';
-    container.appendChild(toast);
-
-    setTimeout(function() {
-      toast.style.opacity = '0';
-      toast.style.transition = 'opacity 0.25s ease';
-      setTimeout(function() {
-        if (toast.parentNode) toast.parentNode.removeChild(toast);
-      }, 260);
-    }, 3400);
-  }
-
+  // Wrapper Aman google.script.run: deteksi fungsi belum ter-deploy & tangkap error sinkron
   function callServer(funcName, payload, onSuccess, onError) {
     if (typeof google === 'undefined' || !google.script || !google.script.run) {
       showToast('Koneksi server Google Apps Script tidak tersedia.', 'error');
@@ -113,10 +623,24 @@
         if (onError) onError(err);
       });
 
-    if (payload !== null && payload !== undefined) {
-      runner[funcName](payload);
-    } else {
-      runner[funcName]();
+    try {
+      // Mencegah hang senyap bila fungsi .gs belum ikut ter-deploy pada versi aktif /exec
+      if (typeof runner[funcName] !== 'function') {
+        var missingErr = new Error('Fungsi server "' + funcName + '" belum aktif. Simpan file .gs terkait lalu Deploy → Edit → Versi Baru.');
+        console.error(missingErr.message);
+        showToast(missingErr.message, 'error');
+        if (onError) onError(missingErr);
+        return;
+      }
+      if (payload !== null && payload !== undefined) {
+        runner[funcName](payload);
+      } else {
+        runner[funcName]();
+      }
+    } catch (syncErr) {
+      console.error('Sync Call Error (' + funcName + '):', syncErr);
+      showToast('Gagal memanggil server (' + funcName + '): ' + (syncErr && syncErr.message ? syncErr.message : 'Error'), 'error');
+      if (onError) onError(syncErr);
     }
   }
 
@@ -158,6 +682,148 @@
       };
       localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(record));
     } catch (e) {}
+  }
+
+  function getLocalWibParts_(epochMs) {
+    var wibMs = (epochMs || Date.now()) + (7 * 60 * 60 * 1000);
+    var d = new Date(wibMs);
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+    var dd = pad(d.getUTCDate());
+    var mm = pad(d.getUTCMonth() + 1);
+    var yyyy = d.getUTCFullYear().toString();
+    return {
+      dateIndo: dd + '/' + mm + '/' + yyyy,
+      monthYear: mm + '/' + yyyy
+    };
+  }
+
+  function writeSwrCache_(key, dataObj) {
+    try {
+      localStorage.setItem(APP_CACHE_PREFIX + key, JSON.stringify({
+        data: dataObj,
+        savedAt: Date.now()
+      }));
+    } catch (e) {}
+  }
+
+  function readSwrCache_(key, maxAgeMs) {
+    try {
+      var raw = localStorage.getItem(APP_CACHE_PREFIX + key);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || parsed.data === undefined || !parsed.savedAt) return null;
+      var ageMs = Date.now() - parsed.savedAt;
+      if (ageMs < 0) ageMs = 0;
+      return {
+        data: parsed.data,
+        savedAt: parsed.savedAt,
+        isExpired: (typeof maxAgeMs === 'number' && maxAgeMs > 0) ? (ageMs > maxAgeMs) : false
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearAllSwrCache_() {
+    try {
+      var keysToRemove = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(APP_CACHE_PREFIX) === 0) {
+          keysToRemove.push(k);
+        }
+      }
+      for (var j = 0; j < keysToRemove.length; j++) {
+        localStorage.removeItem(keysToRemove[j]);
+      }
+    } catch (e) {}
+  }
+
+  function clearBgInitTimers_() {
+    if (_bgInitTimers && _bgInitTimers.length > 0) {
+      for (var i = 0; i < _bgInitTimers.length; i++) {
+        clearTimeout(_bgInitTimers[i]);
+      }
+    }
+    _bgInitTimers = [];
+  }
+
+  function saveDashboardStatsToCache_(userId, st) {
+    if (!userId || !st) return;
+    var serverOffsetMs = (st.activeShift && st.activeShift.serverTimeMs)
+      ? (st.activeShift.serverTimeMs - Date.now())
+      : 0;
+    var wibNow = getLocalWibParts_(Date.now() + serverOffsetMs);
+    var snapshot = {};
+    for (var k in st) {
+      if (Object.prototype.hasOwnProperty.call(st, k)) {
+        snapshot[k] = st[k];
+      }
+    }
+    snapshot._savedDateIndo = wibNow.dateIndo;
+    snapshot._savedMonthYear = wibNow.monthYear;
+    snapshot._cachedOffsetMs = serverOffsetMs;
+    writeSwrCache_('stats_' + userId, snapshot);
+  }
+
+  function restoreCachedDashboardSnapshot_(user) {
+    if (!user || !user.id) return false;
+
+    // 1. Pulihkan titik lokasi kantor dari cache lokal agar geofencing langsung siap
+    var cachedOffices = readSwrCache_('offices', OFFICE_CACHE_TTL_MS);
+    if (cachedOffices && Array.isArray(cachedOffices.data) && cachedOffices.data.length > 0) {
+      AppState.officeLocations = cachedOffices.data;
+    }
+
+    // 2. Pulihkan ringkasan eksekutif untuk Super Admin / Admin
+    if (isSystemMasterRole(user.role)) {
+      var cachedExec = readSwrCache_('exec_' + user.id, STATS_CACHE_MAX_AGE_MS);
+      if (cachedExec && cachedExec.data) {
+        applyAdminExecutiveSummaryUI_(cachedExec.data);
+        return true;
+      }
+      return false;
+    }
+
+    if (isClientPortalRole(user.role)) return false;
+
+    // 3. Pulihkan statistik & jadwal shift karyawan secara instan sambil menunggu server
+    var cachedStatsWrap = readSwrCache_('stats_' + user.id, STATS_CACHE_MAX_AGE_MS);
+    if (!cachedStatsWrap || !cachedStatsWrap.data) return false;
+
+    var st = cachedStatsWrap.data;
+    var wibNow = getLocalWibParts_(Date.now());
+    var isSameDay = (st._savedDateIndo === wibNow.dateIndo);
+    var isSameMonth = (st._savedMonthYear === wibNow.monthYear);
+
+    if (isSameDay) {
+      if (typeof applyDashboardStatsSnapshot_ === 'function') {
+        applyDashboardStatsSnapshot_(st, true);
+      }
+      return true;
+    }
+
+    // Jika sudah ganti hari tapi masih bulan yang sama, tampilkan angka bulanan dulu
+    if (isSameMonth) {
+      var partial = {
+        masuk: '--:--',
+        keluar: '--:--',
+        terlambat: st.terlambat || '0x',
+        totalKehadiran: st.totalKehadiran || '0 Hari',
+        sisaCuti: st.sisaCuti,
+        waktuMasukFull: '',
+        waktuKeluarFull: '',
+        todaySessionCount: 0,
+        isBackupSession: false,
+        activeShift: null
+      };
+      if (typeof applyDashboardStatsSnapshot_ === 'function') {
+        applyDashboardStatsSnapshot_(partial, true);
+      }
+      return true;
+    }
+
+    return false;
   }
 
   function restoreUserSession() {
@@ -216,7 +882,17 @@
     if (typeof stopCameraStream === 'function') {
       stopCameraStream();
     }
+    hideSidebarMiniTooltip_();
+    clearBgInitTimers_();
+    _isLoadingDashboardStats = false;
+    _dashboardStatsReqSeq++;
+    _lastProfileSyncedAtMs = 0;
     AppState.user = null;
+    AppState.officeLocations = [];
+    if (typeof syncUserGateCacheReset_ === 'function') {
+      syncUserGateCacheReset_();
+    }
+    clearAllSwrCache_();
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
     } catch (e) {}
@@ -237,13 +913,23 @@
   }
 
   /* --------------------------------------------------------------------------
-     3. INISIALISASI DASHBOARD & PENGATURAN HAK AKSES TIAP ROLE
+     3. INISIALISASI DASHBOARD, MATRIKS HAK AKSES ROLE & SHOW MORE LAYANAN
      -------------------------------------------------------------------------- */
   function initializeAppAfterLogin(user) {
+    if (user && !user.wajibFotoAbsen) {
+      user.wajibFotoAbsen = 'Ya';
+    }
     AppState.user = user;
 
+    // Terapkan class mini-sidebar sebelum viewport tampil agar tidak terjadi kedipan lebar
+    var viewportEl = document.getElementById('appViewport');
+    _isDesktopSidebarCollapsed = getSavedSidebarCollapsedState_();
+    if (viewportEl && window.innerWidth >= 1024 && _isDesktopSidebarCollapsed) {
+      viewportEl.classList.add('sidebar-collapsed', 'sidebar-no-transition');
+    }
+
     document.getElementById('authScreen').style.display = 'none';
-    document.getElementById('appViewport').style.display = 'flex';
+    if (viewportEl) viewportEl.style.display = 'flex';
 
     var hour = new Date().getHours();
     var greet = (hour < 11) ? 'Selamat Pagi,' : ((hour < 15) ? 'Selamat Siang,' : ((hour < 18) ? 'Selamat Sore,' : 'Selamat Malam,'));
@@ -257,34 +943,94 @@
     if (sbRole) sbRole.innerText = user.role;
 
     var avatarEmoji = '👤';
-    if (user.role === 'Driver') avatarEmoji = '🚛';
-    else if (user.role === 'Security') avatarEmoji = '👮';
-    else if (user.role === 'Super Admin') avatarEmoji = '🛡️';
-    else if (user.role === 'Rekanan') avatarEmoji = '🏢';
+    if (user.role === 'Driver' || user.role === 'Supervisor Driver') avatarEmoji = '🚛';
+    else if (user.role === 'Security' || user.role === 'Komandan Regu') avatarEmoji = '👮';
+    else if (isSystemMasterRole(user.role)) avatarEmoji = '🛡️';
+    else if (isExecutiveManagerRole(user.role)) avatarEmoji = '👔';
+    else if (isClientPortalRole(user.role)) avatarEmoji = '🏢';
     document.getElementById('userAvatarEmoji').innerText = avatarEmoji;
 
     startDesktopClock();
     setupRoleSpecificMenus(user.role);
+    initDesktopSidebarState_();
 
-    if (user.role === 'Rekanan') {
+    // Bersihkan timer & antrean lama bila user berpindah akun dalam 1 tab
+    clearBgInitTimers_();
+    _isLoadingDashboardStats = false;
+    _dashboardStatsReqSeq++;
+    _lastProfileSyncedAtMs = 0;
+
+    // Tampilkan data cache lokal secara instan (< 0,1 detik) sebelum server merespons
+    restoreCachedDashboardSnapshot_(user);
+
+    var officesWrap = readSwrCache_('offices', OFFICE_CACHE_TTL_MS);
+    var isOfficeCacheFresh = !!(
+      AppState.officeLocations &&
+      AppState.officeLocations.length > 0 &&
+      officesWrap &&
+      !officesWrap.isExpired
+    );
+
+    var cfg = getRoleConfig(user.role);
+    var initUserId = user.id;
+
+    // PRIORITAS 1 (0ms): Hanya tembak 1 request utama agar server tidak antre/cold-start bertumpuk
+    if (cfg.isClientPortal) {
       if (typeof initRekananPortalView === 'function') {
         initRekananPortalView();
       }
+    } else if (isSystemMasterRole(user.role)) {
+      loadAdminExecutiveSummary();
     } else {
-      fetchOffices();
-      loadDashboardData();
-      if (typeof loadDashboardAnnouncements === 'function') {
-        loadDashboardAnnouncements();
-      }
+      loadDashboardData(true);
+    }
+
+    // PRIORITAS 2 (Bertahap): Sinkronisasi lokasi, profil, dan pengumuman di latar belakang
+    if (!cfg.isClientPortal) {
+      var officesDelayMs = isOfficeCacheFresh ? 1400 : (isSystemMasterRole(user.role) ? 300 : 600);
+      _bgInitTimers.push(setTimeout(function() {
+        if (!AppState.user || AppState.user.id !== initUserId) return;
+        fetchOffices();
+      }, officesDelayMs));
+
+      _bgInitTimers.push(setTimeout(function() {
+        if (!AppState.user || AppState.user.id !== initUserId) return;
+        if (typeof loadDashboardAnnouncements === 'function') {
+          loadDashboardAnnouncements();
+        }
+      }, 1600));
+    }
+
+    // Sinkronkan penempatanKlien & wajibFotoAbsen terbaru tanpa memblokir request utama
+    _bgInitTimers.push(setTimeout(function() {
+      if (!AppState.user || AppState.user.id !== initUserId) return;
+      callServer('getUserFullProfile', initUserId, function(profRes) {
+        if (!AppState.user || AppState.user.id !== initUserId) return;
+        if (profRes && profRes.success && profRes.profile) {
+          _lastProfileSyncedAtMs = Date.now();
+          AppState.user.penempatanKlien = profRes.profile.penempatanKlien || 'Internal PT. Petir';
+          AppState.user.sisaCuti = profRes.profile.sisaCuti;
+          AppState.user.wajibFotoAbsen = profRes.profile.wajibFotoAbsen || 'Ya';
+          saveUserSession(AppState.user, !!localStorage.getItem(SESSION_STORAGE_KEY));
+        }
+      });
+    }, 1000));
+  }
+
+  function handleMobileBottomLayananClick() {
+    if (!AppState.user) return;
+    if (hasManagementWorkspaceAccess(AppState.user.role)) {
+      openAdminModal();
+    } else {
+      openIzinModal();
     }
   }
 
   function setupRoleSpecificMenus(role) {
-    var isRekanan = (role === 'Rekanan');
-    var isAdmin = (role === 'Super Admin');
-    var isDriver = (role === 'Driver');
-    var isSecurity = (role === 'Security');
-    var isStaff = (role === 'Staff');
+    var cfg = getRoleConfig(role);
+    var isRekanan = cfg.isClientPortal;
+    var isMaster = isSystemMasterRole(role);
+    var isExec = isExecutiveManagerRole(role);
 
     var homeView = document.getElementById('homeDashboardView');
     var rekView = document.getElementById('rekananWorkspaceView');
@@ -292,25 +1038,67 @@
 
     if (adminInlineView) adminInlineView.style.display = 'none';
 
+    document.getElementById('topHeaderMainTitle').innerText = cfg.homeTitle;
+    document.getElementById('topHeaderSubTitle').innerText = cfg.homeSubtitle;
+
+    var sbHomeLabel = document.getElementById('sidebarHomeLabel');
+    if (sbHomeLabel) {
+      sbHomeLabel.innerText = isRekanan ? 'Monitoring Lokasi' : 'Beranda Utama';
+    }
+
+    var sbRekapSpan = document.querySelector('#sidebarMenuRekap span');
+    var homeRekapLabel = document.querySelector('#menuMonthlyRecap .feature-label');
+    if (isMaster || isExec) {
+      if (sbRekapSpan) sbRekapSpan.innerText = 'Rekap & Reimbursement';
+      if (homeRekapLabel) homeRekapLabel.innerText = 'Rekap & Reimbursement';
+    } else {
+      if (sbRekapSpan) sbRekapSpan.innerText = 'Rekap & E-Slip';
+      if (homeRekapLabel) homeRekapLabel.innerText = 'Rekap & E-Slip';
+    }
+
+    var sbAdminSpan = document.querySelector('#sidebarMenuAdmin span');
+    var homeAdminLabel = document.querySelector('#menuAdmin .feature-label');
+    if (isMaster) {
+      if (sbAdminSpan) sbAdminSpan.innerText = 'Karyawan & Akun Klien';
+      if (homeAdminLabel) homeAdminLabel.innerText = 'Admin Panel';
+    } else if (hasManagementWorkspaceAccess(role)) {
+      if (sbAdminSpan) sbAdminSpan.innerText = 'Approval & Monitoring';
+      if (homeAdminLabel) homeAdminLabel.innerText = 'Approval HRIS';
+    }
+
+    var allowedGroupSet = {};
+    cfg.sidebarGroups.forEach(function(g) { allowedGroupSet[g] = true; });
+    ALL_SIDEBAR_GROUP_IDS.forEach(function(gid) {
+      var gEl = document.getElementById(gid);
+      if (gEl) {
+        gEl.style.display = allowedGroupSet[gid] ? 'flex' : 'none';
+      }
+    });
+
+    var allowedMenuSet = {};
+    cfg.allowedMenus.forEach(function(m) { allowedMenuSet[m] = true; });
+    ALL_MANAGED_MENU_IDS.forEach(function(mid) {
+      var el = document.getElementById(mid);
+      if (!el) return;
+      var isAllowed = !!allowedMenuSet[mid];
+      el.dataset.roleAllowed = isAllowed ? '1' : '0';
+      el.style.display = isAllowed ? 'flex' : 'none';
+    });
+
+    var execSummarySec = document.getElementById('adminExecutiveSummarySection');
+    var execQuickCard = document.getElementById('adminExecutiveQuickCard');
+    var empStatsGrid = document.getElementById('employeeStatsGrid');
+    var empPresenceCard = document.getElementById('employeePresenceActionCard');
+    var svcTitleEl = document.getElementById('homeServicesSectionTitle');
+
+    var botLayanan = document.getElementById('botNavLayananBtn');
+    var botLayananLbl = document.getElementById('botNavLayananLabel');
+    var botCam = document.getElementById('botNavCameraBtn');
+    var botRiwayat = document.getElementById('botNavRiwayatBtn');
+
     if (isRekanan) {
       if (homeView) homeView.style.display = 'none';
       if (rekView) rekView.style.display = 'block';
-
-      document.getElementById('topHeaderMainTitle').innerText = 'Portal Monitoring Rekanan';
-      document.getElementById('topHeaderSubTitle').innerText = 'Pemantauan kedisiplinan, shift & aktivitas personel PT. Petir di lokasi Anda.';
-
-      var sbHomeLabel = document.getElementById('sidebarHomeLabel');
-      if (sbHomeLabel) sbHomeLabel.innerText = 'Monitoring Lokasi';
-
-      var hideGroups = ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional', 'sidebarGroupHRD', 'sidebarGroupPengaturan'];
-      hideGroups.forEach(function(gid) {
-        var el = document.getElementById(gid);
-        if (el) el.style.display = 'none';
-      });
-
-      var botLayanan = document.getElementById('botNavLayananBtn');
-      var botCam = document.getElementById('botNavCameraBtn');
-      var botRiwayat = document.getElementById('botNavRiwayatBtn');
       if (botLayanan) botLayanan.style.display = 'none';
       if (botCam) botCam.style.display = 'none';
       if (botRiwayat) botRiwayat.style.display = 'none';
@@ -320,66 +1108,291 @@
     if (homeView) homeView.style.display = 'block';
     if (rekView) rekView.style.display = 'none';
 
-    document.getElementById('topHeaderMainTitle').innerText = 'Kehadiran Anda';
-    document.getElementById('topHeaderSubTitle').innerText = 'Presensi kamera selfie GPS dengan pencocokan otomatis jadwal roster & shift.';
+    if (isMaster) {
+      if (execSummarySec) execSummarySec.style.display = 'grid';
+      if (execQuickCard) execQuickCard.style.display = 'block';
+      if (empStatsGrid) empStatsGrid.style.display = 'none';
+      if (empPresenceCard) empPresenceCard.style.display = 'none';
+      if (svcTitleEl) svcTitleEl.innerText = 'Menu Administrasi & Operasional';
 
-    var sbHomeLbl = document.getElementById('sidebarHomeLabel');
-    if (sbHomeLbl) sbHomeLbl.innerText = 'Beranda Utama';
+      if (botLayanan) botLayanan.style.display = 'flex';
+      if (botLayananLbl) botLayananLbl.innerText = 'Admin';
+      if (botCam) botCam.style.display = 'none';
+      if (botRiwayat) botRiwayat.style.display = 'flex';
+    } else {
+      if (execSummarySec) execSummarySec.style.display = 'none';
+      if (execQuickCard) execQuickCard.style.display = 'none';
+      if (empStatsGrid) empStatsGrid.style.display = 'grid';
+      if (empPresenceCard) empPresenceCard.style.display = 'block';
+      if (svcTitleEl) svcTitleEl.innerText = hasManagementWorkspaceAccess(role) ? 'Layanan & Manajemen' : 'Layanan Utama';
 
-    var botLayanan2 = document.getElementById('botNavLayananBtn');
-    var botCam2 = document.getElementById('botNavCameraBtn');
-    var botRiwayat2 = document.getElementById('botNavRiwayatBtn');
-    if (botLayanan2) botLayanan2.style.display = 'flex';
-    if (botCam2) botCam2.style.display = 'flex';
-    if (botRiwayat2) botRiwayat2.style.display = 'flex';
+      if (botLayanan) botLayanan.style.display = 'flex';
+      if (botLayananLbl) botLayananLbl.innerText = hasManagementWorkspaceAccess(role) ? 'Approval' : 'Layanan';
+      if (botCam) botCam.style.display = 'flex';
+      if (botRiwayat) botRiwayat.style.display = 'flex';
+    }
 
-    ['sidebarGroupPresensi', 'sidebarGroupKinerja', 'sidebarGroupOperasional'].forEach(function(gid) {
-      var el = document.getElementById(gid);
-      if (el) el.style.display = 'flex';
+    _isFeatureGridExpanded = false;
+    applyFeatureGridShowMore(false);
+  }
+
+  function applyFeatureGridShowMore(expanded) {
+    var grid = document.getElementById('homeFeatureGrid');
+    var moreBtn = document.getElementById('btnToggleFeatureGridMore');
+    var moreTxt = document.getElementById('btnFeatureShowMoreText');
+    if (!grid) return;
+
+    var role = AppState.user ? AppState.user.role : 'Staff';
+    var cfg = getRoleConfig(role);
+    var priorityOrder = cfg.priorityGrid || [];
+
+    for (var p = priorityOrder.length - 1; p >= 0; p--) {
+      var pEl = document.getElementById(priorityOrder[p]);
+      if (pEl && pEl.parentNode === grid) {
+        grid.insertBefore(pEl, grid.firstChild);
+      }
+    }
+
+    var allItems = Array.prototype.slice.call(grid.querySelectorAll('.feature-item'));
+    var allowedItems = allItems.filter(function(el) {
+      return el.dataset.roleAllowed === '1';
     });
 
-    var setElShow = function(id, visible, displayType) {
-      var el = document.getElementById(id);
-      if (el) el.style.display = visible ? (displayType || 'flex') : 'none';
-    };
+    var maxVisibleCollapsed = (window.innerWidth >= 1024) ? 10 : 6;
 
-    setElShow('menuSPJ', (isDriver || isStaff || isAdmin), 'flex');
-    setElShow('sidebarMenuSPJ', (isDriver || isStaff || isAdmin), 'flex');
+    if (allowedItems.length <= maxVisibleCollapsed) {
+      allowedItems.forEach(function(el) { el.style.display = 'flex'; });
+      if (moreBtn) moreBtn.style.display = 'none';
+      return;
+    }
 
-    setElShow('menuDriverTripTracking', (isDriver || isAdmin), 'flex');
-    setElShow('sidebarMenuDriverTracking', (isDriver || isAdmin), 'flex');
-    setElShow('menuDriverKlaim', (isDriver || isAdmin), 'flex');
-    setElShow('sidebarMenuKlaimSPJ', (isDriver || isAdmin), 'flex');
+    for (var i = 0; i < allowedItems.length; i++) {
+      if (expanded || i < maxVisibleCollapsed) {
+        allowedItems[i].style.display = 'flex';
+      } else {
+        allowedItems[i].style.display = 'none';
+      }
+    }
 
-    setElShow('menuSecurityVisitor', (isSecurity || isAdmin), 'flex');
-    setElShow('sidebarMenuVisitor', (isSecurity || isAdmin), 'flex');
-    setElShow('menuSecurityTukarShift', (isSecurity || isAdmin), 'flex');
-    setElShow('sidebarMenuTukarShift', (isSecurity || isAdmin), 'flex');
+    if (moreBtn) moreBtn.style.display = 'inline-flex';
+    if (moreTxt) {
+      moreTxt.innerText = expanded ? 'Show Less' : 'Show More';
+    }
+  }
 
-    setElShow('menuCheckpoint', (isDriver || isSecurity || isAdmin), 'flex');
-    setElShow('sidebarMenuCheckpoint', (isDriver || isSecurity || isAdmin), 'flex');
-
-    setElShow('menuStaffLembur', (isStaff || isAdmin), 'flex');
-    setElShow('sidebarMenuLembur', (isStaff || isAdmin), 'flex');
-
-    setElShow('sidebarGroupHRD', isAdmin, 'flex');
-    setElShow('sidebarGroupPengaturan', isAdmin, 'flex');
-
-    var adminMenuIds = [
-      'sidebarMenuAdmin', 'sidebarMenuPayrollAdmin', 'sidebarMenuKPIAdmin',
-      'sidebarMenuAnalitik', 'sidebarMenuApprovalClaims',
-      'sidebarMenuPengumuman', 'sidebarMenuLokasi', 'sidebarMenuShift', 'sidebarMenuRosterAdmin',
-      'menuAdminPengumuman', 'menuAdminLokasi', 'menuAdminShift',
-      'menuAdminClaims', 'menuAdminAnalitik', 'menuAdmin'
-    ];
-    adminMenuIds.forEach(function(mid) {
-      setElShow(mid, isAdmin, 'flex');
-    });
+  function toggleFeatureGridShowMore() {
+    _isFeatureGridExpanded = !_isFeatureGridExpanded;
+    applyFeatureGridShowMore(_isFeatureGridExpanded);
   }
 
   /* --------------------------------------------------------------------------
-     4. NAVIGASI SIDEBAR SINGLE-OPEN ACCORDION, PANEL INLINE & JAM REAL-TIME
+     4. NAVIGASI SIDEBAR, MINI-SIDEBAR DESKTOP (DEFAULT TERTUTUP), TOOLTIP,
+        SINGLE-OPEN ACCORDION, PANEL INLINE & JAM REAL-TIME
      -------------------------------------------------------------------------- */
+  function getSavedSidebarCollapsedState_() {
+    try {
+      var saved = localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+      if (saved === '0') return false;
+      if (saved === '1') return true;
+    } catch (e) {}
+    // Default saat pertama kali login di desktop: tertutup (mini-sidebar hanya ikon)
+    return true;
+  }
+
+  function saveSidebarCollapsedState_(isCollapsed) {
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, isCollapsed ? '1' : '0');
+    } catch (e) {}
+  }
+
+  function detectDesktopSidebarLayoutMode_() {
+    var viewport = document.getElementById('appViewport');
+    var sidebar = document.getElementById('desktopSidebar');
+    var mainBody = document.querySelector('.main-body-container');
+    if (!viewport || !sidebar || window.innerWidth < 1024) return;
+
+    if (!_sidebarLayoutModeDetected && viewport.style.display !== 'none') {
+      var wasCollapsed = viewport.classList.contains('sidebar-collapsed');
+      if (wasCollapsed) viewport.classList.remove('sidebar-collapsed');
+
+      var vpStyle = window.getComputedStyle(viewport);
+      var sbStyle = window.getComputedStyle(sidebar);
+      var mainStyle = mainBody ? window.getComputedStyle(mainBody) : null;
+
+      if (sbStyle.position === 'fixed') {
+        var padL = mainStyle ? (parseFloat(mainStyle.paddingLeft) || 0) : 0;
+        var marL = mainStyle ? (parseFloat(mainStyle.marginLeft) || 0) : 0;
+        if (padL > 100) {
+          _sidebarLayoutMode = 'fixed-padding';
+        } else if (marL > 100) {
+          _sidebarLayoutMode = 'fixed-margin';
+        } else {
+          _sidebarLayoutMode = 'fixed-margin';
+        }
+      } else if (vpStyle.display === 'grid') {
+        _sidebarLayoutMode = 'grid';
+      } else {
+        _sidebarLayoutMode = 'flex';
+      }
+
+      if (wasCollapsed) viewport.classList.add('sidebar-collapsed');
+      _sidebarLayoutModeDetected = true;
+    }
+
+    viewport.classList.toggle('sidebar-uses-fixed', _sidebarLayoutMode === 'fixed-margin');
+    viewport.classList.toggle('sidebar-uses-fixed-pad', _sidebarLayoutMode === 'fixed-padding');
+    viewport.classList.toggle('sidebar-uses-grid', _sidebarLayoutMode === 'grid');
+  }
+
+  function hideSidebarMiniTooltip_() {
+    var tip = document.getElementById('sidebarMiniTooltip');
+    if (tip) {
+      tip.classList.remove('is-visible');
+      tip.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function getSidebarElementTooltipText_(el) {
+    if (!el) return '';
+    if (el.id === 'sidebarUserCard') {
+      var nm = document.getElementById('sidebarUserName');
+      var rl = document.getElementById('sidebarUserRole');
+      var nameTxt = nm ? nm.textContent.trim() : '';
+      var roleTxt = rl ? rl.textContent.trim() : '';
+      return roleTxt ? (nameTxt + ' (' + roleTxt + ')') : nameTxt;
+    }
+    if (el.classList.contains('sidebar-group-toggle')) {
+      var gSpan = el.querySelector('.sidebar-group-title > span');
+      return gSpan ? gSpan.textContent.trim() : '';
+    }
+    var btnSpan = el.querySelector(':scope > span');
+    if (btnSpan) return btnSpan.textContent.trim();
+    return el.getAttribute('data-mini-label') || el.getAttribute('title') || '';
+  }
+
+  function showSidebarMiniTooltip_(anchorEl) {
+    var viewport = document.getElementById('appViewport');
+    var tip = document.getElementById('sidebarMiniTooltip');
+    if (!viewport || !tip || !anchorEl) return;
+    if (window.innerWidth < 1024 || !viewport.classList.contains('sidebar-collapsed')) {
+      hideSidebarMiniTooltip_();
+      return;
+    }
+
+    var label = getSidebarElementTooltipText_(anchorEl);
+    if (!label) {
+      hideSidebarMiniTooltip_();
+      return;
+    }
+
+    var rect = anchorEl.getBoundingClientRect();
+    tip.textContent = label;
+    tip.style.left = Math.round(rect.right + 10) + 'px';
+    tip.style.top = Math.round(rect.top + (rect.height / 2)) + 'px';
+    tip.classList.add('is-visible');
+    tip.setAttribute('aria-hidden', 'false');
+  }
+
+  function initDesktopSidebarTooltips_() {
+    if (_sidebarTooltipBound) return;
+    var sidebar = document.getElementById('desktopSidebar');
+    if (!sidebar) return;
+    _sidebarTooltipBound = true;
+
+    var targets = sidebar.querySelectorAll('#sidebarUserCard, #sidebarMenuHome, .sidebar-group-toggle, #sidebarMenuProfil, .sidebar-footer .logout-btn');
+    targets.forEach(function(el) {
+      el.addEventListener('mouseenter', function() {
+        showSidebarMiniTooltip_(el);
+      });
+      el.addEventListener('mouseleave', hideSidebarMiniTooltip_);
+      el.addEventListener('focus', function() {
+        showSidebarMiniTooltip_(el);
+      });
+      el.addEventListener('blur', hideSidebarMiniTooltip_);
+    });
+
+    var nav = sidebar.querySelector('.sidebar-nav');
+    if (nav) {
+      nav.addEventListener('scroll', hideSidebarMiniTooltip_, { passive: true });
+    }
+  }
+
+  function syncSidebarActiveGroupHighlight_() {
+    var groups = document.querySelectorAll('.sidebar-group');
+    groups.forEach(function(g) {
+      var hasActive = !!g.querySelector('.sidebar-nav-btn.active');
+      g.classList.toggle('has-active-child', hasActive);
+    });
+  }
+
+  function syncSidebarToggleButtonA11y_() {
+    var btn = document.getElementById('sidebarToggleBtn');
+    var viewport = document.getElementById('appViewport');
+    if (!btn || !viewport) return;
+    var isCollapsed = viewport.classList.contains('sidebar-collapsed');
+    btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+    btn.title = isCollapsed ? 'Perluas Menu Sidebar' : 'Perkecil ke Mode Ikon';
+  }
+
+  function applyDesktopSidebarLayout_(isCollapsed, disableTransition) {
+    var viewport = document.getElementById('appViewport');
+    if (!viewport) return;
+
+    var isDesktop = (window.innerWidth >= 1024);
+    if (!isDesktop) {
+      viewport.classList.remove('sidebar-collapsed', 'sidebar-uses-fixed', 'sidebar-uses-fixed-pad', 'sidebar-uses-grid', 'sidebar-no-transition');
+      hideSidebarMiniTooltip_();
+      return;
+    }
+
+    if (disableTransition) {
+      viewport.classList.add('sidebar-no-transition');
+    }
+
+    detectDesktopSidebarLayoutMode_();
+    viewport.classList.toggle('sidebar-collapsed', !!isCollapsed);
+    if (isCollapsed) {
+      hideSidebarMiniTooltip_();
+    } else {
+      hideSidebarMiniTooltip_();
+    }
+
+    syncSidebarToggleButtonA11y_();
+    syncSidebarActiveGroupHighlight_();
+
+    if (disableTransition) {
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(function() {
+          viewport.classList.remove('sidebar-no-transition');
+        });
+      } else {
+        setTimeout(function() {
+          viewport.classList.remove('sidebar-no-transition');
+        }, 30);
+      }
+    }
+  }
+
+  function toggleDesktopSidebar() {
+    if (window.innerWidth < 1024) return;
+    _isDesktopSidebarCollapsed = !_isDesktopSidebarCollapsed;
+    saveSidebarCollapsedState_(_isDesktopSidebarCollapsed);
+    applyDesktopSidebarLayout_(_isDesktopSidebarCollapsed, false);
+
+    // Beri tahu komponen responsif (tabel / peta Leaflet) setelah animasi selesai
+    setTimeout(function() {
+      try {
+        window.dispatchEvent(new Event('resize'));
+      } catch (e) {}
+    }, 240);
+  }
+
+  function initDesktopSidebarState_() {
+    _isDesktopSidebarCollapsed = getSavedSidebarCollapsedState_();
+    initDesktopSidebarTooltips_();
+    applyDesktopSidebarLayout_(_isDesktopSidebarCollapsed, true);
+  }
+
   function startDesktopClock() {
     var pill = document.getElementById('desktopTimePill');
     if (!pill) return;
@@ -390,23 +1403,36 @@
       var pad = function(n) { return (n < 10 ? '0' : '') + n; };
       var days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
       var months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      pill.innerText = '🕒 ' + days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' +
+      pill.innerText = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' +
         now.getFullYear() + ' • ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' WIB';
     };
     updateClock();
     _desktopClockTimer = setInterval(updateClock, 1000);
   }
 
-  /**
-   * Single-Open Accordion: Saat salah satu grup menu diklik,
-   * otomatis menutup seluruh grup menu lain yang tidak diklik.
-   */
   function toggleSidebarGroup(groupId) {
     var targetGrp = document.getElementById(groupId);
     if (!targetGrp) return;
 
-    var isAlreadyOpen = targetGrp.classList.contains('open');
+    var viewport = document.getElementById('appViewport');
     var allGroups = document.querySelectorAll('.sidebar-group');
+
+    // Jika sedang dalam mode Mini-Sidebar (tertutup), klik ikon grup otomatis membuka sidebar & grup tersebut
+    if (viewport && window.innerWidth >= 1024 && viewport.classList.contains('sidebar-collapsed')) {
+      allGroups.forEach(function(g) { g.classList.remove('open'); });
+      targetGrp.classList.add('open');
+      _isDesktopSidebarCollapsed = false;
+      saveSidebarCollapsedState_(false);
+      applyDesktopSidebarLayout_(false, false);
+      setTimeout(function() {
+        try {
+          window.dispatchEvent(new Event('resize'));
+        } catch (e) {}
+      }, 240);
+      return;
+    }
+
+    var isAlreadyOpen = targetGrp.classList.contains('open');
     allGroups.forEach(function(g) {
       g.classList.remove('open');
     });
@@ -436,6 +1462,7 @@
         parentGrp.classList.add('open');
       }
     }
+    syncSidebarActiveGroupHighlight_();
   }
 
   function switchNavTab(tab) {
@@ -444,13 +1471,16 @@
       var adminWorkspace = document.getElementById('adminWorkspaceView');
       if (adminWorkspace) adminWorkspace.style.display = 'none';
 
-      if (AppState.user && AppState.user.role === 'Rekanan') {
+      if (AppState.user && isClientPortalRole(AppState.user.role)) {
         var rekView = document.getElementById('rekananWorkspaceView');
         if (rekView) rekView.style.display = 'block';
         if (typeof loadClientMonitoringData === 'function') loadClientMonitoringData();
       } else {
         var homeView = document.getElementById('homeDashboardView');
         if (homeView) homeView.style.display = 'block';
+        if (AppState.user && isSystemMasterRole(AppState.user.role)) {
+          loadAdminExecutiveSummary();
+        }
       }
 
       activateSidebarMenuAndParentGroup('sidebarMenuHome');
@@ -474,7 +1504,7 @@
 
     if (!skipResetNav) {
       var homeView = document.getElementById('homeDashboardView');
-      if (homeView && (!AppState.user || AppState.user.role !== 'Rekanan')) {
+      if (homeView && (!AppState.user || !isClientPortalRole(AppState.user.role))) {
         homeView.style.display = 'block';
       }
       activateSidebarMenuAndParentGroup('sidebarMenuHome');
@@ -571,57 +1601,94 @@
   }
 
   /* --------------------------------------------------------------------------
-     5. DATA DASHBOARD & MASTER LOKASI KANTOR
+     5. DATA DASHBOARD KARYAWAN, RINGKASAN EKSEKUTIF ADMIN & LOKASI KANTOR
      -------------------------------------------------------------------------- */
   function fetchOffices() {
     callServer('getOfficeLocations', null, function(res) {
       if (res && res.success && res.data) {
         AppState.officeLocations = res.data;
+        writeSwrCache_('offices', res.data);
       }
     });
   }
 
-  function loadDashboardData() {
-    if (!AppState.user || AppState.user.role === 'Rekanan') return;
+  function applyAdminExecutiveSummaryUI_(s) {
+    if (!s) return;
+    var elTotal = document.getElementById('execTotalKaryawan');
+    var elHadir = document.getElementById('execHadirHariIni');
+    var elPend = document.getElementById('execPendingApproval');
+    var elSj = document.getElementById('execSuratJalanAktif');
 
-    callServer('getDashboardStats', AppState.user.id, function(res) {
+    if (elTotal) elTotal.innerText = (s.totalKaryawanAktif || 0) + ' Org';
+    if (elHadir) elHadir.innerText = (s.hadirHariIni || 0) + ' Org';
+    if (elPend) elPend.innerText = (s.pendingApproval || 0) + ' Item';
+    if (elSj) elSj.innerText = (s.suratJalanAktif || 0) + ' Tugas';
+  }
+
+  function loadAdminExecutiveSummary() {
+    if (!AppState.user || !isSystemMasterRole(AppState.user.role)) return;
+    var reqUserId = AppState.user.id;
+
+    callServer('getAdminExecutiveSummary', null, function(res) {
+      if (!AppState.user || AppState.user.id !== reqUserId) return;
+      if (!res || !res.success || !res.summary) return;
+      writeSwrCache_('exec_' + reqUserId, res.summary);
+      applyAdminExecutiveSummaryUI_(res.summary);
+    });
+  }
+
+  function loadDashboardData(forceRefresh) {
+    if (!AppState.user || isClientPortalRole(AppState.user.role)) return;
+    if (isSystemMasterRole(AppState.user.role)) {
+      loadAdminExecutiveSummary();
+      return;
+    }
+
+    if (_isLoadingDashboardStats && !forceRefresh) return;
+    _isLoadingDashboardStats = true;
+    var reqUserId = AppState.user.id;
+    var reqSeq = ++_dashboardStatsReqSeq;
+
+    callServer('getDashboardStats', reqUserId, function(res) {
+      if (reqSeq !== _dashboardStatsReqSeq) return;
+      _isLoadingDashboardStats = false;
+      if (!AppState.user || AppState.user.id !== reqUserId) return;
       if (!res || !res.success || !res.stats) return;
       var st = res.stats;
 
-      document.getElementById('statMasuk').innerText = st.masuk || '--:--';
-      document.getElementById('statKeluar').innerText = st.keluar || '--:--';
-      document.getElementById('statTerlambat').innerText = st.terlambat || '0x';
-      document.getElementById('statKehadiran').innerText = st.totalKehadiran || '0 Hari';
-      document.getElementById('sisaCutiText').innerText = 'Sisa Cuti: ' + st.sisaCuti;
+      saveDashboardStatsToCache_(reqUserId, st);
 
-      AppState.user.sisaCuti = st.sisaCuti;
-      AppState.todayCheckInFull = st.waktuMasukFull || '';
-      AppState.todayCheckOutFull = st.waktuKeluarFull || '';
-
-      var badge = document.getElementById('presenceStatusBadge');
-      var desc = document.getElementById('presenceStatusDesc');
-      if (st.waktuMasukFull && st.waktuKeluarFull) {
-        badge.className = 'pill pill-approved';
-        badge.innerText = 'Selesai Hari Ini';
-        desc.innerText = 'Presensi masuk (' + st.masuk + ') dan pulang (' + st.keluar + ') hari ini telah tercatat lengkap.';
-      } else if (st.waktuMasukFull) {
-        badge.className = 'pill pill-pending';
-        badge.innerText = 'Sedang Bertugas';
-        desc.innerText = 'Anda sudah Absen Masuk pukul ' + st.masuk + ' WIB. Jangan lupa melakukan Absen Pulang setelah jam kerja selesai.';
+      if (typeof applyDashboardStatsSnapshot_ === 'function') {
+        applyDashboardStatsSnapshot_(st, false);
       } else {
-        badge.className = 'pill pill-approved';
-        badge.innerText = 'Siap Presensi';
-        desc.innerText = 'Buka kamera presensi untuk verifikasi selfie dan perekaman watermark koordinat GPS ke lokasi terdekat.';
+        var elMasuk = document.getElementById('statMasuk');
+        var elKeluar = document.getElementById('statKeluar');
+        var elTelat = document.getElementById('statTerlambat');
+        var elHadir = document.getElementById('statKehadiran');
+        if (elMasuk) elMasuk.innerText = st.masuk || '--:--';
+        if (elKeluar) elKeluar.innerText = st.keluar || '--:--';
+        if (elTelat) elTelat.innerText = st.terlambat || '0x';
+        if (elHadir) elHadir.innerText = st.totalKehadiran || '0 Hari';
+
+        AppState.user.sisaCuti = st.sisaCuti;
+        AppState.todayCheckInFull = st.waktuMasukFull || '';
+        AppState.todayCheckOutFull = st.waktuKeluarFull || '';
+        AppState.todaySessionCount = st.todaySessionCount || 0;
+        AppState.isBackupSession = !!st.isBackupSession;
       }
 
       if (typeof updateAttendanceButtonsState === 'function') {
         updateAttendanceButtonsState();
       }
+    }, function() {
+      if (reqSeq === _dashboardStatsReqSeq) {
+        _isLoadingDashboardStats = false;
+      }
     });
   }
 
   /* --------------------------------------------------------------------------
-     6. MANAJEMEN PROFIL LENGKAP & GANTI PASSWORD MANDIRI KARYAWAN
+     6. PROFIL AKUN RINGKAS (NAMA, DIVISI, PENEMPATAN & GANTI PASSWORD)
      -------------------------------------------------------------------------- */
   function openProfileModal() {
     if (!AppState.user) return;
@@ -644,88 +1711,28 @@
     document.getElementById('profRole').innerText = AppState.user.role || '-';
     document.getElementById('profPenempatan').innerText = AppState.user.penempatanKlien || 'Internal PT. Petir';
 
+    var pwdForm = document.getElementById('selfChangePwdForm');
+    if (pwdForm) pwdForm.reset();
+
     var cutiWrap = document.getElementById('profCutiWrap');
-    if (AppState.user.role === 'Rekanan') {
+    var hideLeaveQuota = (isClientPortalRole(AppState.user.role) || isSystemMasterRole(AppState.user.role));
+    if (hideLeaveQuota) {
       if (cutiWrap) cutiWrap.style.display = 'none';
     } else {
       if (cutiWrap) cutiWrap.style.display = 'inline';
       document.getElementById('profCuti').innerText = (AppState.user.sisaCuti || 0) + ' Hari';
     }
 
-    switchProfileModalTab('info');
-
-    fillProfileFormFields(AppState.user);
     callServer('getUserFullProfile', AppState.user.id, function(res) {
       if (res && res.success && res.profile) {
-        AppState.user = Object.assign({}, AppState.user, res.profile);
-        fillProfileFormFields(AppState.user);
-        document.getElementById('profPenempatan').innerText = AppState.user.penempatanKlien || 'Internal PT. Petir';
-      }
-    });
-  }
-
-  function fillProfileFormFields(u) {
-    if (!u) return;
-    document.getElementById('profNoHp').value = u.noHp || '';
-    document.getElementById('profNikKtp').value = u.nikKtp || '';
-    document.getElementById('profNpwp').value = u.npwp || '';
-    document.getElementById('profNamaBank').value = u.namaBank || '';
-    document.getElementById('profNoRekening').value = u.noRekening || '';
-    document.getElementById('profKontakDarurat').value = u.kontakDarurat || '';
-    document.getElementById('profAlamat').value = u.alamat || '';
-  }
-
-  function switchProfileModalTab(tab) {
-    var infoSec = document.getElementById('profileTabInfoSection');
-    var pwdSec = document.getElementById('profileTabPasswordSection');
-    var btnInfo = document.getElementById('tabBtnProfInfo');
-    var btnPwd = document.getElementById('tabBtnProfPwd');
-
-    if (tab === 'password') {
-      infoSec.style.display = 'none';
-      pwdSec.style.display = 'block';
-      btnInfo.classList.remove('active');
-      btnPwd.classList.add('active');
-    } else {
-      infoSec.style.display = 'block';
-      pwdSec.style.display = 'none';
-      btnInfo.classList.add('active');
-      btnPwd.classList.remove('active');
-    }
-  }
-
-  function handleSaveSelfProfile() {
-    if (!AppState.user) return;
-    var btn = document.getElementById('btnSaveSelfProfile');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Profil...</span>';
-
-    var payload = {
-      userId: AppState.user.id,
-      noHp: document.getElementById('profNoHp').value.trim(),
-      nikKtp: document.getElementById('profNikKtp').value.trim(),
-      npwp: document.getElementById('profNpwp').value.trim(),
-      namaBank: document.getElementById('profNamaBank').value,
-      noRekening: document.getElementById('profNoRekening').value.trim(),
-      kontakDarurat: document.getElementById('profKontakDarurat').value.trim(),
-      alamat: document.getElementById('profAlamat').value.trim()
-    };
-
-    callServer('updateUserSelfProfile', payload, function(res) {
-      btn.disabled = false;
-      btn.innerHTML = '<span>💾 Simpan Data Profil</span>';
-      if (res && res.success) {
-        if (res.updatedFields) {
-          AppState.user = Object.assign({}, AppState.user, res.updatedFields);
-          saveUserSession(AppState.user, true);
+        AppState.user.penempatanKlien = res.profile.penempatanKlien || 'Internal PT. Petir';
+        AppState.user.sisaCuti = res.profile.sisaCuti;
+        AppState.user.wajibFotoAbsen = res.profile.wajibFotoAbsen || 'Ya';
+        document.getElementById('profPenempatan').innerText = AppState.user.penempatanKlien;
+        if (!hideLeaveQuota) {
+          document.getElementById('profCuti').innerText = (AppState.user.sisaCuti || 0) + ' Hari';
         }
-        showToast(res.message, 'success');
-      } else {
-        showToast(res ? res.message : 'Gagal menyimpan profil', 'error');
       }
-    }, function() {
-      btn.disabled = false;
-      btn.innerHTML = '<span>💾 Simpan Data Profil</span>';
     });
   }
 
@@ -871,10 +1878,36 @@
       }, { passive: true });
     });
 
-    window.addEventListener('resize', syncBodyModalScrollLock);
+    window.addEventListener('resize', function() {
+      syncBodyModalScrollLock();
+      var isDesktopNow = (window.innerWidth >= 1024);
+      if (isDesktopNow !== _wasDesktopViewportForSidebar) {
+        _wasDesktopViewportForSidebar = isDesktopNow;
+        if (isDesktopNow) {
+          _sidebarLayoutModeDetected = false;
+        }
+        applyDesktopSidebarLayout_(_isDesktopSidebarCollapsed, true);
+      }
+      if (AppState.user && !isClientPortalRole(AppState.user.role)) {
+        applyFeatureGridShowMore(_isFeatureGridExpanded);
+      }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     8. PERLINDUNGAN GLOBAL ANTI-SCROLL PADA SEMUA KOLOM INPUT ANGKA
+     -------------------------------------------------------------------------- */
+  function initGlobalNumberInputScrollGuard() {
+    document.addEventListener('wheel', function(e) {
+      var target = e.target;
+      if (target && target.tagName === 'INPUT' && target.type === 'number') {
+        e.preventDefault();
+      }
+    }, { passive: false });
   }
 
   document.addEventListener('DOMContentLoaded', function() {
+    initGlobalNumberInputScrollGuard();
     initMobileModalGesturesAndBackdrop();
     restoreUserSession();
   });
