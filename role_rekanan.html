@@ -1,8 +1,6 @@
 <!-- ==========================================================================
-     MODUL KHUSUS ROLE: REKANAN / CLIENT VIEW (MONITORING TERBATAS)
+     MODUL KHUSUS ROLE: REKANAN / CLIENT VIEW (MONITORING & EVALUASI LAYANAN)
      File: role_rekanan.html
-     Fungsi: Pantauan khusus Security & Driver yang ditempatkan di perusahaan
-             rekanan (Kehadiran/Telat, Tukar Shift, Izin/Cuti, Patroli & Driver)
      ========================================================================== -->
 
 <section id="rekananWorkspaceView" style="display: none;">
@@ -10,9 +8,9 @@
   <div class="card-box" style="background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%); border-color: #93c5fd; margin-bottom: 16px;">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
       <div>
-        <span class="announcement-badge-tag" style="margin-bottom: 6px;">🏢 PORTAL MONITORING REKANAN</span>
+        <span class="announcement-badge-tag" style="margin-bottom: 6px;">PORTAL MONITORING REKANAN</span>
         <h3 id="rekananLocationTitle" style="font-size: 17px; font-weight: 800; color: #0f172a;">Lokasi Penempatan Klien</h3>
-        <p style="font-size: 12px; color: #334155; margin-top: 2px;">Pantauan khusus personel Security & Driver PT. Petir di lokasi Anda</p>
+        <p style="font-size: 12px; color: #334155; margin-top: 2px;">Pantauan khusus personel PT. Petir di lokasi Anda & evaluasi kepuasan layanan bulanan</p>
       </div>
       <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <input type="date" id="rekananMonitorDateInput" class="form-control" style="padding: 8px 10px; font-size: 12.5px; background: #fff; width: auto;" onchange="loadClientMonitoringData()">
@@ -58,13 +56,14 @@
     </div>
   </section>
 
-  <!-- Navigasi 4 Tab Monitoring Terbatas -->
+  <!-- Navigasi 5 Tab Monitoring & Evaluasi Layanan -->
   <div class="card-box">
     <div class="tab-bar" style="overflow-x: auto;">
-      <button type="button" class="tab-item active" id="tabBtnRekPersonnel" onclick="switchRekananTab('personnel')">👮 Kehadiran & Telat</button>
-      <button type="button" class="tab-item" id="tabBtnRekSwaps" onclick="switchRekananTab('swaps')">🔄 Pergantian Shift</button>
-      <button type="button" class="tab-item" id="tabBtnRekLeaves" onclick="switchRekananTab('leaves')">📝 Info Izin / Cuti</button>
-      <button type="button" class="tab-item" id="tabBtnRekTrips" onclick="switchRekananTab('trips')">🚛 Pengiriman & Patroli</button>
+      <button type="button" class="tab-item active" id="tabBtnRekPersonnel" onclick="switchRekananTab('personnel')">Kehadiran & Telat</button>
+      <button type="button" class="tab-item" id="tabBtnRekSwaps" onclick="switchRekananTab('swaps')">Pergantian Shift</button>
+      <button type="button" class="tab-item" id="tabBtnRekLeaves" onclick="switchRekananTab('leaves')">Info Izin / Cuti</button>
+      <button type="button" class="tab-item" id="tabBtnRekTrips" onclick="switchRekananTab('trips')">Pengiriman & Patroli</button>
+      <button type="button" class="tab-item" id="tabBtnRekFeedback" onclick="switchRekananTab('feedback')">Evaluasi Layanan Bulanan</button>
     </div>
 
     <!-- TAB 1: KEHADIRAN & KETERLAMBATAN PERSONEL -->
@@ -74,7 +73,7 @@
       </div>
     </div>
 
-    <!-- TAB 2: PERGANTIAN & TUKAR SHIFT SECURITY -->
+    <!-- TAB 2: PERGANTIAN & TUKAR SHIFT -->
     <div id="rekananTabSwaps" style="display: none;">
       <div id="rekananSwapsContainer">
         <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat info pergantian shift...</p>
@@ -94,6 +93,70 @@
         <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat update pengiriman & patroli...</p>
       </div>
     </div>
+
+    <!-- TAB 5: EVALUASI LAYANAN BULANAN (CLIENT FEEDBACK -> KPI) -->
+    <div id="rekananTabFeedback" style="display: none;">
+      <div class="list-item-card" style="background: #f0fdfa; border-color: #99f6e4; margin-bottom: 16px;">
+        <div style="font-size: 13.5px; font-weight: 800; color: #0f766e; margin-bottom: 4px;">Penilaian Kepuasan Layanan Tim PT. Petir</div>
+        <p style="font-size: 11.5px; color: #334155; margin-bottom: 12px;">Masukan Anda membantu manajemen PT. Petir menjaga kualitas kerja personel di lokasi perusahaan Anda.</p>
+
+        <form id="rekananFeedbackForm" onsubmit="event.preventDefault(); handleRekananFeedbackSubmit();">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+              <label>Periode Bulan Penilaian</label>
+              <select id="rekFeedbackMonth" class="form-control" style="background: #fff;">
+                <option value="01">Januari</option>
+                <option value="02">Februari</option>
+                <option value="03">Maret</option>
+                <option value="04">April</option>
+                <option value="05">Mei</option>
+                <option value="06">Juni</option>
+                <option value="07">Juli</option>
+                <option value="08">Agustus</option>
+                <option value="09">September</option>
+                <option value="10">Oktober</option>
+                <option value="11">November</option>
+                <option value="12">Desember</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tahun</label>
+              <select id="rekFeedbackYear" class="form-control" style="background: #fff;">
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+                <option value="2027">2027</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Skor Kepuasan Layanan (1 - 5 Bintang)</label>
+            <input type="hidden" id="rekFeedbackRatingVal" value="5">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;" id="rekStarRatingButtons">
+              <button type="button" class="hris-tbl-btn" data-star="1" onclick="selectRekananStarRating(1)" style="padding: 8px 12px; font-size: 12.5px; background: #fff; border-color: #cbd5e1;">1 ★ Kurang</button>
+              <button type="button" class="hris-tbl-btn" data-star="2" onclick="selectRekananStarRating(2)" style="padding: 8px 12px; font-size: 12.5px; background: #fff; border-color: #cbd5e1;">2 ★★ Cukup</button>
+              <button type="button" class="hris-tbl-btn" data-star="3" onclick="selectRekananStarRating(3)" style="padding: 8px 12px; font-size: 12.5px; background: #fff; border-color: #cbd5e1;">3 ★★★ Baik</button>
+              <button type="button" class="hris-tbl-btn" data-star="4" onclick="selectRekananStarRating(4)" style="padding: 8px 12px; font-size: 12.5px; background: #fff; border-color: #cbd5e1;">4 ★★★★ Sangat Baik</button>
+              <button type="button" class="hris-tbl-btn active" data-star="5" onclick="selectRekananStarRating(5)" style="padding: 8px 12px; font-size: 12.5px; background: #fef3c7; border-color: #f59e0b; color: #92400e;">5 ★★★★★ Istimewa</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Catatan Evaluasi / Apresiasi Kinerja Personel</label>
+            <textarea id="rekFeedbackNotes" class="form-control" style="background: #fff;" rows="3" placeholder="Contoh: Tim Security disiplin, ramah terhadap tamu, dan sigap menjaga area gerbang utama." required></textarea>
+          </div>
+
+          <button type="submit" id="btnSubmitRekananFeedback" class="btn-submit">
+            <span>💾 Kirim Evaluasi Layanan Bulanan</span>
+          </button>
+        </form>
+      </div>
+
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">Riwayat Penilaian Layanan Anda</div>
+      <div id="rekananFeedbackHistoryContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px;">Belum ada riwayat evaluasi layanan.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -105,12 +168,20 @@
 
   function initRekananPortalView() {
     if (!AppState.user) return;
+    var now = new Date();
+    var pad = function(n) { return (n < 10 ? '0' : '') + n; };
+
     var dateInp = document.getElementById('rekananMonitorDateInput');
     if (dateInp && !dateInp.value) {
-      var now = new Date();
-      var pad = function(n) { return (n < 10 ? '0' : '') + n; };
       dateInp.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
+
+    var mSel = document.getElementById('rekFeedbackMonth');
+    var ySel = document.getElementById('rekFeedbackYear');
+    if (mSel) mSel.value = pad(now.getMonth() + 1);
+    if (ySel) ySel.value = now.getFullYear().toString();
+    selectRekananStarRating(5);
+
     var locTitle = document.getElementById('rekananLocationTitle');
     if (locTitle) {
       locTitle.innerText = AppState.user.penempatanKlien || 'Lokasi Penempatan Klien';
@@ -120,12 +191,30 @@
   }
 
   function switchRekananTab(tabKey) {
-    var tabs = ['personnel', 'swaps', 'leaves', 'trips'];
+    var tabs = ['personnel', 'swaps', 'leaves', 'trips', 'feedback'];
     tabs.forEach(function(t) {
       var div = document.getElementById('rekananTab' + t.charAt(0).toUpperCase() + t.slice(1));
       var btn = document.getElementById('tabBtnRek' + t.charAt(0).toUpperCase() + t.slice(1));
       if (div) div.style.display = (t === tabKey) ? 'block' : 'none';
       if (btn) btn.classList.toggle('active', t === tabKey);
+    });
+  }
+
+  function selectRekananStarRating(starVal) {
+    var hid = document.getElementById('rekFeedbackRatingVal');
+    if (hid) hid.value = starVal;
+    var btns = document.querySelectorAll('#rekStarRatingButtons button');
+    btns.forEach(function(b) {
+      var s = parseInt(b.getAttribute('data-star'), 10);
+      if (s === starVal) {
+        b.style.background = '#fef3c7';
+        b.style.borderColor = '#f59e0b';
+        b.style.color = '#92400e';
+      } else {
+        b.style.background = '#ffffff';
+        b.style.borderColor = '#cbd5e1';
+        b.style.color = '#334155';
+      }
     });
   }
 
@@ -159,7 +248,73 @@
       renderRekananSwapsList(res.shiftSwaps || []);
       renderRekananLeavesList(res.leaveList || []);
       renderRekananTripsAndCheckpoints(res.driverTrips || [], res.checkpoints || []);
+      renderRekananFeedbackHistory(res.clientFeedbacks || []);
     });
+  }
+
+  function handleRekananFeedbackSubmit() {
+    if (!AppState.user) return;
+    var notes = document.getElementById('rekFeedbackNotes').value.trim();
+    if (!notes) {
+      showToast('Catatan evaluasi layanan wajib diisi!', 'error');
+      return;
+    }
+
+    var btn = document.getElementById('btnSubmitRekananFeedback');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> <span>Menyimpan Evaluasi...</span>';
+
+    var payload = {
+      userId: AppState.user.id,
+      namaPic: AppState.user.nama,
+      penempatanKlien: AppState.user.penempatanKlien || 'Kantor Rekanan',
+      month: document.getElementById('rekFeedbackMonth').value,
+      year: document.getElementById('rekFeedbackYear').value,
+      rating: parseInt(document.getElementById('rekFeedbackRatingVal').value, 10) || 5,
+      catatan: notes
+    };
+
+    callServer('submitClientServiceFeedback', payload, function(res) {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Kirim Evaluasi Layanan Bulanan</span>';
+      if (res && res.success) {
+        showToast(res.message, 'success');
+        document.getElementById('rekFeedbackNotes').value = '';
+        loadClientMonitoringData();
+      } else {
+        showToast(res ? res.message : 'Gagal mengirim evaluasi layanan', 'error');
+      }
+    }, function() {
+      btn.disabled = false;
+      btn.innerHTML = '<span>💾 Kirim Evaluasi Layanan Bulanan</span>';
+    });
+  }
+
+  function renderRekananFeedbackHistory(list) {
+    var cont = document.getElementById('rekananFeedbackHistoryContainer');
+    if (!cont) return;
+
+    if (!list || list.length === 0) {
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;background:#f8fafc;border-radius:10px;">Belum ada riwayat evaluasi layanan yang dikirim.</p>';
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < list.length; i++) {
+      var fb = list[i];
+      var starsStr = '';
+      var rNum = parseInt(fb.rating, 10) || 5;
+      for (var s = 0; s < rNum; s++) starsStr += '★';
+      html += '<div class="list-item-card">';
+      html += '  <div class="list-item-header">';
+      html += '    <strong>Periode ' + fb.periodeLabel + ' (' + fb.penempatanKlien + ')</strong>';
+      html += '    <span class="pill pill-approved" style="background:#fef3c7;color:#92400e;">' + rNum + '.0 / 5.0 (' + starsStr + ')</span>';
+      html += '  </div>';
+      html += '  <div style="font-size:12px;color:#1e293b;margin:4px 0;">' + fb.catatan + '</div>';
+      html += '  <div style="font-size:11px;color:var(--text-muted);">Dikirim oleh: ' + fb.namaPic + ' • ' + fb.waktuSubmit + '</div>';
+      html += '</div>';
+    }
+    cont.innerHTML = html;
   }
 
   function renderRekananPersonnelList(list) {
@@ -167,7 +322,7 @@
     if (!cont) return;
 
     if (list.length === 0) {
-      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada personel Security atau Driver yang ditempatkan di lokasi ini.</p>';
+      cont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada personel PT. Petir yang ditempatkan di lokasi ini.</p>';
       return;
     }
 
@@ -180,11 +335,11 @@
       html += '    <strong>' + p.nama + ' (' + p.role + ')</strong>';
       html += '    <span class="pill ' + pillCls + '">' + p.statusKehadiran + '</span>';
       html += '  </div>';
-      html += '  <div style="font-size:11.5px;color:#0369a1;font-weight:700;">📅 Jadwal: ' + p.jadwalRoster + '</div>';
+      html += '  <div style="font-size:11.5px;color:#0369a1;font-weight:700;">Jadwal: ' + p.jadwalRoster + '</div>';
       html += '  <div style="font-size:12px;margin-top:3px;">Masuk: <strong>' + p.waktuMasuk + '</strong> | Keluar: <strong>' + p.waktuKeluar + '</strong></div>';
       html += '  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">Status: ' + p.statusHadirDetail + '</div>';
       html += '  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:11px;">';
-      html += '    <span>📞 ' + p.noHp + '</span>';
+      html += '    <span>Telp: ' + p.noHp + '</span>';
       if (p.lokasiMasukMaps && p.lokasiMasukMaps !== '-') {
         html += '    <a href="' + p.lokasiMasukMaps + '" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:underline;">Lokasi Maps ↗</a>';
       }
@@ -252,7 +407,7 @@
     var cont = document.getElementById('rekananTripsContainer');
     if (!cont) return;
 
-    var html = '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">🚛 Live Update Pengiriman & Kendala Jalan Driver</div>';
+    var html = '<div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">Live Update Pengiriman & Kendala Jalan Driver</div>';
     if (trips.length === 0) {
       html += '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;background:#f8fafc;border-radius:10px;margin-bottom:16px;">Belum ada update perjalanan Driver menuju lokasi Anda.</p>';
     } else {
@@ -266,9 +421,9 @@
         html += '  </div>';
         html += '  <div style="font-size:11.5px;font-weight:700;color:#0d6b88;">Ref SPJ: ' + tr.idSPJ + ' • Tujuan: ' + tr.tujuanKlien + '</div>';
         html += '  <div style="font-size:12px;margin:4px 0;">' + tr.kendalaDetail + '</div>';
-        html += '  <div style="font-size:11.5px;color:#b45309;font-weight:700;">⏱️ Estimasi Tiba (ETA): ' + tr.estimasiETA + '</div>';
+        html += '  <div style="font-size:11.5px;color:#b45309;font-weight:700;">Estimasi Tiba (ETA): ' + tr.estimasiETA + '</div>';
         html += '  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:11px;">';
-        html += '    <span>📍 ' + tr.lokasiWilayah + '</span>';
+        html += '    <span>Lokasi: ' + tr.lokasiWilayah + '</span>';
         if (tr.lokasiMaps && tr.lokasiMaps !== '-') {
           html += '    <a href="' + tr.lokasiMaps + '" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:underline;">Posisi Google Maps ↗</a>';
         }
@@ -280,7 +435,7 @@
       }
     }
 
-    html += '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:16px 0 8px 0;">📍 Log Patroli Checkpoint Security</div>';
+    html += '<div style="font-size:13px;font-weight:800;color:#0f172a;margin:16px 0 8px 0;">Log Patroli Checkpoint Security</div>';
     if (checkpoints.length === 0) {
       html += '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;background:#f8fafc;border-radius:10px;">Belum ada laporan checkpoint patroli di lokasi ini.</p>';
     } else {
