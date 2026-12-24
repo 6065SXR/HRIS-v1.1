@@ -1,15 +1,82 @@
 <!-- ==========================================================================
-     MODUL KHUSUS ROLE: DRIVER (KLAIM BIAYA SPJ & LIVE TRACKING KENDALA JALAN)
+     MODUL KHUSUS ROLE: DRIVER (KLAIM MULTI-GERBANG TOL & SURAT JALAN LANJUTAN)
      File: role_driver.html
      ========================================================================== -->
 
-<!-- MODAL 1: KLAIM BIAYA PERJALANAN SPJ DRIVER -->
+<style>
+  .sj-driver-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 13px 14px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  .sj-driver-card:hover {
+    border-color: #2563eb;
+    background: #f8fafc;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.1);
+  }
+
+  .sj-driver-card.needs-response {
+    border-color: #f59e0b;
+    background: linear-gradient(135deg, #fffbeb 0%, #ffffff 100%);
+  }
+
+  .sj-driver-card.has-issue {
+    border-color: #ef4444;
+    background: #fef2f2;
+  }
+
+  .sj-driver-card.is-completed {
+    border-color: #10b981;
+    background: #f0fdf4;
+  }
+
+  .sj-route-box {
+    background: #f1f5f9;
+    border-radius: 10px;
+    padding: 8px 10px;
+    margin: 7px 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .sj-card-cta-bar {
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #2563eb;
+  }
+
+  .toll-gate-row-box {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr auto;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 7px;
+  }
+</style>
+
+<!-- MODAL 1: KLAIM BIAYA PERJALANAN SPJ DRIVER (MENDUKUNG MULTI-GERBANG TOL) -->
 <div class="modal-overlay" id="driverKlaimModal">
-  <div class="modal-sheet" style="max-width: 560px;">
+  <div class="modal-sheet" style="max-width: 580px;">
     <div class="modal-header">
       <div>
         <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Klaim Biaya Perjalanan SPJ</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">BBM, Tol, Parkir & Perbaikan Darurat (Tervalidasi SPJ Approved)</p>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">BBM, Multi-Gerbang Tol, Parkir & Perbaikan Darurat</p>
       </div>
       <button class="close-modal-btn" onclick="closeModal('driverKlaimModal')">✕</button>
     </div>
@@ -22,43 +89,65 @@
     <div id="driverKlaimFormContainer">
       <form id="driverKlaimForm" onsubmit="event.preventDefault(); handleDriverKlaimSubmit();">
         <div class="form-group">
-          <label>Pilih Tugas SPJ (Status Approved)</label>
+          <label>Pilih Tugas Perjalanan (Surat Jalan / SPJ Approved)</label>
           <select id="klaimSpjId" class="form-control" required>
-            <option value="">Memuat daftar SPJ Approved Anda...</option>
+            <option value="">Memuat daftar Surat Jalan & SPJ Approved...</option>
           </select>
-          <small style="font-size: 11px; color: var(--text-muted);">Hanya tugas SPJ yang telah disetujui Admin yang dapat diklaim</small>
+          <small style="font-size: 11px; color: var(--text-muted);">Pilih Surat Jalan dari Admin atau tugas SPJ yang berstatus Approved</small>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-          <div class="form-group">
-            <label>Kategori Pengeluaran</label>
-            <select id="klaimKategori" class="form-control" required>
-              <option value="BBM">BBM / Solar</option>
-              <option value="E-Toll">E-Toll / Gerbang Tol</option>
-              <option value="Parkir">Parkir / Retribusi</option>
-              <option value="Uang Makan">Uang Makan Dinas</option>
-              <option value="Perbaikan Darurat">Perbaikan Darurat (Ban/Mesin)</option>
-            </select>
-          </div>
+        <div class="form-group">
+          <label>Kategori Pengeluaran</label>
+          <select id="klaimKategori" class="form-control" onchange="onChangeKlaimKategori()" required>
+            <option value="BBM">BBM / Solar</option>
+            <option value="E-Toll">E-Toll / Gerbang Tol (Bisa Beberapa Gerbang)</option>
+            <option value="Parkir">Parkir / Retribusi</option>
+            <option value="Uang Makan">Uang Makan Dinas</option>
+            <option value="Perbaikan Darurat">Perbaikan Darurat (Ban/Mesin)</option>
+          </select>
+        </div>
+
+        <!-- INPUT TUNGGAL (NON-TOLL: BBM, PARKIR, MAKAN, PERBAIKAN) -->
+        <div id="singleExpenseInputsGroup">
           <div class="form-group">
             <label>Nominal Biaya (Rp)</label>
             <input type="number" id="klaimNominal" class="form-control" min="1000" placeholder="Contoh: 150000" required>
           </div>
+
+          <div class="form-group">
+            <label>Keterangan / Rincian Transaksi</label>
+            <input type="text" id="klaimKeterangan" class="form-control" placeholder="Contoh: Isi Dexlite SPBU KM 57 Tol Cikampek" required>
+          </div>
+        </div>
+
+        <!-- INPUT RINCIAN MULTI-GERBANG TOL (KHUSUS KATEGORI E-TOLL) -->
+        <div id="multiTollGatesGroup" style="display: none; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: 11px 12px; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+            <strong style="font-size: 12.5px; color: #0369a1;">Rincian Gerbang Tol yang Dilewati</strong>
+            <button type="button" class="hris-tbl-btn edit" onclick="addTollGateInputRow()">+ Tambah Gerbang Tol</button>
+          </div>
+
+          <div id="tollGateRowsContainer"></div>
+
+          <div style="background: #ffffff; border: 1px solid #7dd3fc; border-radius: 9px; padding: 8px 11px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center;">
+            <span id="tollTotalGatesLabel" style="font-size: 11.5px; font-weight: 700; color: #0369a1;">Total Biaya E-Toll (0 Gerbang):</span>
+            <strong id="tollTotalNominalDisplay" style="font-size: 14px; font-weight: 800; color: #0f172a;">Rp 0</strong>
+          </div>
+
+          <div class="form-group" style="margin-top: 8px; margin-bottom: 0;">
+            <label>Catatan Tambahan Perjalanan Tol (Opsional)</label>
+            <input type="text" id="klaimTollExtraNote" class="form-control" style="background: #fff;" placeholder="Contoh: Kartu E-Toll Mandiri No. 6032...">
+          </div>
         </div>
 
         <div class="form-group">
-          <label>Keterangan / Rincian Transaksi</label>
-          <input type="text" id="klaimKeterangan" class="form-control" placeholder="Contoh: Isi Dexlite SPBU KM 57 Tol Cikampek" required>
-        </div>
-
-        <div class="form-group">
-          <label>Foto Bukti Struk / Nota (Wajib)</label>
+          <label>Foto Bukti Struk / Nota / Mutasi E-Toll (Wajib)</label>
           <input type="file" id="klaimStrukFile" class="form-control" accept="image/*" capture="environment" required>
-          <small style="font-size: 11px; color: var(--text-muted);">Pastikan angka nominal pada struk terlihat jelas</small>
+          <small style="font-size: 11px; color: var(--text-muted);">Pastikan angka nominal pada struk atau mutasi terlihat jelas</small>
         </div>
 
         <button type="submit" id="btnSubmitKlaimSPJ" class="btn-submit" style="margin-top: 10px;">
-          <span>Kirim Pengajuan Klaim</span>
+          <span>💾 Kirim Pengajuan Klaim</span>
         </button>
       </form>
     </div>
@@ -69,25 +158,62 @@
   </div>
 </div>
 
-<!-- MODAL 2: LIVE TRACKING STATUS PENGIRIMAN & KENDALA PERJALANAN DRIVER -->
+<!-- MODAL 2: SURAT JALAN DARI ADMIN & UPDATE STATUS / KENDALA PERJALANAN DRIVER -->
 <div class="modal-overlay" id="driverTripTrackingModal">
-  <div class="modal-sheet" style="max-width: 600px; max-height: 92vh;">
+  <div class="modal-sheet" style="max-width: 620px; max-height: 92vh;">
     <div class="modal-header">
       <div>
-        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Status Pengiriman & Kendala Jalan</h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Update posisi barang, info macet, ban pecah, atau mobil mogok ke Kantor & Rekanan</p>
+        <h3 style="font-size: 18px; font-weight: 800; color: #0f172a;">Surat Jalan & Status Perjalanan</h3>
+        <p style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ketuk card perintah perjalanan dari Admin untuk merespon & update status</p>
       </div>
       <button class="close-modal-btn" onclick="closeModal('driverTripTrackingModal')">✕</button>
     </div>
 
-    <div class="tab-bar">
-      <button type="button" class="tab-item active" id="tabBtnTripUpdateForm" onclick="switchDriverTripTab('form')">🚨 Lapor Status / Kendala</button>
-      <button type="button" class="tab-item" id="tabBtnTripTimelineList" onclick="switchDriverTripTab('list')">📍 Timeline Perjalanan</button>
+    <!-- TAMPILAN 1: KUMPULAN CARD SURAT JALAN DARI ADMIN -->
+    <div id="driverSuratJalanCardsView">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+        <span style="font-size: 12.5px; font-weight: 700; color: #334155;">Perintah Perjalanan (Surat Jalan)</span>
+        <div style="display: flex; gap: 6px;">
+          <button type="button" class="btn-export-excel" style="padding: 6px 10px; font-size: 11.5px;" onclick="loadDriverSuratJalanCards()">
+            <span>🔄 Refresh</span>
+          </button>
+          <button type="button" class="btn-export-pdf" style="padding: 6px 10px; font-size: 11.5px; background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;" onclick="openRegularTripUpdateForm()">
+            <span>➕ Non-Surat Jalan</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="driverSuratJalanCardsContainer" style="min-height: 200px;">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 28px;">Memuat daftar Surat Jalan dari Admin...</p>
+      </div>
     </div>
 
-    <div id="driverTripFormContainer">
-      <form id="driverTripUpdateForm" onsubmit="event.preventDefault(); handleDriverTripUpdateSubmit();">
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+    <!-- TAMPILAN 2: DETAIL SURAT JALAN TERPILIH & FORM UPDATE STATUS PERJALANAN -->
+    <div id="driverSuratJalanDetailView" style="display: none;">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px;">
+        <button type="button" class="history-back-btn" onclick="backToDriverSuratJalanCards()">
+          ← Kembali ke Daftar Surat Jalan
+        </button>
+        <span id="detailSjBadgeId" class="hris-code-id">SJ-0000</span>
+      </div>
+
+      <!-- Ringkasan Info Surat Jalan yang Diklik -->
+      <div id="selectedSjSummaryCard" class="list-item-card" style="background: #eff6ff; border-color: #93c5fd; margin-bottom: 14px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+          <strong id="selectedSjTitle" style="font-size: 13.5px; color: #1e3a8a;">Rute Perjalanan</strong>
+          <span id="selectedSjCurrentStatus" class="pill pill-pending">-</span>
+        </div>
+        <div id="selectedSjContinuationBadge" style="display: none; background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd; border-radius: 7px; padding: 3px 8px; font-size: 11px; font-weight: 800; margin-bottom: 5px;"></div>
+        <div id="selectedSjMetaLine" style="font-size: 11.5px; color: #334155; font-weight: 600;">-</div>
+        <div id="selectedSjInstructionLine" style="font-size: 12px; color: #0f172a; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #bfdbfe;">-</div>
+      </div>
+
+      <!-- Form Update Status Perjalanan & Kendala -->
+      <form id="driverTripUpdateForm" onsubmit="event.preventDefault(); handleDriverTripUpdateSubmit();" class="list-item-card" style="background: #ffffff; border-color: #cbd5e1; margin-bottom: 16px;">
+        <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 10px;">Kirim Update Status / Kendala Perjalanan</div>
+
+        <!-- Baris Pilihan SPJ & Tujuan (Hanya muncul pada mode Non-Surat Jalan) -->
+        <div id="regularTripExtraFields" style="display: none; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px;">
           <div class="form-group">
             <label>Nomor Tugas SPJ</label>
             <select id="tripSpjSelect" class="form-control">
@@ -95,28 +221,31 @@
             </select>
           </div>
           <div class="form-group">
-            <label>Tujuan Lokasi / Perusahaan Rekanan</label>
+            <label>Tujuan Lokasi / Klien</label>
             <select id="tripTujuanKlienSelect" class="form-control">
               <option value="Internal PT. Petir">Internal PT. Petir</option>
             </select>
           </div>
         </div>
 
+        <input type="hidden" id="activeSjRefId" value="">
+        <input type="hidden" id="activeSjTujuan" value="">
+
         <div class="form-group">
-          <label>Pilih Status Perjalanan Terkini</label>
+          <label>Status Perjalanan Terkini</label>
           <select id="tripStatusSelect" class="form-control" onchange="onChangeDriverTripStatus()" required>
-            <option value="🟢 Berangkat / Dalam Perjalanan (Lancar)">🟢 Berangkat / Dalam Perjalanan (Lancar)</option>
-            <option value="🟡 Tiba di Titik Muat / Bongkar Barang">🟡 Tiba di Titik Muat / Bongkar Barang</option>
-            <option value="🟠 Terhambat Macet / Antrean Gudang">🟠 Terhambat Macet / Antrean Gudang</option>
-            <option value="🔴 Kendala Darurat: Ban Pecah">🔴 Kendala Darurat: Ban Pecah</option>
-            <option value="🔴 Kendala Darurat: Mobil Mogok / Mesin">🔴 Kendala Darurat: Mobil Mogok / Mesin</option>
-            <option value="🔴 Kendala Jalan Lainnya (Rute/Cuaca)">🔴 Kendala Jalan Lainnya (Rute/Cuaca)</option>
-            <option value="✅ Pengiriman Selesai (Barang Diterima)">✅ Pengiriman Selesai (Barang Diterima)</option>
+            <option value="Berangkat / Dalam Perjalanan (Lancar)">Berangkat / Dalam Perjalanan (Lancar)</option>
+            <option value="Tiba di Titik Muat / Bongkar Barang">Tiba di Titik Muat / Bongkar Barang</option>
+            <option value="Terhambat Macet / Antrean Gudang">Terhambat Macet / Antrean Gudang</option>
+            <option value="Kendala Darurat: Ban Pecah">Kendala Darurat: Ban Pecah</option>
+            <option value="Kendala Darurat: Mobil Mogok / Mesin">Kendala Darurat: Mobil Mogok / Mesin</option>
+            <option value="Kendala Jalan Lainnya (Rute/Cuaca)">Kendala Jalan Lainnya (Rute/Cuaca)</option>
+            <option value="Pengiriman Selesai (Barang Diterima)">Pengiriman Selesai (Barang Diterima)</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label>Estimasi Tambahan Waktu / Keterlambatan (ETA)</label>
+          <label>Estimasi Waktu / Keterlambatan (ETA)</label>
           <select id="tripEtaSelect" class="form-control">
             <option value="Tepat Waktu (Sesuai Jadwal)">Tepat Waktu (Sesuai Jadwal)</option>
             <option value="Mundur ±15 - 30 Menit">Mundur ±15 - 30 Menit</option>
@@ -128,36 +257,42 @@
 
         <div class="form-group">
           <label>Keterangan Kondisi & Detail Lokasi Jalan</label>
-          <textarea id="tripKendalaDetail" class="form-control" rows="3" placeholder="Contoh: Ban belakang kiri pecah di Tol Cipali KM 72, sedang proses pasang ban serep / Macet total keluar gerbang tol..." required></textarea>
+          <textarea id="tripKendalaDetail" class="form-control" rows="2" placeholder="Contoh: Berangkat dari gudang menuju lokasi tujuan / Terhambat macet di Tol KM 42 / Barang sudah diterima PIC..." required></textarea>
         </div>
 
         <div class="form-group">
           <label>Foto Bukti Kondisi Lapangan / Serah Terima (Opsional)</label>
           <input type="file" id="tripPhotoFile" class="form-control" accept="image/*" capture="environment">
-          <small style="font-size: 11px; color: var(--text-muted);">Koordinat GPS & Link Google Maps posisi Anda otomatis dikunci saat mengirim laporan</small>
+          <small style="font-size: 11px; color: var(--text-muted);">Koordinat GPS & Link Google Maps otomatis terkunci saat mengirim</small>
         </div>
 
-        <button type="submit" id="btnSubmitDriverTrip" class="btn-submit" style="margin-top: 8px;">
-          <span>📡 Kirim Update Posisi & Status ke Kantor</span>
+        <button type="submit" id="btnSubmitDriverTrip" class="btn-submit">
+          <span>📡 Simpan & Laporkan Status ke Admin</span>
         </button>
       </form>
-    </div>
 
-    <div id="driverTripListContainer" style="display: none; padding-top: 6px;">
-      <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 24px;">Memuat timeline perjalanan...</p>
+      <!-- Timeline Jejak Update Khusus Surat Jalan Ini -->
+      <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-bottom: 8px;">Timeline Riwayat Perjalanan Ini</div>
+      <div id="driverTripListContainer">
+        <p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px;">Memuat riwayat perjalanan...</p>
+      </div>
     </div>
   </div>
 </div>
 
 <script>
   /* ==========================================================================
-     LOGIKA KHUSUS ROLE: DRIVER (KLAIM BIAYA SPJ & LIVE TRACKING PERJALANAN)
+     LOGIKA KHUSUS ROLE: DRIVER (MULTI-GERBANG TOL & SURAT JALAN TUGAS LANJUTAN)
      ========================================================================== */
+  var _cachedDriverSuratJalanList = [];
+  var _selectedDriverSuratJalan = null;
+
   function openDriverKlaimModal(preselectSpjId, preselectKategori) {
     document.getElementById('driverKlaimModal').classList.add('active');
     if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
     switchDriverKlaimTab('form');
     loadApprovedSPJDropdown(preselectSpjId, preselectKategori);
+    onChangeKlaimKategori();
   }
 
   function switchDriverKlaimTab(tab) {
@@ -180,28 +315,121 @@
     }
   }
 
+  function onChangeKlaimKategori() {
+    var kat = document.getElementById('klaimKategori').value;
+    var singleGrp = document.getElementById('singleExpenseInputsGroup');
+    var multiTollGrp = document.getElementById('multiTollGatesGroup');
+    var nomInp = document.getElementById('klaimNominal');
+    var ketInp = document.getElementById('klaimKeterangan');
+
+    if (kat === 'E-Toll') {
+      if (singleGrp) singleGrp.style.display = 'none';
+      if (multiTollGrp) multiTollGrp.style.display = 'block';
+      if (nomInp) nomInp.required = false;
+      if (ketInp) ketInp.required = false;
+
+      var rowsCont = document.getElementById('tollGateRowsContainer');
+      if (rowsCont && rowsCont.children.length === 0) {
+        addTollGateInputRow();
+        addTollGateInputRow();
+      }
+      recalcMultiTollGatesTotal();
+    } else {
+      if (singleGrp) singleGrp.style.display = 'block';
+      if (multiTollGrp) multiTollGrp.style.display = 'none';
+      if (nomInp) nomInp.required = true;
+      if (ketInp) ketInp.required = true;
+    }
+  }
+
+  function addTollGateInputRow(gateNameVal, nominalVal) {
+    var cont = document.getElementById('tollGateRowsContainer');
+    if (!cont) return;
+
+    var idx = cont.children.length + 1;
+    var rowDiv = document.createElement('div');
+    rowDiv.className = 'toll-gate-row-box';
+    rowDiv.innerHTML =
+      '<input type="text" class="form-control toll-gate-name-inp" style="background:#fff;padding:8px 10px;font-size:12.5px;" placeholder="Gerbang Tol ' + idx + ' (cth: GT Cikarang - Cikampek)" value="' + (gateNameVal || '') + '">' +
+      '<input type="number" class="form-control toll-gate-nom-inp" style="background:#fff;padding:8px 10px;font-size:12.5px;" min="500" placeholder="Tarif (Rp)" value="' + (nominalVal || '') + '" oninput="recalcMultiTollGatesTotal()">' +
+      '<button type="button" class="hris-tbl-btn danger" style="padding:7px 9px;" onclick="removeTollGateInputRow(this)" title="Hapus Gerbang">✕</button>';
+
+    cont.appendChild(rowDiv);
+    recalcMultiTollGatesTotal();
+  }
+
+  function removeTollGateInputRow(btnEl) {
+    var cont = document.getElementById('tollGateRowsContainer');
+    if (!cont) return;
+    if (cont.children.length <= 1) {
+      showToast('Minimal harus ada 1 baris gerbang tol.', 'error');
+      return;
+    }
+    var row = btnEl.closest('.toll-gate-row-box');
+    if (row) cont.removeChild(row);
+    recalcMultiTollGatesTotal();
+  }
+
+  function collectMultiTollGatesData() {
+    var cont = document.getElementById('tollGateRowsContainer');
+    if (!cont) return { gates: [], totalNominal: 0 };
+
+    var rows = cont.querySelectorAll('.toll-gate-row-box');
+    var gates = [];
+    var totalNominal = 0;
+
+    for (var i = 0; i < rows.length; i++) {
+      var nameInp = rows[i].querySelector('.toll-gate-name-inp');
+      var nomInp = rows[i].querySelector('.toll-gate-nom-inp');
+      var gName = nameInp ? nameInp.value.trim() : '';
+      var gNom = nomInp ? (parseFloat(nomInp.value) || 0) : 0;
+
+      if (gName || gNom > 0) {
+        gates.push({
+          gerbang: gName,
+          nominal: Math.round(gNom)
+        });
+        totalNominal += Math.round(gNom);
+      }
+    }
+    return { gates: gates, totalNominal: totalNominal };
+  }
+
+  function recalcMultiTollGatesTotal() {
+    var info = collectMultiTollGatesData();
+    var validCount = info.gates.filter(function(g) { return g.gerbang && g.nominal > 0; }).length;
+    var lblEl = document.getElementById('tollTotalGatesLabel');
+    var valEl = document.getElementById('tollTotalNominalDisplay');
+    if (lblEl) lblEl.innerText = 'Total Biaya E-Toll (' + validCount + ' Gerbang):';
+    if (valEl) valEl.innerText = 'Rp ' + info.totalNominal.toLocaleString('id-ID');
+  }
+
   function loadApprovedSPJDropdown(preselectSpjId, preselectKategori) {
     var sel = document.getElementById('klaimSpjId');
     if (!sel || !AppState.user) return;
-    sel.innerHTML = '<option value="">Memuat SPJ Approved...</option>';
+    sel.innerHTML = '<option value="">Memuat Surat Jalan & SPJ Approved...</option>';
 
     callServer('getApprovedSPJForDriver', AppState.user.id, function(res) {
       var list = res.data || [];
       if (list.length === 0) {
-        sel.innerHTML = '<option value="">-- Belum ada SPJ yang berstatus Approved --</option>';
+        sel.innerHTML = '<option value="">-- Belum ada Surat Jalan atau SPJ Approved --</option>';
         return;
       }
-      var opts = '<option value="">-- Pilih ID Tugas SPJ Anda --</option>';
+      var opts = '<option value="">-- Pilih Surat Jalan / ID SPJ Anda --</option>';
       for (var i = 0; i < list.length; i++) {
         var spj = list[i];
         var selAttr = (preselectSpjId && spj.idSPJ === preselectSpjId) ? ' selected' : '';
-        opts += '<option value="' + spj.idSPJ + '"' + selAttr + '>' + spj.idSPJ + ' | ' + spj.kotaAsal + ' ➔ ' + spj.kotaTujuan + ' (' + spj.tanggalJalan + ')</option>';
+        var tagPrefix = spj.jenisTugas ? ('[' + spj.jenisTugas + '] ') : '';
+        opts += '<option value="' + spj.idSPJ + '"' + selAttr + '>' + tagPrefix + spj.idSPJ + ' | ' + spj.kotaAsal + ' ➔ ' + spj.kotaTujuan + ' (' + spj.tanggalJalan + ')</option>';
       }
       sel.innerHTML = opts;
 
       if (preselectKategori) {
         var katSel = document.getElementById('klaimKategori');
-        if (katSel) katSel.value = preselectKategori;
+        if (katSel) {
+          katSel.value = preselectKategori;
+          onChangeKlaimKategori();
+        }
       }
     });
   }
@@ -209,8 +437,43 @@
   function handleDriverKlaimSubmit() {
     var spjId = document.getElementById('klaimSpjId').value;
     if (!spjId) {
-      showToast('Pilih ID SPJ yang sudah disetujui (Approved) terlebih dahulu!', 'error');
+      showToast('Pilih Surat Jalan atau ID SPJ terlebih dahulu!', 'error');
       return;
+    }
+
+    var kategori = document.getElementById('klaimKategori').value;
+    var finalNominal = 0;
+    var finalKeterangan = '';
+    var tollGatesPayload = [];
+
+    if (kategori === 'E-Toll') {
+      var tollData = collectMultiTollGatesData();
+      var validGates = tollData.gates.filter(function(g) { return g.gerbang && g.nominal > 0; });
+      if (validGates.length === 0) {
+        showToast('Isi minimal 1 nama gerbang tol beserta tarif rupiahnya!', 'error');
+        return;
+      }
+      for (var t = 0; t < tollData.gates.length; t++) {
+        if (!tollData.gates[t].gerbang || tollData.gates[t].nominal <= 0) {
+          showToast('Lengkapi nama gerbang tol dan tarif pada setiap baris yang diisi.', 'error');
+          return;
+        }
+      }
+
+      finalNominal = tollData.totalNominal;
+      tollGatesPayload = validGates;
+      var parts = validGates.map(function(g, idx) {
+        return '(' + (idx + 1) + ') ' + g.gerbang + ': Rp ' + g.nominal.toLocaleString('id-ID');
+      });
+      var extraNote = document.getElementById('klaimTollExtraNote').value.trim();
+      finalKeterangan = 'Rincian ' + validGates.length + ' Gerbang Tol: ' + parts.join(' | ') + (extraNote ? (' • Ket: ' + extraNote) : '');
+    } else {
+      finalNominal = parseFloat(document.getElementById('klaimNominal').value) || 0;
+      finalKeterangan = document.getElementById('klaimKeterangan').value.trim();
+      if (finalNominal <= 0 || !finalKeterangan) {
+        showToast('Nominal biaya dan keterangan transaksi wajib diisi!', 'error');
+        return;
+      }
     }
 
     var btn = document.getElementById('btnSubmitKlaimSPJ');
@@ -230,25 +493,29 @@
         spjId: spjId,
         userId: AppState.user.id,
         nama: AppState.user.nama,
-        kategori: document.getElementById('klaimKategori').value,
-        nominal: parseFloat(document.getElementById('klaimNominal').value) || 0,
-        keterangan: document.getElementById('klaimKeterangan').value.trim(),
+        kategori: kategori,
+        nominal: finalNominal,
+        keterangan: finalKeterangan,
+        tollGates: tollGatesPayload,
         strukBase64: compressedB64
       };
 
       callServer('submitKlaimSPJ', payload, function(res) {
         btn.disabled = false;
-        btn.innerHTML = '<span>Kirim Pengajuan Klaim</span>';
+        btn.innerHTML = '<span>💾 Kirim Pengajuan Klaim</span>';
         if (res && res.success) {
           showToast(res.message, 'success');
           document.getElementById('driverKlaimForm').reset();
+          var rowsCont = document.getElementById('tollGateRowsContainer');
+          if (rowsCont) rowsCont.innerHTML = '';
+          onChangeKlaimKategori();
           switchDriverKlaimTab('list');
         } else {
           showToast(res ? res.message : 'Gagal mengirim klaim SPJ', 'error');
         }
       }, function() {
         btn.disabled = false;
-        btn.innerHTML = '<span>Kirim Pengajuan Klaim</span>';
+        btn.innerHTML = '<span>💾 Kirim Pengajuan Klaim</span>';
       });
     });
   }
@@ -284,33 +551,152 @@
     });
   }
 
+  /* --------------------------------------------------------------------------
+     2. SURAT JALAN DARI ADMIN (TERMASUK TUGAS LANJUTAN) & UPDATE STATUS DRIVER
+     -------------------------------------------------------------------------- */
   function openDriverTripTrackingModal() {
     if (!AppState.user) return;
     document.getElementById('driverTripTrackingModal').classList.add('active');
     if (typeof syncBodyModalScrollLock === 'function') syncBodyModalScrollLock();
     fetchGPSLocation();
-    switchDriverTripTab('form');
-    loadDriverTripWorkspace();
+    backToDriverSuratJalanCards();
   }
 
-  function switchDriverTripTab(tab) {
-    var fDiv = document.getElementById('driverTripFormContainer');
-    var lDiv = document.getElementById('driverTripListContainer');
-    var bForm = document.getElementById('tabBtnTripUpdateForm');
-    var bList = document.getElementById('tabBtnTripTimelineList');
+  function backToDriverSuratJalanCards() {
+    _selectedDriverSuratJalan = null;
+    document.getElementById('driverSuratJalanCardsView').style.display = 'block';
+    document.getElementById('driverSuratJalanDetailView').style.display = 'none';
+    loadDriverSuratJalanCards();
+  }
 
-    if (tab === 'list') {
-      fDiv.style.display = 'none';
-      lDiv.style.display = 'block';
-      bForm.classList.remove('active');
-      bList.classList.add('active');
-      loadDriverTripWorkspace();
-    } else {
-      fDiv.style.display = 'block';
-      lDiv.style.display = 'none';
-      bForm.classList.add('active');
-      bList.classList.remove('active');
+  function loadDriverSuratJalanCards() {
+    if (!AppState.user) return;
+    var cont = document.getElementById('driverSuratJalanCardsContainer');
+    cont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 28px;">Memuat daftar Surat Jalan dari Admin...</p>';
+
+    callServer('getSuratJalanList', {
+      userId: AppState.user.id,
+      role: AppState.user.role
+    }, function(res) {
+      var list = (res && res.data) ? res.data : [];
+      _cachedDriverSuratJalanList = list;
+
+      if (list.length === 0) {
+        cont.innerHTML = '<div class="list-item-card" style="text-align:center;padding:26px 14px;">' +
+          '<strong style="font-size:13.5px;color:#0f172a;display:block;margin-bottom:4px;">Belum Ada Surat Jalan Baru dari Admin</strong>' +
+          '<p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Jika ada perintah jalan dari Super Admin atau Supervisor, kartu tugas akan otomatis muncul di sini.</p>' +
+          '<button type="button" class="btn-export-excel" style="margin:0 auto;" onclick="openRegularTripUpdateForm()">➕ Lapor Perjalanan Reguler / Non-Surat Jalan</button>' +
+          '</div>';
+        return;
+      }
+
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        var sj = list[i];
+        var st = sj.statusTerkini || 'Menunggu Respon Driver';
+        var isNew = (st.indexOf('Menunggu Respon') !== -1);
+        var isIssue = (st.indexOf('Kendala') !== -1 || st.indexOf('Macet') !== -1);
+        var isDone = (st.indexOf('Selesai') !== -1);
+
+        var cardCls = 'sj-driver-card';
+        var pillCls = 'pill-pending';
+        if (isNew) {
+          cardCls += ' needs-response';
+          pillCls = 'pill-pending';
+        } else if (isIssue) {
+          cardCls += ' has-issue';
+          pillCls = 'pill-rejected';
+        } else if (isDone) {
+          cardCls += ' is-completed';
+          pillCls = 'pill-approved';
+        }
+
+        var lanjutanTag = '';
+        if (sj.isTugasLanjutan && sj.idSuratJalanInduk) {
+          lanjutanTag = '<div style="display:inline-block;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;border-radius:7px;padding:2px 8px;font-size:10.5px;font-weight:800;margin-top:4px;">Tugas Lanjutan • Rute ke-' + (sj.ruteKe || 2) + ' (Lanjutan dari ' + sj.idSuratJalanInduk + ')</div>';
+        }
+
+        html += '<div class="' + cardCls + '" onclick="openSuratJalanResponseForm(' + i + ')">';
+        html += '  <div class="list-item-header">';
+        html += '    <code class="hris-code-id">' + sj.idSuratJalan + '</code>';
+        html += '    <span class="pill ' + pillCls + '">' + st + '</span>';
+        html += '  </div>';
+        html +=    lanjutanTag;
+        html += '  <div class="sj-route-box">';
+        html += '    <span>' + sj.asalBerangkat + '</span>';
+        html += '    <span style="color:#2563eb;">➔</span>';
+        html += '    <span>' + sj.tujuanPengiriman + '</span>';
+        html += '  </div>';
+        html += '  <div style="font-size:11.5px;color:#475569;font-weight:600;">Tgl Jalan: <strong>' + sj.tanggalJalan + '</strong> • Nopol: <strong>' + sj.noPolisi + '</strong></div>';
+        html += '  <div style="font-size:12px;color:#1e293b;margin-top:4px;"><strong>Instruksi:</strong> ' + sj.muatanInstruksi + '</div>';
+        if (!isNew) {
+          html += '  <div style="font-size:11px;color:#0369a1;margin-top:4px;">Update Terakhir (' + sj.waktuUpdateTerakhir + '): ' + sj.kendalaTerakhir + ' • ETA: ' + sj.estimasiETA + '</div>';
+        }
+        html += '  <div class="sj-card-cta-bar">';
+        html += '    <span>' + (isNew ? 'Perlu Respon Anda Segera' : 'Lihat Timeline & Update Lagi') + '</span>';
+        html += '    <span>Update Status ➔</span>';
+        html += '  </div>';
+        html += '</div>';
+      }
+
+      cont.innerHTML = html;
+    });
+  }
+
+  function openSuratJalanResponseForm(idx) {
+    var sj = _cachedDriverSuratJalanList[idx];
+    if (!sj) return;
+    _selectedDriverSuratJalan = sj;
+
+    document.getElementById('driverSuratJalanCardsView').style.display = 'none';
+    document.getElementById('driverSuratJalanDetailView').style.display = 'block';
+    document.getElementById('regularTripExtraFields').style.display = 'none';
+
+    document.getElementById('detailSjBadgeId').innerText = sj.idSuratJalan;
+    document.getElementById('activeSjRefId').value = sj.idSuratJalan;
+    document.getElementById('activeSjTujuan').value = sj.tujuanPengiriman;
+
+    var contBadge = document.getElementById('selectedSjContinuationBadge');
+    if (contBadge) {
+      if (sj.isTugasLanjutan && sj.idSuratJalanInduk) {
+        contBadge.style.display = 'inline-block';
+        contBadge.innerText = 'Tugas Lanjutan • Rute ke-' + (sj.ruteKe || 2) + ' (Sambungan dari ' + sj.idSuratJalanInduk + ')';
+      } else {
+        contBadge.style.display = 'none';
+      }
     }
+
+    document.getElementById('selectedSjTitle').innerText = sj.asalBerangkat + ' ➔ ' + sj.tujuanPengiriman;
+    document.getElementById('selectedSjCurrentStatus').innerText = sj.statusTerkini;
+    document.getElementById('selectedSjMetaLine').innerText = 'Jadwal: ' + sj.tanggalJalan + ' • Nopol: ' + sj.noPolisi + ' • Diterbitkan oleh: ' + sj.dibuatOleh;
+    document.getElementById('selectedSjInstructionLine').innerHTML = '<strong>Muatan / Instruksi:</strong> ' + sj.muatanInstruksi;
+
+    document.getElementById('driverTripUpdateForm').reset();
+    onChangeDriverTripStatus();
+    loadTripTimelineLogs(sj.idSuratJalan);
+  }
+
+  function openRegularTripUpdateForm() {
+    _selectedDriverSuratJalan = null;
+    document.getElementById('driverSuratJalanCardsView').style.display = 'none';
+    document.getElementById('driverSuratJalanDetailView').style.display = 'block';
+    document.getElementById('regularTripExtraFields').style.display = 'grid';
+
+    var contBadge = document.getElementById('selectedSjContinuationBadge');
+    if (contBadge) contBadge.style.display = 'none';
+
+    document.getElementById('detailSjBadgeId').innerText = 'NON-SURAT JALAN';
+    document.getElementById('activeSjRefId').value = '';
+    document.getElementById('activeSjTujuan').value = '';
+
+    document.getElementById('selectedSjTitle').innerText = 'Laporan Perjalanan Reguler / Mandiri';
+    document.getElementById('selectedSjCurrentStatus').innerText = 'Mode Mandiri';
+    document.getElementById('selectedSjMetaLine').innerText = 'Gunakan mode ini jika melakukan perjalanan di luar daftar Surat Jalan Admin';
+    document.getElementById('selectedSjInstructionLine').innerText = 'Pilih ID SPJ (jika ada) dan lokasi tujuan di bawah ini.';
+
+    document.getElementById('driverTripUpdateForm').reset();
+    onChangeDriverTripStatus();
+    loadTripTimelineLogs('');
   }
 
   function onChangeDriverTripStatus() {
@@ -328,45 +714,47 @@
     }
   }
 
-  function loadDriverTripWorkspace() {
+  function loadTripTimelineLogs(filterRefId) {
     if (!AppState.user) return;
     var listCont = document.getElementById('driverTripListContainer');
+    if (listCont) {
+      listCont.innerHTML = '<p style="text-align: center; font-size: 12px; color: var(--text-muted); padding: 16px;">Memuat timeline perjalanan...</p>';
+    }
 
     callServer('getDriverTripWorkspaceData', {
       userId: AppState.user.id,
-      role: AppState.user.role
+      role: AppState.user.role,
+      filterRefId: filterRefId || ''
     }, function(res) {
       if (!res || !res.success) return;
 
-      var spjSel = document.getElementById('tripSpjSelect');
-      if (spjSel) {
-        var curSpj = spjSel.value;
-        var spjOpts = '<option value="REGULER">Perjalanan Reguler / Non-SPJ</option>';
-        var spjArr = res.spjList || [];
-        for (var s = 0; s < spjArr.length; s++) {
-          var item = spjArr[s];
-          spjOpts += '<option value="' + item.idSPJ + '">' + item.idSPJ + ' • ' + item.kotaAsal + ' ➔ ' + item.kotaTujuan + ' (' + item.statusApproval + ')</option>';
+      if (!filterRefId) {
+        var spjSel = document.getElementById('tripSpjSelect');
+        if (spjSel) {
+          var spjOpts = '<option value="REGULER">Perjalanan Reguler / Non-SPJ</option>';
+          var spjArr = res.spjList || [];
+          for (var s = 0; s < spjArr.length; s++) {
+            var item = spjArr[s];
+            spjOpts += '<option value="' + item.idSPJ + '">' + item.idSPJ + ' • ' + item.kotaAsal + ' ➔ ' + item.kotaTujuan + ' (' + item.statusApproval + ')</option>';
+          }
+          spjSel.innerHTML = spjOpts;
         }
-        spjSel.innerHTML = spjOpts;
-        if (curSpj) spjSel.value = curSpj;
-      }
 
-      var klienSel = document.getElementById('tripTujuanKlienSelect');
-      if (klienSel) {
-        var curKlien = klienSel.value;
-        var kOpts = '<option value="Internal PT. Petir">Internal PT. Petir</option>';
-        var locs = res.clientLocations || [];
-        for (var l = 0; l < locs.length; l++) {
-          kOpts += '<option value="' + locs[l] + '">' + locs[l] + '</option>';
+        var klienSel = document.getElementById('tripTujuanKlienSelect');
+        if (klienSel) {
+          var kOpts = '<option value="Internal PT. Petir">Internal PT. Petir</option>';
+          var locs = res.clientLocations || [];
+          for (var l = 0; l < locs.length; l++) {
+            kOpts += '<option value="' + locs[l] + '">' + locs[l] + '</option>';
+          }
+          klienSel.innerHTML = kOpts;
         }
-        klienSel.innerHTML = kOpts;
-        if (curKlien) klienSel.value = curKlien;
       }
 
       var logs = res.logs || [];
       if (!listCont) return;
       if (logs.length === 0) {
-        listCont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:24px;">Belum ada update perjalanan yang dikirim.</p>';
+        listCont.innerHTML = '<p style="text-align:center;font-size:12px;color:var(--text-muted);padding:16px;background:#f8fafc;border-radius:10px;">Belum ada riwayat update status untuk perjalanan ini. Silakan kirim update pertama Anda di atas.</p>';
         return;
       }
 
@@ -379,14 +767,13 @@
 
         html += '<div class="list-item-card" style="' + cardBg + '">';
         html += '  <div class="list-item-header">';
-        html += '    <strong style="font-size:13px;">' + lg.statusPerjalanan + '</strong>';
+        html += '    <strong style="font-size:12.5px;">' + lg.statusPerjalanan + '</strong>';
         html += '    <span style="font-size:11px;font-weight:700;color:#475569;">' + lg.waktuUpdate + '</span>';
         html += '  </div>';
-        html += '  <div style="font-size:11.5px;font-weight:700;color:#0d6b88;">SPJ: ' + lg.idSPJ + ' • Tujuan: ' + lg.tujuanKlien + '</div>';
         html += '  <div style="font-size:12px;margin:4px 0;color:#1e293b;">' + lg.kendalaDetail + '</div>';
-        html += '  <div style="font-size:11.5px;color:#b45309;font-weight:700;">⏱️ Estimasi (ETA): ' + lg.estimasiETA + '</div>';
+        html += '  <div style="font-size:11.5px;color:#b45309;font-weight:700;">Estimasi (ETA): ' + lg.estimasiETA + '</div>';
         html += '  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;font-size:11px;">';
-        html += '    <span>📍 ' + lg.lokasiWilayah + '</span>';
+        html += '    <span>Lokasi: ' + lg.lokasiWilayah + '</span>';
         if (lg.lokasiMaps && lg.lokasiMaps !== '-') {
           html += '    <a href="' + lg.lokasiMaps + '" target="_blank" style="color:#2563eb;font-weight:700;text-decoration:underline;">Buka Google Maps ↗</a>';
         }
@@ -395,10 +782,10 @@
         }
         html += '  </div>';
 
-        if (isEmergency && lg.idSPJ && lg.idSPJ !== 'REGULER') {
+        if (isEmergency) {
           html += '  <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #fca5a5;">';
-          html += '    <button type="button" class="btn-export-excel" style="width:100%;justify-content:center;" onclick="closeModal(\'driverTripTrackingModal\'); openDriverKlaimModal(\'' + lg.idSPJ + '\', \'Perbaikan Darurat\');">';
-          html += '      ⛽ Ajukan Klaim Biaya Perbaikan Darurat (' + lg.idSPJ + ')';
+          html += '    <button type="button" class="btn-export-excel" style="width:100%;justify-content:center;" onclick="closeModal(\'driverTripTrackingModal\'); openDriverKlaimModal(\'\', \'Perbaikan Darurat\');">';
+          html += '      ⛽ Ajukan Klaim Biaya Perbaikan Darurat';
           html += '    </button>';
           html += '  </div>';
         }
@@ -417,6 +804,14 @@
       return;
     }
 
+    var activeSjId = document.getElementById('activeSjRefId').value.trim();
+    var activeSjTujuan = document.getElementById('activeSjTujuan').value.trim();
+
+    var refId = activeSjId ? activeSjId : document.getElementById('tripSpjSelect').value;
+    var tujuanVal = activeSjTujuan ? activeSjTujuan : document.getElementById('tripTujuanKlienSelect').value;
+    var statusVal = document.getElementById('tripStatusSelect').value;
+    var etaVal = document.getElementById('tripEtaSelect').value;
+
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> <span>Mengunci GPS & Mengirim Laporan...</span>';
 
@@ -424,10 +819,10 @@
       var payload = {
         userId: AppState.user.id,
         namaDriver: AppState.user.nama,
-        idSPJ: document.getElementById('tripSpjSelect').value,
-        tujuanKlien: document.getElementById('tripTujuanKlienSelect').value,
-        statusPerjalanan: document.getElementById('tripStatusSelect').value,
-        estimasiETA: document.getElementById('tripEtaSelect').value,
+        idSPJ: refId,
+        tujuanKlien: tujuanVal,
+        statusPerjalanan: statusVal,
+        estimasiETA: etaVal,
         kendalaDetail: detail,
         latitude: AppState.currentLat || 0,
         longitude: AppState.currentLong || 0,
@@ -436,17 +831,23 @@
 
       callServer('submitDriverTripUpdate', payload, function(res) {
         btn.disabled = false;
-        btn.innerHTML = '<span>📡 Kirim Update Posisi & Status ke Kantor</span>';
+        btn.innerHTML = '<span>📡 Simpan & Laporkan Status ke Admin</span>';
         if (res && res.success) {
           showToast(res.message, 'success');
           document.getElementById('driverTripUpdateForm').reset();
-          switchDriverTripTab('list');
+          onChangeDriverTripStatus();
+
+          if (_selectedDriverSuratJalan) {
+            _selectedDriverSuratJalan.statusTerkini = statusVal;
+            document.getElementById('selectedSjCurrentStatus').innerText = statusVal;
+          }
+          loadTripTimelineLogs(activeSjId);
         } else {
           showToast(res ? res.message : 'Gagal mengirim update perjalanan', 'error');
         }
       }, function() {
         btn.disabled = false;
-        btn.innerHTML = '<span>📡 Kirim Update Posisi & Status ke Kantor</span>';
+        btn.innerHTML = '<span>📡 Simpan & Laporkan Status ke Admin</span>';
       });
     };
 
