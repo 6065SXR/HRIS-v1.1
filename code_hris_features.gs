@@ -1,7 +1,8 @@
 /**
  * ============================================================================
  * MODUL BACKEND (7/8): PENGUMUMAN HRD, JADWAL ROSTER SHIFT BULANAN,
- *                     KPI & PENILAIAN KINERJA SERTA PROFIL MANDIRI KARYAWAN
+ *                     KPI & PENILAIAN KINERJA (+ INTEGRASI RATING KLIEN)
+ *                     SERTA PROFIL MANDIRI KARYAWAN
  * File: code_hris_features.gs
  * ============================================================================
  */
@@ -156,7 +157,6 @@ function getMonthlyRosterData(payload) {
     var yInt = parseInt(year, 10);
     var daysInMonth = new Date(yInt, mInt, 0).getDate();
 
-    // Master Shifts
     var shifts = [];
     var shiftByName = {};
     if (sheetShifts) {
@@ -176,7 +176,6 @@ function getMonthlyRosterData(payload) {
       }
     }
 
-    // Employees list
     var employees = [];
     if (sheetUsers) {
       var uRows = sheetUsers.getDataRange().getDisplayValues();
@@ -194,7 +193,6 @@ function getMonthlyRosterData(payload) {
       }
     }
 
-    // Roster entries map: rosterMap[idUser][dayInt]
     var rosterMap = {};
     var rRows = sheetRoster.getDataRange().getDisplayValues();
     for (var r = 1; r < rRows.length; r++) {
@@ -218,7 +216,6 @@ function getMonthlyRosterData(payload) {
       }
     }
 
-    // Terapkan Tukar / Ganti Shift Approved pada bulan terpilih agar kalender sinkron
     if (sheetTukar) {
       var tRows = sheetTukar.getDataRange().getDisplayValues();
       for (var t = 1; t < tRows.length; t++) {
@@ -298,33 +295,66 @@ function saveBulkRosterBatch(payload) {
     }
 
     var userMap = {};
+    var userByName = {};
     if (sheetUsers) {
       var uRows = sheetUsers.getDataRange().getDisplayValues();
       for (var u = 1; u < uRows.length; u++) {
         if (uRows[u][0]) {
-          userMap[uRows[u][0]] = { nama: uRows[u][3], role: uRows[u][4] };
+          var uObj = { idUser: uRows[u][0].trim(), nama: uRows[u][3].trim(), role: uRows[u][4].trim() };
+          userMap[uObj.idUser.toUpperCase()] = uObj;
+          userByName[uObj.nama.toLowerCase()] = uObj;
         }
       }
     }
 
     var shiftMap = {};
+    var pagiShift = { idShift: 'SHF-001', namaShift: 'Shift Pagi', jamKerja: '07:00 - 15:00' };
+    var siangShift = { idShift: 'SHF-002', namaShift: 'Shift Siang', jamKerja: '15:00 - 23:00' };
+    var malamShift = { idShift: 'SHF-003', namaShift: 'Shift Malam', jamKerja: '23:00 - 07:00' };
+    var regulerShift = { idShift: 'SHF-004', namaShift: 'Reguler', jamKerja: '08:00 - 17:00' };
+
     if (sheetShifts) {
       var sRows = sheetShifts.getDataRange().getDisplayValues();
       for (var s = 1; s < sRows.length; s++) {
         if (sRows[s][0]) {
-          shiftMap[sRows[s][0].toUpperCase()] = {
-            idShift: sRows[s][0],
-            namaShift: sRows[s][1],
-            jamKerja: sRows[s][3] + ' - ' + sRows[s][4]
+          var sEntry = {
+            idShift: sRows[s][0].trim(),
+            namaShift: sRows[s][1].trim(),
+            jamKerja: sRows[s][3].trim() + ' - ' + sRows[s][4].trim()
           };
-          shiftMap[sRows[s][1].toLowerCase()] = {
-            idShift: sRows[s][0],
-            namaShift: sRows[s][1],
-            jamKerja: sRows[s][3] + ' - ' + sRows[s][4]
-          };
+          shiftMap[sEntry.idShift.toUpperCase()] = sEntry;
+          shiftMap[sEntry.namaShift.toLowerCase()] = sEntry;
+
+          var lowName = sEntry.namaShift.toLowerCase();
+          if (lowName.indexOf('pagi') !== -1) pagiShift = sEntry;
+          else if (lowName.indexOf('siang') !== -1) siangShift = sEntry;
+          else if (lowName.indexOf('malam') !== -1) malamShift = sEntry;
+          else if (
+            lowName.indexOf('reguler') !== -1 ||
+            lowName.indexOf('regular') !== -1 ||
+            lowName.indexOf('management office') !== -1 ||
+            lowName.indexOf('staff office') !== -1
+          ) {
+            regulerShift = {
+              idShift: sEntry.idShift,
+              namaShift: 'Reguler',
+              jamKerja: '08:00 - 17:00'
+            };
+          }
         }
       }
     }
+
+    shiftMap['SP'] = pagiShift;
+    shiftMap['PAGI'] = pagiShift;
+    shiftMap['SS'] = siangShift;
+    shiftMap['SIANG'] = siangShift;
+    shiftMap['SM'] = malamShift;
+    shiftMap['MALAM'] = malamShift;
+    shiftMap['REG'] = regulerShift;
+    shiftMap['R'] = regulerShift;
+    shiftMap['REGULER'] = regulerShift;
+    shiftMap['REGULAR'] = regulerShift;
 
     var existingRows = sheetRoster.getDataRange().getDisplayValues();
     var existingIndex = {};
@@ -332,7 +362,7 @@ function saveBulkRosterBatch(payload) {
       var rM = ('0' + existingRows[r][1]).slice(-2);
       var rY = existingRows[r][2].toString().trim();
       var rTgl = convertIsoDateToIndo(existingRows[r][3]);
-      var rUid = existingRows[r][4].toString().trim();
+      var rUid = existingRows[r][4].toString().trim().toUpperCase();
       if (rM === month && rY === year && rUid && rTgl) {
         existingIndex[rUid + '_' + rTgl] = r + 1;
       }
@@ -344,19 +374,23 @@ function saveBulkRosterBatch(payload) {
 
     for (var i = 0; i < entries.length; i++) {
       var item = entries[i];
-      var uid = (item.idUser || '').toString().trim();
+      var rawUid = (item.idUser || '').toString().trim();
+      var rawNama = (item.nama || '').toString().trim();
+      var matchedUser = (rawUid ? userMap[rawUid.toUpperCase()] : null) || (rawNama ? userByName[rawNama.toLowerCase()] : null);
+      if (!matchedUser) continue;
+
+      var uid = matchedUser.idUser;
       var dayNum = parseInt(item.day, 10);
       var rawShiftKey = (item.idShift || '').toString().trim();
       if (!uid || isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
 
       var tglIndo = ('0' + dayNum).slice(-2) + '/' + month + '/' + year;
-      var uInfo = userMap[uid] || { nama: item.nama || 'Karyawan', role: item.role || 'Staff' };
 
       var finalIdShift = 'OFF';
       var finalNamaShift = 'Libur / Off Duty';
       var finalJamKerja = '-';
 
-      if (rawShiftKey && rawShiftKey.toUpperCase() !== 'OFF' && rawShiftKey.toLowerCase() !== 'libur') {
+      if (rawShiftKey && rawShiftKey.toUpperCase() !== 'OFF' && rawShiftKey.toLowerCase() !== 'libur' && rawShiftKey.toUpperCase() !== 'L') {
         var foundShift = shiftMap[rawShiftKey.toUpperCase()] || shiftMap[rawShiftKey.toLowerCase()];
         if (foundShift) {
           finalIdShift = foundShift.idShift;
@@ -369,14 +403,14 @@ function saveBulkRosterBatch(payload) {
         }
       }
 
-      var lookupKey = uid + '_' + tglIndo;
+      var lookupKey = uid.toUpperCase() + '_' + tglIndo;
       if (existingIndex[lookupKey]) {
         var rowIdx = existingIndex[lookupKey];
         sheetRoster.getRange(rowIdx, 8, 1, 4).setValues([[finalIdShift, finalNamaShift, finalJamKerja, nowStr]]);
       } else {
         var newId = 'RST-' + year + month + '-' + ('0000' + (existingRows.length + rowsToAppend.length)).slice(-4);
         rowsToAppend.push([
-          newId, "'" + month, year, tglIndo, uid, uInfo.nama, uInfo.role,
+          newId, "'" + month, year, tglIndo, uid, matchedUser.nama, matchedUser.role,
           finalIdShift, finalNamaShift, finalJamKerja, nowStr
         ]);
       }
@@ -399,7 +433,7 @@ function saveBulkRosterBatch(payload) {
 }
 
 /* ============================================================================
-   3. KPI & PENILAIAN KINERJA BULANAN KARYAWAN (50% OTOMATIS + 50% ATASAN)
+   3. KPI & PENILAIAN KINERJA BULANAN (+ INTEGRASI RATING KEPUASAN KLIEN)
    ============================================================================ */
 function ensureKPISheet(ss) {
   var sheet = ss.getSheetByName('KPI_PENILAIAN');
@@ -432,6 +466,7 @@ function getMonthlyKPIData(payload) {
     var sheetSPJ = ss.getSheetByName('SPJ');
     var sheetCheckpoint = ss.getSheetByName('CHECKPOINT');
     var sheetLembur = ss.getSheetByName('LEMBUR');
+    var sheetFeedback = ss.getSheetByName('CLIENT_FEEDBACK');
 
     var month = (payload && payload.month) ? ('0' + payload.month).slice(-2) : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'MM');
     var year = (payload && payload.year) ? payload.year.toString().trim() : Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy');
@@ -448,6 +483,23 @@ function getMonthlyKPIData(payload) {
       return { success: false, message: 'Database USERS tidak ditemukan.' };
     }
 
+    // Peta Rating Kepuasan Klien per lokasi penempatan pada bulan & tahun terpilih
+    var feedbackBySite = {};
+    if (sheetFeedback && sheetFeedback.getLastRow() > 1) {
+      var fbRows = sheetFeedback.getDataRange().getDisplayValues();
+      for (var fb = 1; fb < fbRows.length; fb++) {
+        var fM = ('0' + fbRows[fb][1]).slice(-2);
+        var fY = fbRows[fb][2].toString().trim();
+        var fSite = (fbRows[fb][3] || '').toString().trim().toLowerCase();
+        if (fM === month && fY === year && fSite) {
+          feedbackBySite[fSite] = {
+            rating: parseInt(fbRows[fb][6], 10) || 5,
+            catatan: fbRows[fb][7] || ''
+          };
+        }
+      }
+    }
+
     var uRows = sheetUsers.getDataRange().getDisplayValues();
     var empMap = {};
     var empList = [];
@@ -456,11 +508,17 @@ function getMonthlyKPIData(payload) {
       if (!uRows[u][0] || uRows[u][7] !== 'Aktif' || uRows[u][4] === 'Rekanan') continue;
       if (requestingRole !== 'Super Admin' && targetUserId && uRows[u][0] !== targetUserId) continue;
 
+      var placeName = (uRows[u][15] && uRows[u][15] !== '-') ? uRows[u][15].trim() : 'Internal PT. Petir';
+      var siteFeedback = (placeName.toLowerCase() !== 'internal pt. petir') ? (feedbackBySite[placeName.toLowerCase()] || null) : null;
+
       var obj = {
         idUser: uRows[u][0],
         nama: uRows[u][3],
         role: uRows[u][4],
         jabatan: uRows[u][5],
+        penempatanKlien: placeName,
+        ratingKlien: siteFeedback ? siteFeedback.rating : 0,
+        catatanKlien: siteFeedback ? siteFeedback.catatan : '',
         hariHadir: 0,
         kaliTerlambat: 0,
         aktivitasOps: 0,
@@ -477,7 +535,6 @@ function getMonthlyKPIData(payload) {
       empList.push(obj);
     }
 
-    // 1. Hitung Absensi & Keterlambatan
     if (sheetAbsensi) {
       var aRows = sheetAbsensi.getDataRange().getDisplayValues();
       for (var a = 1; a < aRows.length; a++) {
@@ -493,7 +550,6 @@ function getMonthlyKPIData(payload) {
       }
     }
 
-    // 2. Hitung Aktivitas Operasional (SPJ Approved, Checkpoint, Lembur SPL Approved)
     if (sheetSPJ) {
       var sRows = sheetSPJ.getDataRange().getDisplayValues();
       for (var s = 1; s < sRows.length; s++) {
@@ -519,17 +575,20 @@ function getMonthlyKPIData(payload) {
       }
     }
 
-    // Kalkulasi Skor Otomatis Sistem (0 - 100)
     for (var e = 0; e < empList.length; e++) {
       var em = empList[e];
       var baseAttendScore = Math.min(85, Math.round((em.hariHadir / 22) * 85));
       if (em.hariHadir === 0) baseAttendScore = 60;
       var opsBonus = Math.min(15, em.aktivitasOps * 3);
       var latePenalty = em.kaliTerlambat * 4;
-      em.skorOtomatis = Math.max(40, Math.min(100, baseAttendScore + opsBonus - latePenalty));
+      var clientAdj = 0;
+      if (em.ratingKlien >= 5) clientAdj = 5;
+      else if (em.ratingKlien === 4) clientAdj = 2;
+      else if (em.ratingKlien > 0 && em.ratingKlien <= 2) clientAdj = -5;
+
+      em.skorOtomatis = Math.max(40, Math.min(100, baseAttendScore + opsBonus - latePenalty + clientAdj));
     }
 
-    // 3. Gabungkan dengan Penilaian Atasan dari KPI_PENILAIAN
     var kRows = sheetKPI.getDataRange().getDisplayValues();
     for (var k = 1; k < kRows.length; k++) {
       var kMonth = ('0' + kRows[k][1]).slice(-2);
@@ -578,7 +637,6 @@ function saveEmployeeKPIEvaluation(payload) {
       return { success: false, message: 'Karyawan wajib dipilih.' };
     }
 
-    // Bobot: 50% Skor Otomatis Sistem + 25% Kualitas Kerja + 25% Sikap & Disiplin
     var skorAtasanAvg = (skorKualitas + skorSikap) / 2;
     var skorAkhir = Math.round(((skorOtomatis * 0.5) + (skorAtasanAvg * 0.5)) * 10) / 10;
     var predikat = getKPIPredicateLabel(skorAkhir);
@@ -645,6 +703,8 @@ function getUserFullProfile(userId) {
     var rows = sheet.getDataRange().getDisplayValues();
     for (var i = 1; i < rows.length; i++) {
       if (rows[i][0] === userId) {
+        var rawPhotoReq = (rows[i][16] || '').toString().trim();
+        var wajibFoto = (rawPhotoReq === 'Tidak') ? 'Tidak' : 'Ya';
         return {
           success: true,
           profile: {
@@ -661,7 +721,8 @@ function getUserFullProfile(userId) {
             noRekening: (rows[i][12] && rows[i][12] !== '-') ? rows[i][12] : '',
             alamat: (rows[i][13] && rows[i][13] !== '-') ? rows[i][13] : '',
             kontakDarurat: (rows[i][14] && rows[i][14] !== '-') ? rows[i][14] : '',
-            penempatanKlien: (rows[i][15] && rows[i][15] !== '-') ? rows[i][15] : 'Internal PT. Petir'
+            penempatanKlien: (rows[i][15] && rows[i][15] !== '-') ? rows[i][15] : 'Internal PT. Petir',
+            wajibFotoAbsen: wajibFoto
           }
         };
       }
